@@ -83,7 +83,7 @@ Chọn sau khi nghe mẫu tại `backend/samples/voices/` (tạo bằng `scripts
 
 | Phụ thuộc | Trạng thái | Cần làm |
 |-----------|-----------|---------|
-| Shopee Affiliate Open API | Chưa có quyền | Hoàn tất KOC (nộp MST) → xin App ID/Secret |
+| Shopee Affiliate Open API | Đã đăng ký, chờ duyệt (ghi chú API: `docs/SHOPEE_OPEN_API.md`) | Nhận App ID/Secret → điền `.env` |
 | Facebook App + Page token | Chưa cấu hình | Tạo app Meta, lấy Page token dài hạn |
 | Claude API | Chưa cấu hình | `ANTHROPIC_API_KEY` trong `.env` |
 | Figma "Sales Dashboard" | Chưa đọc được | Cấp quyền/ xuất token màu (xem `docs/DESIGN.md`) |

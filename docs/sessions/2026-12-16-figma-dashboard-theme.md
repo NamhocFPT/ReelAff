@@ -37,3 +37,10 @@
 
 1. Endpoint `/api/dashboard` ở backend, tắt dữ liệu mẫu.
 2. Phase 1: pipeline CLI sản phẩm → kịch bản → TTS → phụ đề → render.
+
+## Bổ sung: đọc Shopee Affiliate Open API
+
+- Trang `affiliate.shopee.vn/open_api/home` cần đăng nhập; đã đọc Explorer V2 công khai thay thế.
+- Ghi chú đầy đủ 7 query + 2 mutation, quy ước 5 Sub ID, báo cáo 2 tầng: `docs/SHOPEE_OPEN_API.md`.
+- Xác nhận công thức chữ ký bằng ví dụ cURL chính thức → thêm test; `search()` escape keyword an toàn.
+- Backend: `uv run pytest` 29 passed, ruff sạch.

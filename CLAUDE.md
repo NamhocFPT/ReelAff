@@ -14,7 +14,8 @@ chọn sản phẩm → ý tưởng/kịch bản (Claude API) → giọng đọc
 → đăng Fanpage (Graph API, link aff ở bình luận đầu) → báo cáo theo Sub ID (Shopee Open API)
 ```
 
-Chi tiết: `docs/PROJECT_CONTEXT.md`, kiến trúc: `docs/ARCHITECTURE.md`, kế hoạch: `docs/ROADMAP.md`.
+Chi tiết: `docs/PROJECT_CONTEXT.md`, kiến trúc: `docs/ARCHITECTURE.md`, kế hoạch: `docs/ROADMAP.md`,
+Shopee Open API: `docs/SHOPEE_OPEN_API.md`.
 
 ## 2. Quy trình BẮT BUỘC cho mỗi phiên AI
 

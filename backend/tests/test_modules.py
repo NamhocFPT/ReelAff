@@ -1,3 +1,4 @@
+import json
 import wave
 from unittest.mock import MagicMock
 
@@ -19,6 +20,57 @@ def test_shopee_signature_is_deterministic():
     assert len(s) == 64
     h = auth_header("app", "secret", '{"query":"x"}', timestamp=1700000000)
     assert h == f"SHA256 Credential=app, Timestamp=1700000000, Signature={s}"
+
+
+def test_shopee_signature_matches_official_explorer_sample():
+    # Vector lấy từ cURL mẫu của Open API Explorer V2 (AppId/Secret để trống).
+    query = (
+        "{\n  getItemFeedData {\n    rows {\n      columns\n      updateType\n    }\n"
+        "    pageInfo {\n      offset\n      limit\n      totalCount\n      hasMore\n    }\n  }\n}"
+    )
+    payload = json.dumps({"query": query}, separators=(",", ":"))
+    assert sign("", "", 1797436347, payload) == (
+        "2de76a2b21f90e6da3dfc3d15ec2bf7c9eb6430e780bfafd7e0dee9686e51a38"
+    )
+
+
+def test_shopee_search_escapes_keyword():
+    import httpx
+
+    from reelaff.products.shopee import ShopeeOpenApiClient
+
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["body"] = json.loads(request.content)
+        seen["auth"] = request.headers["Authorization"]
+        return httpx.Response(
+            200,
+            json={
+                "data": {
+                    "productOfferV2": {
+                        "nodes": [
+                            {
+                                "itemId": 1,
+                                "productName": "Bình",
+                                "price": "159000.00",
+                                "commissionRate": "0.1",
+                                "imageUrl": "u",
+                                "offerLink": "https://s.shopee.vn/x",
+                            }
+                        ]
+                    }
+                }
+            },
+        )
+
+    client = ShopeeOpenApiClient(
+        "app", "sec", http=httpx.Client(transport=httpx.MockTransport(handler))
+    )
+    out = client.search('bình "giữ nhiệt"', limit=5)
+    assert out[0].price == 159000 and out[0].commission_rate == 0.1
+    assert 'keyword:"bình \\"giữ nhiệt\\""' in seen["body"]["query"]
+    assert seen["auth"].startswith("SHA256 Credential=app, Timestamp=")
 
 
 def test_mock_product_source():

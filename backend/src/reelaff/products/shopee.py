@@ -1,10 +1,9 @@
 """Nguồn sản phẩm: Shopee Affiliate Open API (GraphQL). KHÔNG scrape Shopee.
 
 Chưa có quyền Open API (đăng ký KOC còn thiếu mã số thuế) -> dùng MockProductSource.
-Chữ ký theo tài liệu Shopee Affiliate Open API:
+Chữ ký (đã đối chiếu với Open API Explorer V2 ngày 2026-12-16, xem docs/SHOPEE_OPEN_API.md):
   Authorization: SHA256 Credential={app_id}, Timestamp={ts}, Signature={sig}
-  với sig = sha256(app_id + ts + payload + secret)
-Cần kiểm chứng lại với tài liệu chính thức khi được cấp quyền.
+  với sig = sha256(app_id + ts + payload + secret), payload = đúng chuỗi JSON body gửi đi.
 """
 
 import hashlib
@@ -63,9 +62,10 @@ class ShopeeOpenApiClient:
         return res.json()
 
     def search(self, keyword: str, limit: int = 10) -> list[ProductOffer]:
-        # TODO(phase 3): xác nhận tên field productOfferV2 với tài liệu khi có quyền.
+        # Tên field đã đối chiếu với Explorer V2. json.dumps để escape keyword an toàn.
         q = (
-            f'{{productOfferV2(keyword:"{keyword}", limit:{limit}){{nodes{{'
+            f"{{productOfferV2(keyword:{json.dumps(keyword, ensure_ascii=False)}, "
+            f"limit:{int(limit)}){{nodes{{"
             "itemId productName price commissionRate imageUrl offerLink}}}}"
         )
         nodes = self._query(q)["data"]["productOfferV2"]["nodes"]

@@ -30,6 +30,7 @@
 
 ## Phase 3 — Tích hợp API + hàng chờ duyệt
 
+- [x] Đọc Open API Explorer V2, ghi chú nghiệp vụ + quy ước 5 Sub ID (`docs/SHOPEE_OPEN_API.md`)
 - [ ] Shopee Affiliate Open API thật (sau khi có App ID/Secret) — tìm sản phẩm, tạo short link + Sub ID
 - [ ] Facebook App, Page token; thử Reels Publishing API trên Fanpage
 - [ ] Worker hàng đợi chạy nền (Windows: Task Scheduler hoặc tiến trình chạy cùng backend)
