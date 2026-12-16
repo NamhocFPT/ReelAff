@@ -1,9 +1,11 @@
 """FastAPI app. Chạy: uv run uvicorn reelaff.main:app --reload --port 8000"""
 
+import ssl
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
+import truststore
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -13,6 +15,16 @@ from reelaff.api.deps import AppContext
 from reelaff.config import Settings, get_settings
 from reelaff.db import init_db, make_engine
 from reelaff.security import LoginRateLimiter, SecretBox, load_or_create_key
+
+
+def default_http_client() -> httpx.Client:
+    """httpx dùng kho chứng chỉ của hệ điều hành (truststore).
+
+    Trên Windows có phần mềm diệt virus/proxy kiểm tra HTTPS, chứng chỉ của nó chỉ nằm trong
+    kho Windows — dùng bộ certifi mặc định sẽ lỗi CERTIFICATE_VERIFY_FAILED.
+    """
+    ctx = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    return httpx.Client(timeout=30, verify=ctx)
 
 
 def create_app(settings: Settings | None = None, http_factory=None) -> FastAPI:
@@ -40,7 +52,7 @@ def create_app(settings: Settings | None = None, http_factory=None) -> FastAPI:
         engine=engine,
         box=SecretBox(key),
         limiter=LoginRateLimiter(),
-        http_factory=http_factory or (lambda: httpx.Client(timeout=30)),
+        http_factory=http_factory or default_http_client,
     )
 
     @app.get("/health")

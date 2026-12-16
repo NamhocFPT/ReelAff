@@ -9,7 +9,9 @@ from fastapi import Depends, HTTPException, Request, status
 from sqlmodel import Session, select
 
 from reelaff.config import Settings
+from reelaff.integrations_check import explain_shopee
 from reelaff.models import AuthSession, Integration, IntegrationProvider, User
+from reelaff.products.shopee import ShopeeApiError
 from reelaff.security import LoginRateLimiter, SecretBox, token_digest
 
 SESSION_COOKIE = "reelaff_session"
@@ -92,3 +94,12 @@ def require_credentials(
             {"code": f"{provider.value}_not_connected", "message": NOT_CONNECTED[provider]},
         )
     return creds
+
+
+def shopee_error(e: ShopeeApiError) -> HTTPException:
+    """Lỗi Shopee khi tìm sản phẩm / lấy báo cáo -> 502 kèm giải thích tiếng Việt + cách sửa."""
+    code, message, hint = explain_shopee(e)
+    return HTTPException(
+        status.HTTP_502_BAD_GATEWAY,
+        {"code": f"shopee_{code}", "message": f"{message}. {hint}", "raw": str(e)},
+    )

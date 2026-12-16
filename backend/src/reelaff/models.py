@@ -117,8 +117,14 @@ class Integration(SQLModel, table=True):
     public_id: str  # Page ID hoặc Shopee App ID (không bí mật)
     secret_enc: str  # Page token hoặc Shopee Secret (đã mã hoá)
     display_name: str | None = None  # ví dụ tên Fanpage lấy khi kiểm tra kết nối
-    last_status: str | None = None  # "ok" | "error"
-    last_error: str | None = None
+    # Kết quả kiểm tra kết nối gần nhất (giữ lại sau khi tải lại trang)
+    last_status: str | None = None  # "ok" | "warning" | "error"
+    last_message: str | None = None
+    last_hint: str | None = None
+    last_code: str | None = None
+    last_error: str | None = None  # lỗi gốc từ API
+    last_latency_ms: int | None = None
+    last_details_json: str | None = None
     last_checked_at: datetime | None = None
     updated_at: datetime = Field(default_factory=utcnow)
 

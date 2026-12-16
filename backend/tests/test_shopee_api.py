@@ -27,7 +27,10 @@ def test_search_offers_maps_fields_and_escapes(auth_client, upstream):
 def test_shopee_error_becomes_502(auth_client, upstream):
     connect_shopee(auth_client)
     res = auth_client.get("/api/shopee/offers")
-    assert res.status_code == 502 and "Invalid Signature" in res.json()["detail"]
+    detail = res.json()["detail"]
+    assert res.status_code == 502 and detail["code"] == "shopee_invalid_credentials"
+    assert detail["message"].startswith("Sai App ID hoặc Secret. ")
+    assert "Invalid Signature" in detail["raw"]
 
 
 def _save(client):

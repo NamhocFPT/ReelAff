@@ -1,9 +1,11 @@
 """Gắn khoá API theo tài khoản: Facebook Fanpage + Shopee Affiliate.
 
 Secret/token được mã hoá (Fernet) trước khi lưu và KHÔNG BAO GIỜ trả về giao diện —
-chỉ trả giá trị đã che (••••1234) và trạng thái kết nối.
+chỉ trả giá trị đã che (••••1234) và kết quả kiểm tra kết nối gần nhất.
+Khi lưu, khoá được KIỂM TRA TRƯỚC: sai thì không lưu (trừ khi người dùng chọn "vẫn lưu").
 """
 
+import json
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -11,37 +13,57 @@ from pydantic import BaseModel, Field, field_validator
 from sqlmodel import Session, select
 
 from reelaff.api.deps import AppContext, ctx, current_user, get_session, load_credentials
+from reelaff.integrations_check import CheckResult, check_facebook, check_shopee
 from reelaff.models import Integration, IntegrationProvider, User, utcnow
-from reelaff.products.shopee import ShopeeApiError, ShopeeOpenApiClient
-from reelaff.publishing.facebook import FacebookApiError, FacebookGraphClient
 from reelaff.security import mask
 
 router = APIRouter(prefix="/api/integrations", tags=["integrations"])
 
-LABELS = {
-    IntegrationProvider.FACEBOOK: ("Page ID", "Page access token"),
-    IntegrationProvider.SHOPEE: ("App ID", "Secret"),
-}
 
+class CredentialsIn(BaseModel):
+    public_id: str = Field(max_length=64)
+    secret: str = Field(max_length=1024)
 
-class IntegrationIn(BaseModel):
-    public_id: str = Field(min_length=1, max_length=64)
-    secret: str = Field(min_length=8, max_length=1024)
-
-    @field_validator("public_id", "secret")
+    @field_validator("public_id", "secret", mode="before")
     @classmethod
-    def _strip(cls, v: str) -> str:
-        v = v.strip()
-        if not v or any(ch.isspace() for ch in v):
-            raise ValueError("Giá trị không được chứa khoảng trắng")
-        return v
+    def _strip(cls, v):
+        return v.strip() if isinstance(v, str) else v
 
     @field_validator("public_id")
     @classmethod
-    def _digits(cls, v: str) -> str:
+    def _id(cls, v: str) -> str:
+        if not v:
+            raise ValueError("Vui lòng nhập ID")
         if not v.isdigit():
-            raise ValueError("ID chỉ gồm chữ số")
+            raise ValueError("ID chỉ gồm chữ số (không có chữ, dấu cách hay ký tự khác)")
+        if len(v) < 3:
+            raise ValueError("ID quá ngắn")
         return v
+
+    @field_validator("secret")
+    @classmethod
+    def _secret(cls, v: str) -> str:
+        if len(v) < 8:
+            raise ValueError("Khoá bí mật quá ngắn (ít nhất 8 ký tự)")
+        if any(ch.isspace() for ch in v):
+            raise ValueError("Khoá bí mật không được chứa khoảng trắng hoặc xuống dòng")
+        return v
+
+
+class SaveIn(CredentialsIn):
+    force: bool = False  # lưu dù kiểm tra thất bại (vd. Shopee chưa duyệt, mạng lỗi tạm thời)
+
+
+class CheckOut(BaseModel):
+    ok: bool
+    status: str
+    message: str
+    hint: str | None = None
+    code: str | None = None
+    raw_error: str | None = None
+    latency_ms: int = 0
+    details: list[dict] = []
+    checked_at: datetime
 
 
 class IntegrationOut(BaseModel):
@@ -51,14 +73,17 @@ class IntegrationOut(BaseModel):
     public_id: str | None = None
     secret_masked: str | None = None
     display_name: str | None = None
-    last_status: str | None = None
-    last_error: str | None = None
-    last_checked_at: datetime | None = None
+    last_check: CheckOut | None = None
 
 
-class CheckOut(BaseModel):
-    ok: bool
-    message: str
+class SaveOut(BaseModel):
+    saved: bool
+    result: CheckOut
+    integration: IntegrationOut
+
+
+class CheckResponse(BaseModel):
+    result: CheckOut
     integration: IntegrationOut
 
 
@@ -66,6 +91,22 @@ def _row(session: Session, user: User, provider: IntegrationProvider) -> Integra
     return session.exec(
         select(Integration).where(Integration.user_id == user.id, Integration.provider == provider)
     ).first()
+
+
+def _last_check(row: Integration) -> CheckOut | None:
+    if not row.last_status or not row.last_checked_at:
+        return None
+    return CheckOut(
+        ok=row.last_status != "error",
+        status=row.last_status,
+        message=row.last_message or "",
+        hint=row.last_hint,
+        code=row.last_code,
+        raw_error=row.last_error,
+        latency_ms=row.last_latency_ms or 0,
+        details=json.loads(row.last_details_json or "[]"),
+        checked_at=row.last_checked_at,
+    )
 
 
 def _describe(
@@ -80,9 +121,7 @@ def _describe(
             public_id=row.public_id,
             secret_masked=mask(c.box.decrypt(row.secret_enc)),
             display_name=row.display_name,
-            last_status=row.last_status,
-            last_error=row.last_error,
-            last_checked_at=row.last_checked_at,
+            last_check=_last_check(row),
         )
     creds = load_credentials(session, c, user, provider)
     if creds:  # chỉ có trong .env (môi trường dev)
@@ -96,6 +135,31 @@ def _describe(
     return IntegrationOut(provider=provider, connected=False)
 
 
+def run_check(
+    c: AppContext, provider: IntegrationProvider, public_id: str, secret: str
+) -> CheckResult:
+    """Gọi API thật một lần (nhẹ nhất có thể)."""
+    http = c.http_factory()
+    if provider == IntegrationProvider.SHOPEE:
+        return check_shopee(http, public_id, secret)
+    return check_facebook(http, c.settings.fb_graph_version, public_id, secret)
+
+
+def _store(row: Integration, r: CheckResult) -> None:
+    row.last_status = r.status
+    row.last_message = r.message
+    row.last_hint = r.hint
+    row.last_code = r.code
+    row.last_error = r.raw_error
+    row.last_latency_ms = r.latency_ms
+    row.last_details_json = json.dumps(r.details, ensure_ascii=False)
+    row.last_checked_at = r.checked_at
+    if r.ok and row.provider == IntegrationProvider.FACEBOOK:
+        row.display_name = next(
+            (d["value"] for d in r.details if d.get("label") == "Fanpage"), row.display_name
+        )
+
+
 @router.get("")
 def list_integrations(
     user: User = Depends(current_user),
@@ -105,27 +169,47 @@ def list_integrations(
     return [_describe(session, c, user, p) for p in IntegrationProvider]
 
 
+@router.post("/{provider}/test")
+def test_credentials(
+    provider: IntegrationProvider,
+    body: CredentialsIn,
+    user: User = Depends(current_user),
+    c: AppContext = Depends(ctx),
+) -> CheckOut:
+    """Thử khoá mà KHÔNG lưu."""
+    return CheckOut(**run_check(c, provider, body.public_id, body.secret).to_dict())
+
+
 @router.put("/{provider}")
 def save_integration(
     provider: IntegrationProvider,
-    body: IntegrationIn,
+    body: SaveIn,
     user: User = Depends(current_user),
     session: Session = Depends(get_session),
     c: AppContext = Depends(ctx),
-) -> IntegrationOut:
+) -> SaveOut:
+    result = run_check(c, provider, body.public_id, body.secret)
+    if not result.ok and not body.force:
+        return SaveOut(
+            saved=False,
+            result=CheckOut(**result.to_dict()),
+            integration=_describe(session, c, user, provider),
+        )
     row = _row(session, user, provider) or Integration(
         user_id=user.id, provider=provider, public_id="", secret_enc=""
     )
     row.public_id = body.public_id
     row.secret_enc = c.box.encrypt(body.secret)
     row.display_name = None
-    row.last_status = None
-    row.last_error = None
-    row.last_checked_at = None
     row.updated_at = utcnow()
+    _store(row, result)
     session.add(row)
     session.commit()
-    return _describe(session, c, user, provider)
+    return SaveOut(
+        saved=True,
+        result=CheckOut(**result.to_dict()),
+        integration=_describe(session, c, user, provider),
+    )
 
 
 @router.delete("/{provider}", status_code=status.HTTP_204_NO_CONTENT)
@@ -140,40 +224,22 @@ def delete_integration(
         session.commit()
 
 
-def run_check(c: AppContext, provider: IntegrationProvider, public_id: str, secret: str) -> str:
-    """Gọi API thật một lần (nhẹ nhất có thể). Trả về tên hiển thị hoặc raise lỗi."""
-    http = c.http_factory()
-    if provider == IntegrationProvider.SHOPEE:
-        ShopeeOpenApiClient(public_id, secret, http=http).check()
-        return f"App {public_id}"
-    return FacebookGraphClient(
-        public_id, secret, c.settings.fb_graph_version, http=http
-    ).page_name()
-
-
 @router.post("/{provider}/check")
 def check_integration(
     provider: IntegrationProvider,
     user: User = Depends(current_user),
     session: Session = Depends(get_session),
     c: AppContext = Depends(ctx),
-) -> CheckOut:
+) -> CheckResponse:
     creds = load_credentials(session, c, user, provider)
     if creds is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Chưa nhập thông tin kết nối")
-    try:
-        name = run_check(c, provider, creds.public_id, creds.secret)
-        ok, message, error = True, f"Kết nối thành công: {name}", None
-    except (ShopeeApiError, FacebookApiError) as e:
-        ok, message, error, name = False, str(e), str(e), None
-
+    result = run_check(c, provider, creds.public_id, creds.secret)
     row = _row(session, user, provider)
     if row:
-        row.last_status = "ok" if ok else "error"
-        row.last_error = error
-        row.last_checked_at = utcnow()
-        if ok and provider == IntegrationProvider.FACEBOOK:
-            row.display_name = name
+        _store(row, result)
         session.add(row)
         session.commit()
-    return CheckOut(ok=ok, message=message, integration=_describe(session, c, user, provider))
+    return CheckResponse(
+        result=CheckOut(**result.to_dict()), integration=_describe(session, c, user, provider)
+    )

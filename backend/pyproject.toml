@@ -14,6 +14,7 @@ dependencies = [
     "tzdata>=2024.1",  # Windows không có sẵn IANA timezone
     "cryptography>=43",  # mã hoá khoá API lưu trong DB (Fernet)
     "email-validator>=2.2",
+    "truststore>=0.10",
 ]
 
 [project.optional-dependencies]

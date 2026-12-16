@@ -21,12 +21,17 @@ class FakeUpstream:
         self.shopee: dict[str, list[dict]] = {}  # tên query -> danh sách phản hồi lần lượt
         self.fb_status = 200
         self.fb_body: dict = {"id": "123", "name": "Review Nhanh"}
+        self.fb_debug_status = 400  # mặc định Facebook không cho tự kiểm tra token
+        self.fb_debug_body: dict = {"error": {"message": "not allowed", "code": 100}}
+        self.raise_exc: Exception | None = None
 
     def queue(self, name: str, *payloads: dict) -> None:
         self.shopee.setdefault(name, []).extend(payloads)
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
+        if self.raise_exc:
+            raise self.raise_exc
         if request.url.host == "open-api.affiliate.shopee.vn":
             query = json.loads(request.content)["query"]
             for name, queue in self.shopee.items():
@@ -35,6 +40,8 @@ class FakeUpstream:
                     return httpx.Response(200, json=payload)
             return httpx.Response(200, json={"errors": [{"message": "Invalid Signature"}]})
         if request.url.host == "graph.facebook.com":
+            if request.url.path.endswith("/debug_token"):
+                return httpx.Response(self.fb_debug_status, json=self.fb_debug_body)
             return httpx.Response(self.fb_status, json=self.fb_body)
         return httpx.Response(404)
 
@@ -98,6 +105,9 @@ def auth_client(client):
 
 
 def connect_shopee(client, app_id="123456", secret="shopee-secret-9876"):
-    res = client.put("/api/integrations/shopee", json={"public_id": app_id, "secret": secret})
-    assert res.status_code == 200, res.text
-    return res.json()
+    """Lưu khoá Shopee (force: không phụ thuộc kết quả kiểm tra) và trả về integration."""
+    res = client.put(
+        "/api/integrations/shopee", json={"public_id": app_id, "secret": secret, "force": True}
+    )
+    assert res.status_code == 200 and res.json()["saved"], res.text
+    return res.json()["integration"]

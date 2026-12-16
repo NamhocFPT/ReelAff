@@ -4,7 +4,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
-from reelaff.api.deps import AppContext, ctx, current_user, get_session, require_credentials
+from reelaff.api.deps import (
+    AppContext,
+    ctx,
+    current_user,
+    get_session,
+    require_credentials,
+    shopee_error,
+)
 from reelaff.models import IntegrationProvider, Product, User
 from reelaff.products.shopee import (
     LIST_TOP_PERFORMING,
@@ -35,7 +42,7 @@ def shopee_client(session: Session, c: AppContext, user: User) -> ShopeeOpenApiC
 
 
 def _bad_gateway(e: ShopeeApiError) -> HTTPException:
-    return HTTPException(status.HTTP_502_BAD_GATEWAY, str(e))
+    return shopee_error(e)
 
 
 @router.get("/shopee/offers")

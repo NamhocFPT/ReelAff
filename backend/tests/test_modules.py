@@ -98,3 +98,21 @@ def test_sub_ids_are_ascii_and_trimmed():
     assert build_sub_ids(reel="r1") == ["fbreel", "r1"]
     assert parse_utm_content("fbreel-r1") == ["fbreel", "r1", None, None, None]
     assert parse_utm_content(None) == [None] * 5
+
+
+def test_add_missing_columns_on_old_sqlite_db(tmp_path):
+    import sqlite3
+
+    from reelaff.db import add_missing_columns, make_engine
+
+    path = tmp_path / "old.db"
+    con = sqlite3.connect(path)
+    con.execute(
+        "CREATE TABLE integration (id INTEGER PRIMARY KEY, user_id INTEGER, provider VARCHAR, "
+        "public_id VARCHAR, secret_enc VARCHAR, updated_at DATETIME)"
+    )
+    con.commit()
+    con.close()
+    added = add_missing_columns(make_engine(f"sqlite:///{path}"))
+    assert "integration.last_hint" in added and "integration.last_details_json" in added
+    assert add_missing_columns(make_engine(f"sqlite:///{path}")) == []

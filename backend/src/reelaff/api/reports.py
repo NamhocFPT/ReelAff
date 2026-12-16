@@ -4,12 +4,19 @@ import time
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
 from reelaff.api.content import user_videos
-from reelaff.api.deps import AppContext, ctx, current_user, get_session, load_credentials
+from reelaff.api.deps import (
+    AppContext,
+    ctx,
+    current_user,
+    get_session,
+    load_credentials,
+    shopee_error,
+)
 from reelaff.api.shopee import shopee_client
 from reelaff.models import ConversionKind, IntegrationProvider, Product, User, VideoStatus
 from reelaff.products.shopee import ShopeeApiError
@@ -51,7 +58,7 @@ def sync_conversions(
     try:
         nodes = list(client.iter_conversion_report(start, end))
     except ShopeeApiError as e:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e)) from e
+        raise shopee_error(e) from e
     n = ingest_report_nodes(session, user.id, ConversionKind.PROVISIONAL, nodes)
     return {"conversions": len(nodes), "items": n}
 
@@ -67,7 +74,7 @@ def sync_validated(
     try:
         nodes = list(client.iter_validated_report(body.validation_id))
     except ShopeeApiError as e:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e)) from e
+        raise shopee_error(e) from e
     n = ingest_report_nodes(session, user.id, ConversionKind.VALIDATED, nodes)
     return {"conversions": len(nodes), "items": n}
 

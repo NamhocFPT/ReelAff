@@ -22,7 +22,12 @@ LIST_ALL, LIST_HIGHEST_COMMISSION, LIST_TOP_PERFORMING = 0, 1, 2
 
 
 class ShopeeApiError(RuntimeError):
-    pass
+    """Lỗi gọi Shopee. `kind`: timeout | network | http | graphql; `status`: mã HTTP nếu có."""
+
+    def __init__(self, message: str, kind: str = "graphql", status: int | None = None) -> None:
+        super().__init__(message)
+        self.kind = kind
+        self.status = status
 
 
 @dataclass
@@ -122,10 +127,17 @@ class ShopeeOpenApiClient:
                     ),
                 },
             )
+        except httpx.TimeoutException as e:
+            raise ShopeeApiError(f"Shopee không phản hồi: {e}", kind="timeout") from e
+        except httpx.ConnectError as e:
+            kind = "ssl" if "CERTIFICATE_VERIFY_FAILED" in str(e) else "network"
+            raise ShopeeApiError(f"Không kết nối được Shopee: {e}", kind=kind) from e
         except httpx.HTTPError as e:
-            raise ShopeeApiError(f"Không kết nối được Shopee: {e}") from e
+            raise ShopeeApiError(f"Không kết nối được Shopee: {e}", kind="network") from e
         if res.status_code >= 400:
-            raise ShopeeApiError(f"Shopee trả lỗi HTTP {res.status_code}")
+            raise ShopeeApiError(
+                f"Shopee trả lỗi HTTP {res.status_code}", kind="http", status=res.status_code
+            )
         body = res.json()
         if body.get("errors"):
             msg = "; ".join(str(e.get("message", e)) for e in body["errors"])
@@ -178,9 +190,9 @@ class ShopeeOpenApiClient:
             items=items, page=info.get("page") or page, has_next=bool(info.get("hasNextPage"))
         )
 
-    def check(self) -> None:
+    def check(self) -> OfferPage:
         """Gọi thử 1 sản phẩm để kiểm tra App ID / Secret."""
-        self.search_offers(limit=1)
+        return self.search_offers(limit=1)
 
     # ---- Link affiliate ----
     def generate_short_link(self, origin_url: str, sub_ids: list[str]) -> tuple[str, str]:
