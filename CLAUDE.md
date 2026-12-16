@@ -1,0 +1,114 @@
+# CLAUDE.md — Quy tắc làm việc cho AI trong dự án ReelAff
+
+> File này là "luật" cho mọi phiên AI (Claude Code, Codex, Cursor...). Đọc hết trước khi làm.
+> Tài liệu viết tiếng Việt; tên biến, hàm, file, commit dùng tiếng Anh.
+
+## 1. Dự án là gì
+
+**ReelAff** là công cụ chạy trên **máy tính cá nhân (Windows)** giúp vận hành một Fanpage Facebook
+làm **Shopee Affiliate** bằng Reels review sản phẩm:
+
+```
+chọn sản phẩm → ý tưởng/kịch bản (Claude API) → giọng đọc (VieNeu-TTS preset)
+→ phụ đề karaoke (faster-whisper) → dựng video 9:16 (Remotion) → DUYỆT TAY
+→ đăng Fanpage (Graph API, link aff ở bình luận đầu) → báo cáo theo Sub ID (Shopee Open API)
+```
+
+Chi tiết: `docs/PROJECT_CONTEXT.md`, kiến trúc: `docs/ARCHITECTURE.md`, kế hoạch: `docs/ROADMAP.md`.
+
+## 2. Quy trình BẮT BUỘC cho mỗi phiên AI
+
+1. **Bắt đầu phiên** — đọc theo thứ tự:
+   1. `CLAUDE.md` (file này)
+   2. `docs/PROJECT_CONTEXT.md`
+   3. `docs/ROADMAP.md`
+   4. File mới nhất trong `docs/sessions/` (sắp theo tên `YYYY-MM-DD-*.md`)
+2. **Nêu kế hoạch phiên**: viết ngắn gọn sẽ làm gì, thuộc mục nào trong ROADMAP, file nào bị ảnh hưởng.
+3. **Code từng bước nhỏ**: mỗi bước một thay đổi có thể kiểm tra được; không viết lại cả module khi chỉ cần sửa một phần.
+4. **Test ngay khi xong một chức năng / một giai đoạn**:
+   - Viết test cho chức năng vừa làm (backend: pytest; frontend & video: Vitest).
+   - Chạy test + lint của phần bị ảnh hưởng **ngay lập tức**, sửa tới khi xanh.
+   - **Không bao giờ** skip, xoá, comment hoặc nới lỏng test để cho qua. Test sai thì sửa test có lý do ghi trong session note.
+5. **Kết thúc phiên**:
+   - Viết `docs/sessions/YYYY-MM-DD-<chu-de>.md` theo `docs/sessions/TEMPLATE.md`
+     (đã làm gì, quyết định, kết quả test chính xác, vấn đề còn mở, bước tiếp theo).
+   - Cập nhật checkbox trong `docs/ROADMAP.md`.
+   - Quyết định kiến trúc quan trọng → thêm ADR vào `docs/decisions/NNNN-ten.md`.
+
+## 3. Quy tắc cứng (không được vi phạm)
+
+| # | Quy tắc |
+|---|---------|
+| 1 | Facebook: **chỉ đăng lên Fanpage qua Graph API** (Reels Publishing API). Không tự động hoá trang cá nhân, nhóm, không dùng trình duyệt giả lập. |
+| 2 | Link affiliate đặt ở **bình luận đầu tiên**, không nhét vào caption hay lời thoại. |
+| 3 | Tối đa **2–3 Reels/ngày** (mặc định 2, trần cứng 3 — `publishing/rules.py`). |
+| 4 | **Người duyệt trước khi đăng**: chỉ video `approved`/`scheduled` mới được đăng. Không có đường tắt. |
+| 5 | Shopee: **chỉ dùng Shopee Affiliate Open API**. Cấm scrape/crawl website hay app Shopee. |
+| 6 | Giọng đọc: **chỉ giọng preset của VieNeu-TTS**. Cấm nhân bản (clone) giọng người thật. |
+| 7 | **Không dùng F5-TTS tiếng Việt** (giấy phép CC-BY-NC, không dùng thương mại). |
+| 8 | **Không commit bí mật**. Chỉ `.env.example` với giá trị giả. `.env`, token, cookie, file model nằm ngoài git. |
+| 9 | Nội dung review trung thực: không bịa tính năng, không hứa hẹn sai, không dùng hình/tên người thật khi chưa được phép. |
+| 10 | Code gọi Claude dùng SDK chính thức `anthropic`, model mặc định `claude-opus-5-5` (cấu hình qua `CLAUDE_MODEL`). |
+
+## 4. Stack & bản đồ thư mục
+
+| Phần | Công nghệ | Thư mục |
+|------|-----------|---------|
+| Backend | Python 3.11+, FastAPI, SQLModel (SQLite → Postgres), uv, ruff, pytest | `backend/` |
+| Frontend | Next.js 16 (App Router) + TypeScript + Tailwind v4, Recharts, Vitest + Testing Library, ESLint | `frontend/` |
+| Video | Remotion 4 (TypeScript), zod schema, Vitest | `video/` |
+| Tài liệu | Markdown | `docs/` |
+
+```
+backend/src/reelaff/
+  config.py            # đọc .env
+  models.py            # Product, Idea, Video, Job (SQLModel)
+  db.py                # engine/session
+  main.py              # FastAPI app + routes
+  products/shopee.py   # Shopee Affiliate Open API client + mock
+  ideas/claude.py      # sinh kịch bản bằng Claude (structured output) + mock
+  tts/engine.py        # VieNeu wrapper + MockTTS, danh sách giọng preset
+  subtitles/whisper.py # faster-whisper wrapper, xuất SRT/JSON karaoke
+  jobs/queue.py        # hàng đợi job trong DB
+  publishing/          # rules.py (luật đăng), facebook.py (Graph API), service.py
+  reports/service.py   # tổng hợp theo Sub ID
+backend/scripts/voice_samples.py  # tạo mẫu 10 giọng VieNeu
+frontend/src/
+  app/                 # các trang: / products ideas videos review schedule reports settings
+  components/          # layout (Sidebar, Topbar), ui (Card, KpiCard, DataTable...), charts
+  features/            # dashboard, review (logic theo màn hình)
+  lib/api.ts           # lớp API client (dữ liệu mẫu khi chưa nối backend)
+  styles/tokens.ts     # DESIGN TOKENS — nguồn duy nhất cho màu/spacing/chữ
+video/src/templates/ReviewNhanh/  # template 9:16 + schema props
+docs/                  # PROJECT_CONTEXT, ARCHITECTURE, ROADMAP, DESIGN, sessions/, decisions/
+```
+
+## 5. Lệnh (PowerShell, chạy từ thư mục gốc repo)
+
+Mạng máy này cần chứng chỉ hệ thống: dùng `uv ... --system-certs` (hoặc `$env:UV_SYSTEM_CERTS="1"`).
+
+| Việc | Backend (`cd backend`) | Frontend (`cd frontend`) | Video (`cd video`) |
+|------|------------------------|--------------------------|--------------------|
+| Cài | `uv sync --system-certs` | `npm install` | `npm install` |
+| Cài phần nặng | `uv sync --extra tts --extra subtitles --system-certs` | — | — |
+| Chạy dev | `uv run uvicorn reelaff.main:app --reload --port 8000` | `npm run dev` (http://localhost:3000) | `npm run studio` |
+| Test | `uv run pytest` | `npm test` | `npm test` |
+| Lint | `uv run ruff check .` và `uv run ruff format --check .` | `npm run lint` và `npm run typecheck` | `npm run lint` |
+| Build/Render | — | `npm run build` | `npm run render` |
+
+**Trước khi kết thúc phiên phải chạy test + lint của mọi phần đã sửa và ghi kết quả vào session note.**
+
+## 6. Quy ước code
+
+- Python: type hints đầy đủ, ruff (line 100), hàm thuần cho luật nghiệp vụ (dễ test), I/O tách sau `Protocol` để mock (TTS, Whisper, Graph API, Shopee, Claude).
+- Thư viện nặng (`vieneu`, `faster_whisper`) **import lười** bên trong class, để test chạy không cần cài.
+- TypeScript: `strict`, không `any`; component trình bày nhận props, gọi dữ liệu qua `src/lib/api.ts`.
+- UI: **mọi màu/khoảng cách/chữ lấy từ `src/styles/tokens.ts` + khối `@theme` trong `globals.css`**. Không hard-code màu mới trong component.
+- Văn bản hiển thị cho người dùng: tiếng Việt. Identifier, commit message: tiếng Anh (`feat:`, `fix:`, `docs:`, `test:`, `chore:`).
+- Mỗi Reel có một **Sub ID** riêng (`reel_<id>`) để đo chuyển đổi.
+- Không thêm dependency mới nếu không cần; nếu thêm, ghi lý do vào session note.
+
+## 7. Khi không chắc
+
+- API bên ngoài (Meta, Shopee, VieNeu) thay đổi thường xuyên: kiểm chứng tài liệu chính thức, ghi nguồn vào session note.
+- Việc có thể vi phạm quy tắc cứng → dừng lại và hỏi người dùng.
