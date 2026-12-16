@@ -63,22 +63,28 @@ Shopee Open API: `docs/SHOPEE_OPEN_API.md`.
 ```
 backend/src/reelaff/
   config.py            # đọc .env
-  models.py            # Product, Idea, Video, Job (SQLModel)
+  models.py            # User, AuthSession, Integration, Product, Idea, Video, Job, Conversion
   db.py                # engine/session
-  main.py              # FastAPI app + routes
-  products/shopee.py   # Shopee Affiliate Open API client + mock
-  ideas/claude.py      # sinh kịch bản bằng Claude (structured output) + mock
-  tts/engine.py        # VieNeu wrapper + MockTTS, danh sách giọng preset
+  main.py              # tạo FastAPI app, gắn router
+  security.py          # băm mật khẩu, token phiên, mã hoá khoá API (Fernet), che secret
+  api/                 # router: auth, integrations, shopee (sản phẩm), content (ý tưởng/video), reports (+dashboard)
+  products/shopee.py   # Shopee Affiliate Open API client (offers, short link, báo cáo scrollId)
+  products/subids.py   # quy ước 5 Sub ID
+  ideas/claude.py      # sinh kịch bản bằng Claude (structured output)
+  tts/engine.py        # VieNeu wrapper, danh sách giọng preset
   subtitles/whisper.py # faster-whisper wrapper, xuất SRT/JSON karaoke
   jobs/queue.py        # hàng đợi job trong DB
   publishing/          # rules.py (luật đăng), facebook.py (Graph API), service.py
-  reports/service.py   # tổng hợp theo Sub ID
+  reports/service.py   # nhập conversion, tổng hợp theo Sub ID / trạng thái
 backend/scripts/voice_samples.py  # tạo mẫu 10 giọng VieNeu
 frontend/src/
-  app/                 # các trang: / products ideas videos review schedule reports settings
+  app/(auth)/          # /login, /register (không có sidebar)
+  app/(app)/           # các trang cần đăng nhập: / products ideas videos review schedule reports settings
+  proxy.ts             # chặn trang khi chưa đăng nhập (Next 16: proxy thay middleware)
   components/          # layout (Sidebar, Topbar), ui (Card, KpiCard, DataTable...), charts
-  features/            # dashboard, review (logic theo màn hình)
-  lib/api.ts           # lớp API client (dữ liệu mẫu khi chưa nối backend)
+  features/            # auth, dashboard, products, reports, review, settings (logic theo màn hình)
+  lib/api.ts           # lớp API client (gọi /api/* cùng origin) · lib/useApi.ts: hook tải dữ liệu
+  test/fixtures.ts     # dữ liệu giả CHỈ dùng trong test
   styles/tokens.ts     # DESIGN TOKENS — nguồn duy nhất cho màu/spacing/chữ
 video/src/templates/ReviewNhanh/  # template 9:16 + schema props
 docs/                  # PROJECT_CONTEXT, ARCHITECTURE, ROADMAP, DESIGN, sessions/, decisions/

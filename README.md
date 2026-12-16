@@ -38,7 +38,8 @@ cd ReelAff
 Copy-Item .env.example .env
 ```
 
-Mở `.env`, điền khoá thật khi có (Claude, Facebook, Shopee). Thiếu khoá thì hệ thống chạy với dữ liệu mẫu.
+Mở `.env`: đặt `ENCRYPTION_KEY` (lệnh tạo khoá có trong file). Khoá Facebook / Shopee **không** cần điền ở đây —
+nhập trong giao diện (Cài đặt) sau khi tạo tài khoản.
 
 ### 3. Backend
 
@@ -68,7 +69,9 @@ npm test
 npm run dev
 ```
 
-Mở http://localhost:3000.
+Mở http://localhost:3000 → **Đăng ký** tài khoản đầu tiên → trang Cài đặt mở ra để gắn Shopee Affiliate
+(App ID + Secret) và Fanpage (Page ID + Page access token), bấm **Lưu & kiểm tra**.
+Dùng một mình thì sau khi tạo tài khoản đặt `ALLOW_REGISTRATION=false` trong `.env` để chặn đăng ký mới.
 
 ### 5. Video (Remotion)
 

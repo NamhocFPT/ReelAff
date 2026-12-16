@@ -36,7 +36,7 @@ Chỉ số thành công (giai đoạn đầu):
 ## Chính sách cần tuân thủ
 
 **Shopee Affiliate**
-- Chỉ lấy dữ liệu qua Open API khi tài khoản được cấp quyền. Hiện **đăng ký KOC chưa hoàn tất (thiếu mã số thuế)** → dùng dữ liệu mẫu (`MockProductSource`).
+- Chỉ lấy dữ liệu qua Open API. Tài khoản đã đăng ký, **đang chờ duyệt** → khi có App ID/Secret, nhập trong Cài đặt. Trước đó các trang Shopee hiện “Chưa kết nối” (không có dữ liệu mẫu).
 - Không quảng cáo sai sự thật, không dùng từ khoá thương hiệu gây hiểu nhầm.
 - Mỗi nội dung một Sub ID để đo hiệu quả.
 

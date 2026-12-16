@@ -31,7 +31,7 @@
 ## Vấn đề còn mở
 
 - Màu "ước lượng" cần kiểm lại bằng Figma Dev Mode.
-- Dữ liệu dashboard vẫn là mẫu; backend chưa có `/api/dashboard`.
+- (Đã xử lý ở phiên 2026-12-16-auth-integrations: có `/api/dashboard`, bỏ dữ liệu mẫu.)
 
 ## Bước tiếp theo
 
