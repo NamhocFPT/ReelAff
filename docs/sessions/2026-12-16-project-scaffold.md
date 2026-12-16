@@ -24,6 +24,8 @@
 - **Tài liệu**: CLAUDE.md (quy trình phiên + quy tắc cứng), AGENTS.md, PROJECT_CONTEXT, ARCHITECTURE, ROADMAP, DESIGN, ADR 0001, README Windows.
 - **VieNeu**: cài `vieneu 3.8.7` qua extra `tts`; API thật: `Vieneu(mode="v3turbo")`, `infer(text, voice=...)`, `save(audio, path)`.
   Danh sách 10 giọng editor-pick khớp với file `voices_v3_turbo.json` của gói (giọng mặc định của gói: Hải Đăng).
+- **Mẫu giọng**: `scripts/voice_samples.py` đã chạy xong trên CPU (ONNX), tạo 10 file trong `backend/samples/voices/`
+  (gitignored), mỗi câu ~5–8 giây xử lý. Câu mẫu: "Bình giữ nhiệt này giữ đá suốt hai mươi bốn giờ...".
 
 ## Quyết định (và lý do)
 
@@ -54,6 +56,6 @@
 
 ## Bước tiếp theo (cho phiên sau)
 
-1. Nghe mẫu giọng ở `backend/samples/voices/`, chốt 1–2 giọng thương hiệu → cập nhật `DEFAULT_VOICE`.
+1. Chủ dự án nghe mẫu giọng ở `backend/samples/voices/`, chốt 1–2 giọng thương hiệu → cập nhật `DEFAULT_VOICE`.
 2. Phase 1: CLI pipeline sản phẩm mẫu → kịch bản (Claude) → TTS → whisper → render Remotion.
 3. Thêm endpoint backend còn thiếu cho frontend, tắt dữ liệu mẫu.

@@ -14,7 +14,8 @@
 ## Phase 1 — Pipeline video bán thủ công
 
 - [ ] Script CLI: chọn sản phẩm mẫu → sinh kịch bản (Claude) → lưu Idea
-- [ ] Cài VieNeu, chọn 1–2 giọng thương hiệu (nghe mẫu `backend/samples/voices/`)
+- [x] Cài VieNeu v3 Turbo (CPU) + tạo mẫu 10 giọng `backend/samples/voices/`
+- [ ] Chốt 1–2 giọng thương hiệu sau khi nghe mẫu
 - [ ] Job `tts`: kịch bản → voice.wav
 - [ ] Cài faster-whisper, job `subtitles`: voice.wav → words.json
 - [ ] Job `render`: gọi Remotion CLI với props JSON → reel.mp4
