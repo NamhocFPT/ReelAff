@@ -1,0 +1,267 @@
+"""Báo cáo hoa hồng (tạm tính / đã đối soát) và số liệu tổng quan cho dashboard."""
+
+import time
+from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+from sqlmodel import Session, select
+
+from reelaff.api.content import user_videos
+from reelaff.api.deps import AppContext, ctx, current_user, get_session, load_credentials
+from reelaff.api.shopee import shopee_client
+from reelaff.models import ConversionKind, IntegrationProvider, Product, User, VideoStatus
+from reelaff.products.shopee import ShopeeApiError
+from reelaff.reports.service import (
+    aware,
+    by_status,
+    by_sub_id,
+    conversions,
+    ingest_report_nodes,
+    is_counted,
+    totals,
+    video_status_counts,
+)
+
+router = APIRouter(prefix="/api", tags=["reports"])
+
+WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
+
+
+class SyncIn(BaseModel):
+    days: int = Field(default=7, ge=1, le=90)
+
+
+class SyncValidatedIn(BaseModel):
+    validation_id: int = Field(ge=1)
+
+
+@router.post("/reports/sync")
+def sync_conversions(
+    body: SyncIn,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+    c: AppContext = Depends(ctx),
+) -> dict:
+    """Lấy conversionReport N ngày gần nhất. Các trang scrollId được lấy liền nhau (<30 giây)."""
+    client = shopee_client(session, c, user)
+    end = int(time.time())
+    start = end - body.days * 86400
+    try:
+        nodes = list(client.iter_conversion_report(start, end))
+    except ShopeeApiError as e:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e)) from e
+    n = ingest_report_nodes(session, user.id, ConversionKind.PROVISIONAL, nodes)
+    return {"conversions": len(nodes), "items": n}
+
+
+@router.post("/reports/sync-validated")
+def sync_validated(
+    body: SyncValidatedIn,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+    c: AppContext = Depends(ctx),
+) -> dict:
+    client = shopee_client(session, c, user)
+    try:
+        nodes = list(client.iter_validated_report(body.validation_id))
+    except ShopeeApiError as e:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e)) from e
+    n = ingest_report_nodes(session, user.id, ConversionKind.VALIDATED, nodes)
+    return {"conversions": len(nodes), "items": n}
+
+
+def _tz(c: AppContext) -> ZoneInfo:
+    return ZoneInfo(c.settings.timezone)
+
+
+def _daily(rows, tz: ZoneInfo, days: int) -> list[dict]:
+    today = datetime.now(tz).date()
+    buckets = {today - timedelta(days=i): {"orders": set(), "commission": 0.0} for i in range(days)}
+    for r in rows:
+        if not r.purchase_time or not is_counted(r):
+            continue
+        d = aware(r.purchase_time).astimezone(tz).date()
+        if d in buckets:
+            buckets[d]["orders"].add(r.order_id)
+            buckets[d]["commission"] += r.commission
+    return [
+        {
+            "day": d.strftime("%d/%m"),
+            "orders": len(b["orders"]),
+            "commission": round(b["commission"]),
+        }
+        for d, b in sorted(buckets.items())
+    ]
+
+
+@router.get("/reports/summary")
+def summary(
+    days: int = 30,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+    c: AppContext = Depends(ctx),
+) -> dict:
+    since = datetime.now(UTC) - timedelta(days=days)
+    prov = conversions(session, user.id, ConversionKind.PROVISIONAL, since)
+    valid = conversions(session, user.id, ConversionKind.VALIDATED)
+    return {
+        "connected": load_credentials(session, c, user, IntegrationProvider.SHOPEE) is not None,
+        "days": days,
+        "provisional": totals(prov),
+        "validated": totals(valid),
+        "daily": _daily(prov, _tz(c), min(days, 31)),
+        "by_sub_id": by_sub_id(prov),
+        "by_status": by_status(prov),
+        "video_status": video_status_counts(session, user_videos(session, user)),
+    }
+
+
+def _month_key(d: date) -> tuple[int, int]:
+    return d.year, d.month
+
+
+@router.get("/dashboard")
+def dashboard(
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+    c: AppContext = Depends(ctx),
+) -> dict:
+    tz = _tz(c)
+    now = datetime.now(tz)
+    today = now.date()
+    prov_all = conversions(session, user.id, ConversionKind.PROVISIONAL)
+    since30 = datetime.now(UTC) - timedelta(days=30)
+    prov30 = [r for r in prov_all if r.purchase_time and aware(r.purchase_time) >= since30]
+    valid = conversions(session, user.id, ConversionKind.VALIDATED)
+    videos = user_videos(session, user)
+    t30 = totals(prov30)
+    pending = sum(1 for v in videos if v.status == VideoStatus.PENDING_REVIEW)
+
+    # 6 tháng gần nhất
+    months: list[tuple[int, int]] = []
+    y, m = today.year, today.month
+    for _ in range(6):
+        months.insert(0, (y, m))
+        y, m = (y, m - 1) if m > 1 else (y - 1, 12)
+    monthly = {k: {"orders": set(), "commission": 0.0} for k in months}
+    for r in prov_all:
+        if r.purchase_time and is_counted(r):
+            k = _month_key(aware(r.purchase_time).astimezone(tz).date())
+            if k in monthly:
+                monthly[k]["orders"].add(r.order_id)
+                monthly[k]["commission"] += r.commission
+
+    # Tuần hiện tại (T2..CN): số Reels đã đăng
+    monday = today - timedelta(days=today.weekday())
+    weekly = [0] * 7
+    published_today = 0
+    scheduled_days: set[str] = set()
+    for v in videos:
+        if v.published_at:
+            d = aware(v.published_at).astimezone(tz).date()
+            if monday <= d < monday + timedelta(days=7):
+                weekly[d.weekday()] += 1
+            published_today += d == today
+        for t in (v.scheduled_at, v.published_at):
+            if t:
+                d = aware(t).astimezone(tz).date()
+                if (d.year, d.month) == (today.year, today.month):
+                    scheduled_days.add(d.isoformat())
+
+    reel_commission: dict[str, float] = {}
+    for r in prov_all:
+        if r.sub_id2 and is_counted(r):
+            reel_commission[r.sub_id2] = reel_commission.get(r.sub_id2, 0) + r.commission
+
+    products = session.exec(select(Product).where(Product.user_id == user.id)).all()
+    names = {p.id: p.name for p in products}
+    published = [v for v in videos if v.status == VideoStatus.PUBLISHED]
+    reviewed = [
+        v
+        for v in videos
+        if v.status
+        in (
+            VideoStatus.APPROVED,
+            VideoStatus.REJECTED,
+            VideoStatus.SCHEDULED,
+            VideoStatus.PUBLISHED,
+        )
+    ]
+    approved = [v for v in reviewed if v.status != VideoStatus.REJECTED]
+    validated_total = totals(valid)["commission"]
+
+    return {
+        "greeting_name": user.name,
+        "connections": {
+            p.value: load_credentials(session, c, user, p) is not None for p in IntegrationProvider
+        },
+        "kpis": [
+            {
+                "label": "Hoa hồng tạm tính (30 ngày)",
+                "value": t30["commission"],
+                "format": "vnd",
+                "hint": f"{t30['orders']} đơn hợp lệ",
+                "tone": "mint",
+                "href": "/reports",
+            },
+            {
+                "label": "Hoa hồng đã đối soát",
+                "value": validated_total,
+                "format": "vnd",
+                "hint": "Theo validatedReport",
+                "tone": "yellow",
+                "href": "/reports",
+            },
+            {
+                "label": "Video chờ duyệt",
+                "value": pending,
+                "format": "number",
+                "hint": "Không duyệt = không đăng",
+                "tone": "lilac",
+                "href": "/review",
+            },
+        ],
+        "monthly": [
+            {
+                "month": f"T{mo}/{str(yr)[2:]}",
+                "commission": round(b["commission"]),
+                "orders": len(b["orders"]),
+            }
+            for (yr, mo), b in monthly.items()
+        ],
+        "weekly": [{"day": WEEKDAYS[i], "reels": n} for i, n in enumerate(weekly)],
+        "posts": [
+            {
+                "id": v.id,
+                "title": v.title,
+                "product": names.get(v.product_id, ""),
+                "date": (
+                    aware(v.published_at or v.scheduled_at or v.created_at)
+                    .astimezone(tz)
+                    .strftime("%d/%m/%Y")
+                ),
+                "commission": round(reel_commission.get(f"r{v.id}", 0)),
+                "status": v.status,
+            }
+            for v in videos[:6]
+        ],
+        "scheduled_days": sorted(scheduled_days),
+        "order_status": by_status(prov30),
+        "stats": [
+            {"label": "Sản phẩm đã lưu", "value": len(products)},
+            {"label": "Reels đã đăng", "value": len(published)},
+            {"label": "Đơn hàng (30 ngày)", "value": t30["orders"]},
+            {"label": "Doanh số qua link (30 ngày)", "value": t30["amount"], "format": "vnd"},
+        ],
+        "progress": [
+            {
+                "label": "Reels đăng hôm nay",
+                "value": published_today,
+                "target": c.settings.max_reels_per_day,
+            },
+            {"label": "Video được duyệt", "value": len(approved), "target": max(len(reviewed), 1)},
+        ],
+        "pending_review": pending,
+    }

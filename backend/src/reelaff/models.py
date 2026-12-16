@@ -30,13 +30,20 @@ class JobStatus(StrEnum):
 
 class Product(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
     shopee_item_id: str = Field(index=True)
     name: str
     price: int  # VND
-    commission_rate: float = 0.0
+    commission_rate: float = 0.0  # 0.1 = 10%
+    commission: int = 0  # VND / sản phẩm (theo Shopee)
+    sales: int = 0
+    rating: float = 0.0
+    shop_name: str = ""
     image_url: str | None = None
-    aff_link: str | None = None
-    sub_id: str | None = Field(default=None, index=True)
+    product_link: str | None = None  # link gốc trên Shopee
+    offer_link: str | None = None  # link offer Shopee trả về
+    aff_link: str | None = None  # shortLink tạo bằng generateShortLink
+    sub_id: str | None = Field(default=None, index=True)  # các Sub ID nối bằng "-"
     created_at: datetime = Field(default_factory=utcnow)
 
 
@@ -78,3 +85,67 @@ class Job(SQLModel, table=True):
     error: str | None = None
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
+
+
+class User(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    email: str = Field(index=True, unique=True)
+    name: str
+    password_hash: str
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class AuthSession(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    token_hash: str = Field(index=True, unique=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    expires_at: datetime
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class IntegrationProvider(StrEnum):
+    FACEBOOK = "facebook"
+    SHOPEE = "shopee"
+
+
+class Integration(SQLModel, table=True):
+    """Khoá API của người dùng. `secret_enc` luôn được mã hoá (Fernet), không bao giờ trả về FE."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    provider: IntegrationProvider = Field(index=True)
+    public_id: str  # Page ID hoặc Shopee App ID (không bí mật)
+    secret_enc: str  # Page token hoặc Shopee Secret (đã mã hoá)
+    display_name: str | None = None  # ví dụ tên Fanpage lấy khi kiểm tra kết nối
+    last_status: str | None = None  # "ok" | "error"
+    last_error: str | None = None
+    last_checked_at: datetime | None = None
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class ConversionKind(StrEnum):
+    PROVISIONAL = "provisional"  # conversionReport (tạm tính)
+    VALIDATED = "validated"  # validatedReport (đã đối soát)
+
+
+class Conversion(SQLModel, table=True):
+    """Một dòng sản phẩm trong đơn chuyển đổi Shopee, đã tách Sub ID từ utmContent."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    kind: ConversionKind = Field(index=True)
+    conversion_id: str = Field(index=True)
+    order_id: str
+    item_id: str
+    item_name: str
+    order_status: str | None = None
+    purchase_time: datetime | None = None
+    utm_content: str | None = None
+    sub_id1: str | None = Field(default=None, index=True)
+    sub_id2: str | None = Field(default=None, index=True)
+    sub_id3: str | None = None
+    sub_id4: str | None = None
+    sub_id5: str | None = None
+    actual_amount: float = 0
+    commission: float = 0  # itemTotalCommission
+    synced_at: datetime = Field(default_factory=utcnow)

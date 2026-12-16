@@ -11,6 +11,10 @@ from typing import Protocol
 import httpx
 
 
+class FacebookApiError(RuntimeError):
+    pass
+
+
 class ReelPublisher(Protocol):
     def publish_reel(self, video_path: Path, description: str) -> str:
         """Đăng Reel, trả về video_id."""
@@ -34,6 +38,21 @@ class FacebookGraphClient:
         self.version = graph_version
         self.http = http or httpx.Client(timeout=120)
         self.base = f"https://graph.facebook.com/{graph_version}"
+
+    def page_name(self) -> str:
+        """Kiểm tra Page ID + token: GET /{page-id}?fields=id,name. Lỗi -> FacebookApiError."""
+        try:
+            res = self.http.get(
+                f"{self.base}/{self.page_id}",
+                params={"fields": "id,name", "access_token": self.token},
+            )
+        except httpx.HTTPError as e:
+            raise FacebookApiError(f"Không kết nối được Facebook: {e}") from e
+        body = res.json() if res.content else {}
+        if res.status_code >= 400 or "error" in body:
+            msg = (body.get("error") or {}).get("message", f"HTTP {res.status_code}")
+            raise FacebookApiError(f"Facebook báo lỗi: {msg}")
+        return body.get("name", "")
 
     def publish_reel(self, video_path: Path, description: str) -> str:
         start = self.http.post(

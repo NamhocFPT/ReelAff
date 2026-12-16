@@ -4,13 +4,13 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from reelaff.ideas.claude import ClaudeRefusedError, ClaudeScriptGenerator, MockScriptGenerator
+from reelaff.ideas.claude import ClaudeRefusedError, ClaudeScriptGenerator
 from reelaff.jobs.queue import JobQueue
 from reelaff.models import JobStatus, Product
-from reelaff.products.shopee import MockProductSource, auth_header, sign
-from reelaff.reports.service import Conversion, summarize_by_sub_id
+from reelaff.products.shopee import auth_header, sign
 from reelaff.subtitles.whisper import Word, to_remotion_json, to_srt
-from reelaff.tts.engine import MockTTS, VoiceNotAllowedError
+from reelaff.tts.engine import VoiceNotAllowedError
+from tests.fakes import FakeScriptGenerator, FakeTTS
 
 PRODUCT = Product(shopee_item_id="1", name="Bình giữ nhiệt", price=159000, commission_rate=0.1)
 
@@ -34,57 +34,14 @@ def test_shopee_signature_matches_official_explorer_sample():
     )
 
 
-def test_shopee_search_escapes_keyword():
-    import httpx
-
-    from reelaff.products.shopee import ShopeeOpenApiClient
-
-    seen = {}
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen["body"] = json.loads(request.content)
-        seen["auth"] = request.headers["Authorization"]
-        return httpx.Response(
-            200,
-            json={
-                "data": {
-                    "productOfferV2": {
-                        "nodes": [
-                            {
-                                "itemId": 1,
-                                "productName": "Bình",
-                                "price": "159000.00",
-                                "commissionRate": "0.1",
-                                "imageUrl": "u",
-                                "offerLink": "https://s.shopee.vn/x",
-                            }
-                        ]
-                    }
-                }
-            },
-        )
-
-    client = ShopeeOpenApiClient(
-        "app", "sec", http=httpx.Client(transport=httpx.MockTransport(handler))
-    )
-    out = client.search('bình "giữ nhiệt"', limit=5)
-    assert out[0].price == 159000 and out[0].commission_rate == 0.1
-    assert 'keyword:"bình \\"giữ nhiệt\\""' in seen["body"]["query"]
-    assert seen["auth"].startswith("SHA256 Credential=app, Timestamp=")
-
-
-def test_mock_product_source():
-    assert len(MockProductSource().search("")) == 3
-
-
 def test_mock_script_generator():
-    script = MockScriptGenerator().generate(PRODUCT)
+    script = FakeScriptGenerator().generate(PRODUCT)
     assert script.lines and all("http" not in line for line in script.lines)
 
 
 def test_claude_generator_uses_structured_output_and_fallback():
     fake = MagicMock()
-    expected = MockScriptGenerator().generate(PRODUCT)
+    expected = FakeScriptGenerator().generate(PRODUCT)
     fake.beta.messages.parse.return_value = MagicMock(
         stop_reason="end_turn", parsed_output=expected
     )
@@ -103,14 +60,14 @@ def test_claude_generator_raises_on_refusal():
 
 
 def test_mock_tts_writes_wav(tmp_path):
-    out = MockTTS().synthesize("xin chào các bạn", "Thùy Dung", tmp_path / "a.wav")
+    out = FakeTTS().synthesize("xin chào các bạn", "Thùy Dung", tmp_path / "a.wav")
     with wave.open(str(out)) as w:
         assert w.getnframes() > 0
 
 
 def test_tts_rejects_non_preset_voice(tmp_path):
     with pytest.raises(VoiceNotAllowedError):
-        MockTTS().synthesize("x", "Giọng ca sĩ nổi tiếng", tmp_path / "a.wav")
+        FakeTTS().synthesize("x", "Giọng ca sĩ nổi tiếng", tmp_path / "a.wav")
 
 
 def test_srt_grouping():
@@ -134,17 +91,10 @@ def test_job_queue_retry_then_fail(session):
     assert q.claim_next() is None
 
 
-def test_summarize_by_sub_id():
-    rows = [
-        Conversion("reel_001", 100, 3, 30000),
-        Conversion("reel_001", 50, 1, 10000),
-        Conversion("reel_002", 10, 0, 0),
-    ]
-    out = summarize_by_sub_id(rows)
-    assert out[0] == {
-        "sub_id": "reel_001",
-        "clicks": 150,
-        "orders": 4,
-        "commission": 40000,
-        "conversion_rate": 0.0267,
-    }
+def test_sub_ids_are_ascii_and_trimmed():
+    from reelaff.products.subids import build_sub_ids, parse_utm_content
+
+    assert build_sub_ids(reel="R 01", voice="Thùy Dung") == ["fbreel", "r01", "", "", "thuydung"]
+    assert build_sub_ids(reel="r1") == ["fbreel", "r1"]
+    assert parse_utm_content("fbreel-r1") == ["fbreel", "r1", None, None, None]
+    assert parse_utm_content(None) == [None] * 5

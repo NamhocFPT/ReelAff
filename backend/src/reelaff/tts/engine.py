@@ -3,7 +3,6 @@
 Cấm: nhân bản giọng người thật (voice cloning), F5-TTS tiếng Việt (giấy phép CC-BY-NC).
 """
 
-import wave
 from pathlib import Path
 from typing import Protocol
 
@@ -34,24 +33,6 @@ def ensure_preset(voice: str) -> str:
 
 class TTSEngine(Protocol):
     def synthesize(self, text: str, voice: str, out_path: Path) -> Path: ...
-
-
-class MockTTS:
-    """Ghi file WAV im lặng, thời lượng ~ số từ * 0.35s. Dùng cho test/dev."""
-
-    sample_rate = 24000
-
-    def synthesize(self, text: str, voice: str, out_path: Path) -> Path:
-        ensure_preset(voice)
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        seconds = max(1.0, len(text.split()) * 0.35)
-        frames = int(self.sample_rate * seconds)
-        with wave.open(str(out_path), "wb") as w:
-            w.setnchannels(1)
-            w.setsampwidth(2)
-            w.setframerate(self.sample_rate)
-            w.writeframes(b"\x00\x00" * frames)
-        return out_path
 
 
 class VieNeuTTS:

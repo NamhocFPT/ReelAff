@@ -1,10 +1,49 @@
+import json
+
+import httpx
 import pytest
+from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
 from reelaff.config import Settings
 from reelaff.db import init_db, make_engine
 from reelaff.main import create_app
+
+PASSWORD = "matkhau123"
+
+
+class FakeUpstream:
+    """Giả lập Shopee GraphQL + Facebook Graph API. Không có lệnh gọi mạng thật nào trong test."""
+
+    def __init__(self) -> None:
+        self.requests: list[httpx.Request] = []
+        self.shopee: dict[str, list[dict]] = {}  # tên query -> danh sách phản hồi lần lượt
+        self.fb_status = 200
+        self.fb_body: dict = {"id": "123", "name": "Review Nhanh"}
+
+    def queue(self, name: str, *payloads: dict) -> None:
+        self.shopee.setdefault(name, []).extend(payloads)
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        if request.url.host == "open-api.affiliate.shopee.vn":
+            query = json.loads(request.content)["query"]
+            for name, queue in self.shopee.items():
+                if name in query and queue:
+                    payload = queue.pop(0) if len(queue) > 1 else queue[0]
+                    return httpx.Response(200, json=payload)
+            return httpx.Response(200, json={"errors": [{"message": "Invalid Signature"}]})
+        if request.url.host == "graph.facebook.com":
+            return httpx.Response(self.fb_status, json=self.fb_body)
+        return httpx.Response(404)
+
+    def shopee_queries(self) -> list[str]:
+        return [
+            json.loads(r.content)["query"]
+            for r in self.requests
+            if r.url.host == "open-api.affiliate.shopee.vn"
+        ]
 
 
 @pytest.fixture
@@ -21,7 +60,44 @@ def session(engine):
 
 
 @pytest.fixture
-def client():
-    app = create_app(Settings(database_url="sqlite://", _env_file=None))
+def upstream():
+    return FakeUpstream()
+
+
+@pytest.fixture
+def settings(tmp_path):
+    return Settings(
+        database_url="sqlite://",
+        encryption_key=Fernet.generate_key().decode(),
+        data_dir=str(tmp_path),
+        _env_file=None,
+    )
+
+
+@pytest.fixture
+def client(settings, upstream):
+    app = create_app(
+        settings, http_factory=lambda: httpx.Client(transport=httpx.MockTransport(upstream.handle))
+    )
     with TestClient(app) as c:
         yield c
+
+
+def register(client, email="an@example.com", name="An", password=PASSWORD):
+    res = client.post(
+        "/api/auth/register", json={"email": email, "name": name, "password": password}
+    )
+    assert res.status_code == 201, res.text
+    return res.json()
+
+
+@pytest.fixture
+def auth_client(client):
+    register(client)
+    return client
+
+
+def connect_shopee(client, app_id="123456", secret="shopee-secret-9876"):
+    res = client.put("/api/integrations/shopee", json={"public_id": app_id, "secret": secret})
+    assert res.status_code == 200, res.text
+    return res.json()

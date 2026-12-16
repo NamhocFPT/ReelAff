@@ -1,0 +1,94 @@
+"""Phụ thuộc dùng chung cho các router: phiên DB, người dùng hiện tại, client tích hợp."""
+
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+import httpx
+from fastapi import Depends, HTTPException, Request, status
+from sqlmodel import Session, select
+
+from reelaff.config import Settings
+from reelaff.models import AuthSession, Integration, IntegrationProvider, User
+from reelaff.security import LoginRateLimiter, SecretBox, token_digest
+
+SESSION_COOKIE = "reelaff_session"
+
+
+@dataclass
+class AppContext:
+    settings: Settings
+    engine: object
+    box: SecretBox
+    limiter: LoginRateLimiter
+    # Cho phép test thay HTTP client (không gọi mạng thật trong test).
+    http_factory: Callable[[], httpx.Client]
+
+
+def ctx(request: Request) -> AppContext:
+    return request.app.state.ctx
+
+
+def get_session(c: AppContext = Depends(ctx)) -> Iterator[Session]:
+    with Session(c.engine) as session:
+        yield session
+
+
+def _aware(dt: datetime) -> datetime:
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+
+
+def current_user(request: Request, session: Session = Depends(get_session)) -> User:
+    token = request.cookies.get(SESSION_COOKIE)
+    if token:
+        row = session.exec(
+            select(AuthSession).where(AuthSession.token_hash == token_digest(token))
+        ).first()
+        if row and _aware(row.expires_at) > datetime.now(UTC):
+            user = session.get(User, row.user_id)
+            if user:
+                return user
+    raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Bạn cần đăng nhập")
+
+
+@dataclass
+class Credentials:
+    public_id: str
+    secret: str
+    source: str  # "account" | "env"
+
+
+def load_credentials(
+    session: Session, c: AppContext, user: User, provider: IntegrationProvider
+) -> Credentials | None:
+    row = session.exec(
+        select(Integration).where(Integration.user_id == user.id, Integration.provider == provider)
+    ).first()
+    if row:
+        return Credentials(row.public_id, c.box.decrypt(row.secret_enc), "account")
+    s = c.settings
+    if provider == IntegrationProvider.SHOPEE and s.shopee_app_id and s.shopee_secret:
+        return Credentials(s.shopee_app_id, s.shopee_secret, "env")
+    if provider == IntegrationProvider.FACEBOOK and s.fb_page_id and s.fb_page_token:
+        return Credentials(s.fb_page_id, s.fb_page_token, "env")
+    return None
+
+
+NOT_CONNECTED = {
+    IntegrationProvider.SHOPEE: (
+        "Chưa kết nối Shopee Affiliate. Vào Cài đặt để nhập App ID và Secret."
+    ),
+    IntegrationProvider.FACEBOOK: "Chưa kết nối Fanpage. Vào Cài đặt để nhập Page ID và token.",
+}
+
+
+def require_credentials(
+    session: Session, c: AppContext, user: User, provider: IntegrationProvider
+) -> Credentials:
+    creds = load_credentials(session, c, user, provider)
+    if creds is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            {"code": f"{provider.value}_not_connected", "message": NOT_CONNECTED[provider]},
+        )
+    return creds

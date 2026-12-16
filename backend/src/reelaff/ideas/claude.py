@@ -61,21 +61,3 @@ class ClaudeScriptGenerator:
         if response.stop_reason == "refusal":
             raise ClaudeRefusedError("Claude từ chối yêu cầu; xem lại thông tin sản phẩm.")
         return response.parsed_output
-
-
-class MockScriptGenerator:
-    """Dùng khi chưa có API key hoặc trong test."""
-
-    def generate(self, product: Product, extra_brief: str = "") -> ReelScript:
-        return ReelScript(
-            hook=f"Bạn đã thử {product.name} chưa?",
-            angle="giải quyết nỗi đau",
-            lines=[
-                f"Bạn đã thử {product.name} chưa?",
-                "Mình dùng một tuần và thấy khác hẳn.",
-                "Gọn, dễ dùng, giá lại mềm.",
-                "Link mình để ở bình luận đầu tiên nhé!",
-            ],
-            caption=f"Review nhanh {product.name}",
-            hashtags=["#reviewnhanh", "#shopee", "#dogiadung"],
-        )

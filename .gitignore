@@ -29,6 +29,8 @@ renders/
 video/out/
 backend/samples/
 backend/media/
+backend/data/
+backend/backups/
 *.mp4
 *.wav
 *.mp3

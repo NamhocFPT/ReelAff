@@ -1,6 +1,7 @@
-from sqlmodel import Session
+from sqlmodel import Session, select
 
-from reelaff.models import Product, Video, VideoStatus
+from reelaff.models import Product, User, Video, VideoStatus
+from tests.conftest import register
 
 
 def test_health(client):
@@ -15,16 +16,10 @@ def test_voices_are_presets_only(client):
     assert "Thùy Dung" in voices
 
 
-def test_product_search_uses_mock(client):
-    res = client.get("/api/products/search", params={"q": "bình"})
-    assert res.status_code == 200
-    assert [p["item_id"] for p in res.json()] == ["1002"]
-
-
-def _seed_video(client, status: VideoStatus) -> int:
-    engine = client.app.state.engine
-    with Session(engine) as s:
-        p = Product(shopee_item_id="1", name="X", price=1000, aff_link="https://s.shopee.vn/x")
+def _seed_video(client, status: VideoStatus, email="an@example.com") -> int:
+    with Session(client.app.state.engine) as s:
+        user = s.exec(select(User).where(User.email == email)).one()
+        p = Product(user_id=user.id, shopee_item_id="1", name="X", price=1000)
         s.add(p)
         s.commit()
         v = Video(product_id=p.id, title="t", status=status)
@@ -33,17 +28,38 @@ def _seed_video(client, status: VideoStatus) -> int:
         return v.id
 
 
-def test_approve_flow(client):
-    vid = _seed_video(client, VideoStatus.PENDING_REVIEW)
-    res = client.post(f"/api/videos/{vid}/approve", json={"note": "ok"})
+def test_approve_flow(auth_client):
+    vid = _seed_video(auth_client, VideoStatus.PENDING_REVIEW)
+    res = auth_client.post(f"/api/videos/{vid}/approve", json={"note": "ok"})
     assert res.status_code == 200
     assert res.json()["status"] == "approved"
-    # Không duyệt lại được lần 2
-    assert client.post(f"/api/videos/{vid}/approve", json={}).status_code == 409
-    counts = client.get("/api/reports/status").json()
-    assert counts["approved"] == 1
+    assert auth_client.post(f"/api/videos/{vid}/approve", json={}).status_code == 409
 
 
-def test_cannot_approve_draft(client):
-    vid = _seed_video(client, VideoStatus.DRAFT)
-    assert client.post(f"/api/videos/{vid}/approve", json={}).status_code == 409
+def test_cannot_approve_draft(auth_client):
+    vid = _seed_video(auth_client, VideoStatus.DRAFT)
+    assert auth_client.post(f"/api/videos/{vid}/approve", json={}).status_code == 409
+
+
+def test_cannot_touch_other_users_video(auth_client):
+    vid = _seed_video(auth_client, VideoStatus.PENDING_REVIEW)
+    auth_client.post("/api/auth/logout")
+    register(auth_client, email="binh@example.com", name="Bình")
+    assert auth_client.post(f"/api/videos/{vid}/approve", json={}).status_code == 404
+    assert auth_client.get("/api/videos").json() == []
+
+
+def test_empty_dashboard_for_new_user(auth_client):
+    d = auth_client.get("/api/dashboard").json()
+    assert d["greeting_name"] == "An"
+    assert d["connections"] == {"facebook": False, "shopee": False}
+    assert [k["value"] for k in d["kpis"]] == [0, 0, 0]
+    assert len(d["monthly"]) == 6 and len(d["weekly"]) == 7
+    assert d["posts"] == [] and d["order_status"] == []
+
+
+def test_dashboard_counts_pending_and_posts(auth_client):
+    _seed_video(auth_client, VideoStatus.PENDING_REVIEW)
+    d = auth_client.get("/api/dashboard").json()
+    assert d["pending_review"] == 1 and d["kpis"][2]["value"] == 1
+    assert d["posts"][0]["title"] == "t"
