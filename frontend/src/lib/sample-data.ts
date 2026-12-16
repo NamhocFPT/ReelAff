@@ -30,11 +30,56 @@ export const sampleSubIds: SubIdRow[] = [
 ];
 
 export const sampleDashboard: DashboardData = {
+  greetingName: "Fanpage Review Nhanh",
   kpis: [
-    { label: "Hoa hồng tháng này", value: "1.676.000 ₫", delta: "+12% so với tháng trước", tone: "pink" },
-    { label: "Đơn hàng", value: "90", delta: "+8% so với tháng trước", tone: "orange" },
-    { label: "Lượt click link", value: "1.730", delta: "+5% so với tháng trước", tone: "green" },
-    { label: "Reels đã đăng", value: "24", delta: "Tối đa 2/ngày", tone: "purple" },
+    { label: "Hoa hồng tuần này", value: "1.676.000 ₫", delta: "+12% so với tuần trước", tone: "mint", href: "/reports" },
+    { label: "Reel chờ duyệt", value: "2", delta: "Duyệt trước khi đăng", tone: "yellow", href: "/review" },
+    { label: "Đơn mới", value: "90", delta: "+8% so với tuần trước", tone: "lilac", href: "/reports" },
+  ],
+  monthly: [
+    { month: "T1", revenue: 4200000, views: 38000 },
+    { month: "T2", revenue: 3600000, views: 31000 },
+    { month: "T3", revenue: 5100000, views: 45000 },
+    { month: "T4", revenue: 4800000, views: 52000 },
+    { month: "T5", revenue: 6900000, views: 61000 },
+    { month: "T6", revenue: 6100000, views: 58000 },
+    { month: "T7", revenue: 7400000, views: 70000 },
+    { month: "T8", revenue: 8200000, views: 76000 },
+    { month: "T9", revenue: 7700000, views: 72000 },
+    { month: "T10", revenue: 9100000, views: 84000 },
+    { month: "T11", revenue: 10400000, views: 93000 },
+    { month: "T12", revenue: 11800000, views: 102000 },
+  ],
+  weekly: [
+    { day: "T2", reels: 2 },
+    { day: "T3", reels: 2 },
+    { day: "T4", reels: 1 },
+    { day: "T5", reels: 2 },
+    { day: "T6", reels: 2 },
+    { day: "T7", reels: 3 },
+    { day: "CN", reels: 1 },
+  ],
+  posts: [
+    { id: "#R0124", product: "Máy hút bụi cầm tay mini", date: "14/12/2026", commission: 948000, status: "published" },
+    { id: "#R0125", product: "Bình giữ nhiệt 500ml", date: "16/12/2026", commission: 0, status: "scheduled" },
+    { id: "#R0126", product: "Đèn ngủ cảm biến", date: "17/12/2026", commission: 0, status: "pending_review" },
+    { id: "#R0127", product: "Kệ để đồ nhà tắm", date: "17/12/2026", commission: 0, status: "pending_review" },
+  ],
+  scheduledDays: ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-20"],
+  channels: [
+    { name: "Facebook Reels", value: 62 },
+    { name: "Bình luận đầu", value: 24 },
+    { name: "Chia sẻ", value: 14 },
+  ],
+  stats: [
+    { label: "Tổng click", value: "1.730" },
+    { label: "Đơn mới", value: "90" },
+    { label: "Tỉ lệ chuyển đổi", value: "5,2%" },
+    { label: "Reels đã đăng", value: "24" },
+  ],
+  progress: [
+    { label: "Lượt xem Reels", value: 102000, target: 150000 },
+    { label: "Lượt click link", value: 1730, target: 3000 },
   ],
   daily: [
     { day: "T2", clicks: 210, orders: 9, commission: 180000 },

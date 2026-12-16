@@ -43,7 +43,43 @@ export interface Kpi {
   label: string;
   value: string;
   delta: string;
-  tone: "pink" | "orange" | "green" | "purple";
+  tone: "mint" | "yellow" | "lilac";
+  href: string;
+}
+
+export interface MonthlyPoint {
+  month: string;
+  revenue: number; // doanh số (VND) qua link aff
+  views: number; // lượt xem Reels
+}
+
+export interface WeeklyPoint {
+  day: string;
+  reels: number;
+}
+
+export interface PostRow {
+  id: string;
+  product: string;
+  date: string;
+  commission: number;
+  status: VideoStatus;
+}
+
+export interface ChannelShare {
+  name: string;
+  value: number;
+}
+
+export interface StatItem {
+  label: string;
+  value: string;
+}
+
+export interface ProgressItem {
+  label: string;
+  value: number;
+  target: number;
 }
 
 export interface DailyPoint {
@@ -62,7 +98,16 @@ export interface SubIdRow {
 }
 
 export interface DashboardData {
+  greetingName: string;
   kpis: Kpi[];
+  monthly: MonthlyPoint[];
+  weekly: WeeklyPoint[];
+  posts: PostRow[];
+  /** Ngày có lịch đăng trong tháng đang xem (YYYY-MM-DD). */
+  scheduledDays: string[];
+  channels: ChannelShare[];
+  stats: StatItem[];
+  progress: ProgressItem[];
   daily: DailyPoint[];
   topSubIds: SubIdRow[];
   pendingReview: number;

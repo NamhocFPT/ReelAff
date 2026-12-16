@@ -2,24 +2,22 @@
 
 /* Phải khớp với src/styles/tokens.ts — xem docs/DESIGN.md */
 @theme {
-  --color-primary: #5d5fef;
-  --color-primary-soft: #eef0ff;
-  --color-background: #fafbfc;
-  --color-surface: #ffffff;
-  --color-border: #edf2f6;
-  --color-text: #151d48;
-  --color-muted: #737791;
-  --color-success: #00b69b;
-  --color-warning: #ff947a;
-  --color-danger: #fa5a7d;
-  --color-info: #3cd856;
-  --color-tint-pink: #ffe2e5;
-  --color-tint-orange: #fff4de;
-  --color-tint-green: #dcfce7;
-  --color-tint-purple: #f3e8ff;
-  --font-sans: "Poppins", "Inter", "Segoe UI", system-ui, sans-serif;
-  --radius-card: 20px;
-  --shadow-card: 0 4px 20px rgba(238, 238, 238, 0.5);
+  --color-background: #161717;
+  --color-surface: #242424;
+  --color-surface-2: #2b2c2c;
+  --color-border: #2b2c2c;
+  --color-primary: #fad85d;
+  --color-text: #ffffff;
+  --color-muted: #8a8a8a;
+  --color-on-accent: #161717;
+  --color-mint: #1ce8c4;
+  --color-lilac: #f3a6f7;
+  --color-violet: #7b6cf6;
+  --color-amber: #f7b84b;
+  --color-green: #4ade80;
+  --color-danger: #ff6b81;
+  --font-sans: var(--font-be-vietnam), "Poppins", "Segoe UI", system-ui, sans-serif;
+  --radius-card: 24px;
 }
 
 html,
@@ -27,4 +25,5 @@ body {
   background: var(--color-background);
   color: var(--color-text);
   font-family: var(--font-sans);
+  color-scheme: dark;
 }

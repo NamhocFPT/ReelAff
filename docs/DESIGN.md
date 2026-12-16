@@ -2,40 +2,53 @@
 
 ## Nguồn
 
-Mẫu yêu cầu: Figma community **"Sales Dashboard (Community)"**
+Figma community **"Sales Dashboard (Community)"** (khung 1600×1200, giao diện tối):
 https://www.figma.com/design/yqaCffT8x9LDvcNLJuNpR0/Sales-Dashboard--Community-?node-id=0-1
 
-Phiên khởi tạo (2026-12-16) **không đọc được file Figma** (cần đăng nhập/quyền Figma). UI hiện tại là bố cục
-sales dashboard chuẩn: sidebar trái, top bar, thẻ KPI màu nhạt, biểu đồ, bảng dữ liệu.
+Ngày 2026-12-16 đã đối chiếu theo khung "Typo" (bảng màu chính thức) và ảnh chụp bố cục.
+Ảnh dashboard hiện tại: `docs/screenshots/dashboard.jpg`.
 
 ## Nơi đặt token
 
 - `frontend/src/styles/tokens.ts` — nguồn chuẩn (dùng trong TS, ví dụ màu biểu đồ).
-- `frontend/src/app/globals.css` khối `@theme` — biến Tailwind (`bg-primary`, `text-muted`...).
+- `frontend/src/app/globals.css` khối `@theme` — biến Tailwind (`bg-surface`, `text-muted`, `bg-primary`...).
 
 Hai nơi phải khớp. Component không được hard-code màu mới.
 
-## Cần khớp với Figma (đánh dấu `// FIGMA` trong tokens.ts)
+## Bảng màu
 
-| Nhóm | Token | Giá trị tạm |
-|------|-------|-------------|
-| Màu | primary, primarySoft | #5D5FEF, #EEF0FF |
-| Màu | background, surface, border | #FAFBFC, #FFFFFF, #EDF2F6 |
-| Màu | text, textMuted | #151D48, #737791 |
-| Màu | success, warning, danger, info | #00B69B, #FF947A, #FA5A7D, #3CD856 |
-| Màu | kpiTint pink/orange/green/purple | #FFE2E5, #FFF4DE, #DCFCE7, #F3E8FF |
-| Màu | bảng màu biểu đồ (6 màu) | xem tokens.ts |
-| Chữ | font family | Poppins → Inter → Segoe UI |
-| Chữ | thang cỡ chữ xs…xxl | 12/14/16/20/24/32 px |
-| Khoảng cách | thang space 1…8 | 4/8/12/16/20/24/32 px |
-| Bo góc | sm/md/lg | 8/12/20 px |
-| Đổ bóng | card | 0 4px 20px rgba(238,238,238,.5) |
-| Bố cục | sidebar width, topbar height | 260px, 88px |
-| Icon | bộ icon | lucide-react (đổi nếu Figma dùng bộ khác) |
+| Token | Giá trị | Nguồn | Dùng cho |
+|-------|---------|-------|----------|
+| background | #161717 | FIGMA (Chinese Black) | nền trang, sidebar |
+| surface | #242424 | FIGMA (Raisin Black) | nền card |
+| surface2 / border | #2B2C2C | FIGMA (Charleston Green) | ô nhập, nút phụ, viền bảng |
+| primary | #FAD85D | FIGMA (Naples Yellow) | nút chính, tuần đang chọn trên lịch, thanh tiến độ, cột biểu đồ |
+| text | #FFFFFF | FIGMA (White) | chữ |
+| textMuted | #8A8A8A | ước lượng | chữ phụ |
+| mint | #1CE8C4 | ước lượng | thẻ KPI 1, đường "Lượt xem" nét đứt |
+| lilac | #F3A6F7 | ước lượng | thẻ KPI 3 |
+| violet | #7B6CF6 | ước lượng | đường "Doanh số", trạng thái "Đã lên lịch" (≈ Paid) |
+| amber | #F7B84B | ước lượng | trạng thái "Chờ duyệt" (≈ Shipped) |
+| green | #4ADE80 | ước lượng | trạng thái "Đã đăng" (≈ Delivered) |
+| onAccent | #161717 | — | chữ trên thẻ màu / nút vàng |
 
-## Cách đối chiếu khi có quyền Figma
+## Chữ
 
-1. Mở file, Dev Mode → lấy biến màu/typography (hoặc dùng Figma MCP / plugin xuất token).
-2. Cập nhật `tokens.ts` + `@theme` trong `globals.css`.
-3. So từng màn: Sidebar, Topbar, KPI card, chart card, bảng → chỉnh class trong `components/`.
-4. Chạy `npm test`, `npm run lint`, `npm run build`; chụp màn hình so sánh, ghi vào session note.
+Figma dùng **Poppins**. Poppins trên Google Fonts không có bộ ký tự tiếng Việt (thiếu ệ, ữ, ở...), nên dùng
+**Be Vietnam Pro** (`next/font/google`, subset `vietnamese`) — cùng phong cách hình học, đủ dấu. Poppins để làm fallback.
+
+## Bố cục (đã dựng)
+
+- Sidebar hẹp 100px chỉ icon (lucide), logo trên cùng, mục đang chọn là khối `surface` + icon vàng.
+- Topbar: ô tìm kiếm dạng pill bên trái, tiêu đề trang ở giữa, tên/email + avatar + mũi tên bên phải.
+- Tổng quan: lời chào lớn → 3 thẻ KPI màu (Hoa hồng tuần, Reel chờ duyệt, Đơn mới) có link "Xem danh sách"
+  → biểu đồ đường Doanh số/Lượt xem (chọn năm + nút Tải xuống) + Lịch đăng (tuần hiện tại tô vàng)
+  → biểu đồ cột "Reel theo ngày" + bảng "Chi tiết bài đăng" (Lọc, Tải xuống)
+  → cột phải: biểu đồ tròn nguồn click, chọn khoảng thời gian, danh sách chỉ số, 2 thanh tiến độ.
+- Card bo góc 24px, đệm 24px.
+- Không dùng hình 3D minh hoạ và ảnh/tên tác giả trong file Figma; thay bằng icon đơn giản.
+
+## Còn cần kiểm lại khi có Dev Mode
+
+- Các màu "ước lượng" ở bảng trên, cỡ chữ, khoảng cách chính xác, bán kính bo góc.
+- Bộ icon gốc của Figma (đang dùng lucide-react).

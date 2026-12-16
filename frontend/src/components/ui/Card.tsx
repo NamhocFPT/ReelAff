@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 export function Card({
   title,
@@ -14,14 +14,14 @@ export function Card({
   className?: string;
 }) {
   return (
-    <section className={`rounded-[20px] bg-surface p-6 shadow-card ${className}`}>
+    <section className={`rounded-[24px] bg-surface p-6 ${className}`}>
       {(title || action) && (
-        <div className="mb-5 flex items-start justify-between gap-4">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             {title && <h2 className="text-lg font-semibold">{title}</h2>}
             {subtitle && <p className="text-sm text-muted">{subtitle}</p>}
           </div>
-          {action}
+          {action && <div className="flex items-center gap-2">{action}</div>}
         </div>
       )}
       {children}
@@ -29,11 +29,43 @@ export function Card({
   );
 }
 
+/** Tiêu đề trang đã hiện ở giữa Topbar (theo Figma) nên ở đây chỉ giữ cho trình đọc màn hình. */
 export function PageHeader({ title, description }: { title: string; description?: string }) {
   return (
     <div className="mb-6">
-      <h1 className="text-2xl font-semibold">{title}</h1>
-      {description && <p className="mt-1 text-sm text-muted">{description}</p>}
+      <h2 className="sr-only">{title}</h2>
+      {description && <p className="text-sm text-muted">{description}</p>}
     </div>
+  );
+}
+
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" };
+
+/** Nút theo Figma: chính = nền vàng chữ tối; phụ = nền Charleston Green. */
+export function Button({ variant = "ghost", className = "", ...props }: ButtonProps) {
+  const cls =
+    variant === "primary"
+      ? "bg-primary text-on-accent hover:brightness-95"
+      : "bg-surface-2 text-text hover:brightness-125";
+  return (
+    <button
+      type="button"
+      {...props}
+      className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium ${cls} ${className}`}
+    />
+  );
+}
+
+export function Select({ label, options }: { label: string; options: string[] }) {
+  return (
+    <select
+      aria-label={label}
+      className="rounded-full bg-surface-2 px-4 py-2 text-sm text-text outline-none"
+      defaultValue={options[0]}
+    >
+      {options.map((o) => (
+        <option key={o}>{o}</option>
+      ))}
+    </select>
   );
 }

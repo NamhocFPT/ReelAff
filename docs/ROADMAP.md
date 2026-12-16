@@ -9,7 +9,7 @@
 - [x] Backend: FastAPI + SQLModel, health, mock Shopee/Claude/TTS, luật đăng + test
 - [x] Frontend: khung sales dashboard 8 trang + design tokens + test
 - [x] Video: template `ReviewNhanh` + schema props + test
-- [ ] Đối chiếu UI với Figma "Sales Dashboard (Community)" (cần quyền Figma)
+- [x] Đối chiếu UI với Figma "Sales Dashboard (Community)" (theme tối; vài màu còn ước lượng)
 
 ## Phase 1 — Pipeline video bán thủ công
 

@@ -1,17 +1,17 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import {
   BarChart3,
   CalendarClock,
-  ClipboardCheck,
   Clapperboard,
+  ClipboardCheck,
   LayoutDashboard,
   Lightbulb,
   Settings,
   ShoppingBag,
 } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 export const NAV_ITEMS = [
   { href: "/", label: "Tổng quan", icon: LayoutDashboard },
@@ -24,30 +24,42 @@ export const NAV_ITEMS = [
   { href: "/settings", label: "Cài đặt", icon: Settings },
 ] as const;
 
+export function isActive(href: string, pathname: string | null): boolean {
+  if (!pathname) return false;
+  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+}
+
+export function pageTitle(pathname: string | null): string {
+  return NAV_ITEMS.find((i) => isActive(i.href, pathname))?.label ?? "ReelAff";
+}
+
+/** Sidebar hẹp chỉ có icon (theo Figma); tên mục nằm ở aria-label + tooltip. */
 export function Sidebar() {
   const pathname = usePathname();
   return (
-    <aside className="fixed inset-y-0 left-0 flex w-[260px] flex-col border-r border-border bg-surface px-5 py-8">
-      <div className="mb-10 flex items-center gap-3 px-3">
-        <div className="flex size-10 items-center justify-center rounded-lg bg-primary text-lg font-bold text-white">
-          R
-        </div>
-        <span className="text-xl font-semibold">ReelAff</span>
-      </div>
-      <nav className="flex flex-col gap-1">
+    <aside className="fixed inset-y-0 left-0 z-10 flex w-[100px] flex-col items-center bg-background py-8">
+      <Link
+        href="/"
+        aria-label="ReelAff"
+        className="mb-12 flex size-12 items-center justify-center rounded-2xl bg-primary text-xl font-bold text-on-accent"
+      >
+        R
+      </Link>
+      <nav className="flex flex-col items-center gap-3">
         {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-          const active = href === "/" ? pathname === "/" : pathname?.startsWith(href);
+          const active = isActive(href, pathname);
           return (
             <Link
               key={href}
               href={href}
+              aria-label={label}
+              title={label}
               aria-current={active ? "page" : undefined}
-              className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm transition-colors ${
-                active ? "bg-primary text-white shadow-card" : "text-muted hover:bg-primary-soft"
+              className={`flex size-14 items-center justify-center rounded-2xl transition-colors ${
+                active ? "bg-surface text-primary" : "text-muted hover:bg-surface hover:text-text"
               }`}
             >
-              <Icon size={20} />
-              {label}
+              <Icon size={22} />
             </Link>
           );
         })}

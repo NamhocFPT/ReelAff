@@ -1,26 +1,32 @@
-import { Bell, Search } from "lucide-react";
+"use client";
+
+import { ChevronDown, Search, UserRound } from "lucide-react";
+import { usePathname } from "next/navigation";
+
+import { pageTitle } from "./Sidebar";
 
 export function Topbar() {
+  const pathname = usePathname();
   return (
-    <header className="flex h-[88px] items-center justify-between gap-6 border-b border-border bg-surface px-8">
-      <label className="flex w-full max-w-md items-center gap-2 rounded-xl bg-background px-4 py-3 text-sm text-muted">
+    <header className="grid h-[96px] grid-cols-[1fr_auto_1fr] items-center gap-6 px-8">
+      <label className="flex w-full max-w-xs items-center gap-3 rounded-full bg-surface-2 px-5 py-3 text-sm text-muted">
         <Search size={18} />
         <input
-          className="w-full bg-transparent outline-none placeholder:text-muted"
-          placeholder="Tìm sản phẩm, video, Sub ID..."
+          aria-label="Tìm kiếm"
+          className="w-full bg-transparent text-text outline-none placeholder:text-muted"
+          placeholder="Tìm kiếm..."
         />
       </label>
-      <div className="flex items-center gap-5">
-        <button aria-label="Thông báo" className="rounded-lg bg-tint-orange p-2 text-warning">
-          <Bell size={20} />
-        </button>
-        <div className="flex items-center gap-3">
-          <div className="size-10 rounded-lg bg-primary-soft" />
-          <div className="text-sm">
-            <p className="font-medium">Fanpage của tôi</p>
-            <p className="text-xs text-muted">Quản trị</p>
-          </div>
+      <h1 className="text-center text-2xl font-semibold">{pageTitle(pathname)}</h1>
+      <div className="flex items-center justify-end gap-3">
+        <div className="text-right text-sm">
+          <p className="font-medium">Quản trị Fanpage</p>
+          <p className="text-xs text-muted">admin@reelaff.local</p>
         </div>
+        <div className="flex size-11 items-center justify-center rounded-full bg-surface-2 text-primary">
+          <UserRound size={20} />
+        </div>
+        <ChevronDown size={18} className="text-muted" />
       </div>
     </header>
   );

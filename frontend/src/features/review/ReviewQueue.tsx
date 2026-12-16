@@ -31,13 +31,13 @@ export function ReviewQueue({ initial }: { initial: Video[] }) {
           <div className="flex gap-3">
             <button
               onClick={() => decide(v.id, true)}
-              className="rounded-lg bg-success px-4 py-2 text-sm text-white"
+              className="rounded-full bg-primary px-5 py-2 text-sm font-medium text-on-accent"
             >
               Duyệt
             </button>
             <button
               onClick={() => decide(v.id, false)}
-              className="rounded-lg bg-tint-pink px-4 py-2 text-sm text-danger"
+              className="rounded-full bg-surface-2 px-5 py-2 text-sm font-medium text-danger"
             >
               Từ chối
             </button>
