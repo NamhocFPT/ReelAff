@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+/* Phải khớp với src/styles/tokens.ts — xem docs/DESIGN.md */
+@theme {
+  --color-primary: #5d5fef;
+  --color-primary-soft: #eef0ff;
+  --color-background: #fafbfc;
+  --color-surface: #ffffff;
+  --color-border: #edf2f6;
+  --color-text: #151d48;
+  --color-muted: #737791;
+  --color-success: #00b69b;
+  --color-warning: #ff947a;
+  --color-danger: #fa5a7d;
+  --color-info: #3cd856;
+  --color-tint-pink: #ffe2e5;
+  --color-tint-orange: #fff4de;
+  --color-tint-green: #dcfce7;
+  --color-tint-purple: #f3e8ff;
+  --font-sans: "Poppins", "Inter", "Segoe UI", system-ui, sans-serif;
+  --radius-card: 20px;
+  --shadow-card: 0 4px 20px rgba(238, 238, 238, 0.5);
+}
+
+html,
+body {
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+}
