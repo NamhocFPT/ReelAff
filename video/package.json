@@ -1,0 +1,26 @@
+{
+  "name": "reelaff-video",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts ReviewNhanh out/review-nhanh.mp4",
+    "render:props": "remotion render src/index.ts ReviewNhanh --props",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.550",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "4.0.550",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "typescript": "^5.9",
+    "vitest": "^5.1.2"
+  }
+}
