@@ -55,11 +55,17 @@ export function Sidebar() {
               aria-label={label}
               title={label}
               aria-current={active ? "page" : undefined}
-              className={`flex size-14 items-center justify-center rounded-2xl transition-colors ${
+              className={`group relative flex size-14 items-center justify-center rounded-2xl transition-all duration-300 ${
                 active ? "bg-surface text-primary" : "text-muted hover:bg-surface hover:text-text"
               }`}
             >
-              <Icon size={22} />
+              <span
+                aria-hidden
+                className={`absolute -left-[22px] h-7 w-1 rounded-r-full bg-primary transition-all duration-300 ${
+                  active ? "opacity-100" : "scale-y-0 opacity-0"
+                }`}
+              />
+              <Icon size={22} className="transition-transform duration-200 group-hover:scale-110" />
             </Link>
           );
         })}

@@ -1,3 +1,5 @@
+// Kiểu dữ liệu khớp JSON backend FastAPI (snake_case).
+
 export type VideoStatus =
   | "draft"
   | "rendering"
@@ -8,72 +10,113 @@ export type VideoStatus =
   | "published"
   | "failed";
 
-export interface Product {
+export interface User {
   id: number;
+  email: string;
+  name: string;
+  created_at: string;
+}
+
+export type Provider = "facebook" | "shopee";
+
+export interface Integration {
+  provider: Provider;
+  connected: boolean;
+  source: "account" | "env" | null;
+  public_id: string | null;
+  secret_masked: string | null;
+  display_name: string | null;
+  last_status: "ok" | "error" | null;
+  last_error: string | null;
+  last_checked_at: string | null;
+}
+
+export interface CheckResult {
+  ok: boolean;
+  message: string;
+  integration: Integration;
+}
+
+export interface Offer {
+  item_id: string;
   name: string;
   price: number;
-  commissionRate: number;
-  imageUrl: string;
-  subId: string;
-  sold30d: number;
+  commission_rate: number;
+  commission: number;
+  sales: number;
+  rating: number;
+  image_url: string;
+  offer_link: string;
+  product_link: string;
+  shop_name: string;
+  discount_rate: number;
+  saved: boolean;
+}
+
+export interface OfferPage {
+  items: Offer[];
+  page: number;
+  has_next: boolean;
+}
+
+export type OfferSort = "commission" | "sales" | "relevance" | "price_asc" | "price_desc";
+
+export interface Product {
+  id: number;
+  shopee_item_id: string;
+  name: string;
+  price: number;
+  commission_rate: number;
+  commission: number;
+  sales: number;
+  rating: number;
+  shop_name: string;
+  image_url: string | null;
+  product_link: string | null;
+  offer_link: string | null;
+  aff_link: string | null;
+  sub_id: string | null;
+  created_at: string;
 }
 
 export interface Idea {
   id: number;
-  productId: number;
-  productName: string;
+  product_id: number;
+  product_name: string;
   hook: string;
   angle: string;
-  createdAt: string;
+  lines: string[];
+  caption: string;
+  created_at: string;
 }
 
 export interface Video {
   id: number;
-  productName: string;
+  product_id: number;
+  product_name: string;
   title: string;
-  voice: string;
-  durationSec: number;
+  caption: string;
+  voice: string | null;
   status: VideoStatus;
-  scheduledAt?: string;
-  publishedAt?: string;
-  views?: number;
+  review_note: string | null;
+  scheduled_at: string | null;
+  published_at: string | null;
+  created_at: string;
 }
 
 export interface Kpi {
   label: string;
-  value: string;
-  delta: string;
+  value: number;
+  format: "vnd" | "number";
+  hint: string;
   tone: "mint" | "yellow" | "lilac";
   href: string;
 }
 
-export interface MonthlyPoint {
-  month: string;
-  revenue: number; // doanh số (VND) qua link aff
-  views: number; // lượt xem Reels
-}
-
-export interface WeeklyPoint {
-  day: string;
-  reels: number;
-}
-
-export interface PostRow {
-  id: string;
-  product: string;
-  date: string;
-  commission: number;
-  status: VideoStatus;
-}
-
-export interface ChannelShare {
-  name: string;
-  value: number;
-}
-
 export interface StatItem {
   label: string;
-  value: string;
+  value: number;
+  format?: "vnd" | "number";
 }
 
 export interface ProgressItem {
@@ -82,33 +125,56 @@ export interface ProgressItem {
   target: number;
 }
 
-export interface DailyPoint {
-  day: string;
-  clicks: number;
-  orders: number;
-  commission: number;
+export interface StatusCount {
+  status: string;
+  count: number;
 }
 
-export interface SubIdRow {
-  subId: string;
-  videoTitle: string;
-  clicks: number;
-  orders: number;
+export interface PostRow {
+  id: number;
+  title: string;
+  product: string;
+  date: string;
   commission: number;
+  status: VideoStatus;
 }
 
 export interface DashboardData {
-  greetingName: string;
+  greeting_name: string;
+  connections: Record<Provider, boolean>;
   kpis: Kpi[];
-  monthly: MonthlyPoint[];
-  weekly: WeeklyPoint[];
+  monthly: { month: string; commission: number; orders: number }[];
+  weekly: { day: string; reels: number }[];
   posts: PostRow[];
-  /** Ngày có lịch đăng trong tháng đang xem (YYYY-MM-DD). */
-  scheduledDays: string[];
-  channels: ChannelShare[];
+  scheduled_days: string[];
+  order_status: StatusCount[];
   stats: StatItem[];
   progress: ProgressItem[];
-  daily: DailyPoint[];
-  topSubIds: SubIdRow[];
-  pendingReview: number;
+  pending_review: number;
+}
+
+export interface Totals {
+  orders: number;
+  items: number;
+  commission: number;
+  amount: number;
+}
+
+export interface SubIdRow {
+  sub_ids: string;
+  reel: string | null;
+  orders: number;
+  commission: number;
+  amount: number;
+}
+
+export interface ReportSummary {
+  connected: boolean;
+  days: number;
+  provisional: Totals;
+  validated: Totals;
+  daily: { day: string; orders: number; commission: number }[];
+  by_sub_id: SubIdRow[];
+  by_status: StatusCount[];
+  video_status: Record<VideoStatus, number>;
 }

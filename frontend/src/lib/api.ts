@@ -1,43 +1,162 @@
 /**
- * Lớp API client. Mọi trang chỉ gọi qua đây — không fetch trực tiếp trong component.
- * Khi NEXT_PUBLIC_USE_SAMPLE_DATA !== "0" sẽ trả dữ liệu mẫu (mặc định, để dựng UI trước).
+ * API client. Mọi trang chỉ gọi qua đây — không fetch trực tiếp trong component.
+ * Gọi đường dẫn tương đối /api/* (Next chuyển tiếp sang backend), cookie phiên tự đi kèm.
  */
-import {
-  sampleDashboard,
-  sampleIdeas,
-  sampleProducts,
-  sampleSubIds,
-  sampleVideos,
-} from "./sample-data";
-import type { DashboardData, Idea, Product, SubIdRow, Video } from "./types";
+import type {
+  CheckResult,
+  DashboardData,
+  Idea,
+  Integration,
+  Offer,
+  OfferPage,
+  OfferSort,
+  Product,
+  Provider,
+  ReportSummary,
+  User,
+  Video,
+} from "./types";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-const USE_SAMPLE = process.env.NEXT_PUBLIC_USE_SAMPLE_DATA !== "0";
-
-async function get<T>(path: string, sample: T): Promise<T> {
-  if (USE_SAMPLE) return sample;
-  const res = await fetch(`${API_URL}${path}`, { cache: "no-store" });
-  if (!res.ok) throw new Error(`API ${path} lỗi ${res.status}`);
-  return (await res.json()) as T;
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+    public code?: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
 }
 
-async function post<T>(path: string, body: unknown): Promise<T | null> {
-  if (USE_SAMPLE) return null;
-  const res = await fetch(`${API_URL}${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(`API ${path} lỗi ${res.status}`);
-  return (await res.json()) as T;
+const FIELD_LABELS: Record<string, string> = {
+  email: "Email",
+  password: "Mật khẩu",
+  new_password: "Mật khẩu mới",
+  name: "Tên",
+  public_id: "ID",
+  secret: "Khoá bí mật",
+};
+
+/** Đọc thông báo lỗi từ FastAPI: chuỗi, {code, message} hoặc danh sách lỗi 422. */
+export function parseError(status: number, body: unknown): ApiError {
+  const detail = (body as { detail?: unknown } | null)?.detail;
+  if (typeof detail === "string") return new ApiError(detail, status);
+  if (detail && typeof detail === "object" && !Array.isArray(detail)) {
+    const d = detail as { message?: string; code?: string };
+    return new ApiError(d.message ?? "Có lỗi xảy ra", status, d.code);
+  }
+  if (Array.isArray(detail) && detail.length) {
+    const first = detail[0] as { loc?: string[]; msg?: string; type?: string };
+    const field = first.loc?.[first.loc.length - 1] ?? "";
+    let msg = (first.msg ?? "").replace(/^Value error, /, "");
+    if (first.type?.includes("email") || (field === "email" && /email/i.test(msg))) {
+      msg = "Email không hợp lệ";
+    } else if (first.type === "string_too_short" || first.type === "missing") {
+      msg = `${FIELD_LABELS[field] ?? field} chưa hợp lệ hoặc quá ngắn`;
+    }
+    return new ApiError(msg || "Dữ liệu không hợp lệ", status);
+  }
+  if (status >= 500) return new ApiError("Máy chủ đang gặp lỗi. Kiểm tra backend đã chạy chưa.", status);
+  return new ApiError(`Lỗi ${status}`, status);
 }
+
+let onUnauthorized: () => void = () => {
+  if (typeof window !== "undefined" && !["/login", "/register"].includes(window.location.pathname)) {
+    const next = encodeURIComponent(window.location.pathname + window.location.search);
+    // Ngoài cây React (không có router) nên điều hướng cứng; cũng xoá sạch state cũ.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign(`/login?next=${next}`);
+  }
+};
+
+/** Cho phép test thay hành vi khi phiên hết hạn. */
+export function setUnauthorizedHandler(fn: () => void) {
+  onUnauthorized = fn;
+}
+
+async function request<T>(method: string, path: string, body?: unknown, skipAuthRedirect = false): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method,
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError("Không kết nối được máy chủ. Kiểm tra backend (cổng 8000) đã chạy chưa.", 0);
+  }
+  if (res.status === 204) return undefined as T;
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    if (res.status === 401 && !skipAuthRedirect) onUnauthorized();
+    throw parseError(res.status, data);
+  }
+  return data as T;
+}
+
+const qs = (params: Record<string, string | number | boolean | undefined>) => {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") p.set(k, String(v));
+  const s = p.toString();
+  return s ? `?${s}` : "";
+};
 
 export const api = {
-  dashboard: () => get<DashboardData>("/api/dashboard", sampleDashboard),
-  products: () => get<Product[]>("/api/products", sampleProducts),
-  ideas: () => get<Idea[]>("/api/ideas", sampleIdeas),
-  videos: () => get<Video[]>("/api/videos", sampleVideos),
-  subIdReport: () => get<SubIdRow[]>("/api/reports/sub-ids", sampleSubIds),
-  approveVideo: (id: number, note?: string) => post<Video>(`/api/videos/${id}/approve`, { note }),
-  rejectVideo: (id: number, note?: string) => post<Video>(`/api/videos/${id}/reject`, { note }),
+  // Tài khoản
+  me: () => request<User>("GET", "/api/auth/me", undefined, true),
+  login: (email: string, password: string) =>
+    request<User>("POST", "/api/auth/login", { email, password }, true),
+  register: (email: string, name: string, password: string) =>
+    request<User>("POST", "/api/auth/register", { email, name, password }, true),
+  logout: () => request<void>("POST", "/api/auth/logout", undefined, true),
+  updateProfile: (name: string) => request<User>("PATCH", "/api/account/profile", { name }),
+  changePassword: (current_password: string, new_password: string) =>
+    request<void>("POST", "/api/account/password", { current_password, new_password }),
+
+  // Kết nối
+  integrations: () => request<Integration[]>("GET", "/api/integrations"),
+  saveIntegration: (provider: Provider, public_id: string, secret: string) =>
+    request<Integration>("PUT", `/api/integrations/${provider}`, { public_id, secret }),
+  deleteIntegration: (provider: Provider) => request<void>("DELETE", `/api/integrations/${provider}`),
+  checkIntegration: (provider: Provider) =>
+    request<CheckResult>("POST", `/api/integrations/${provider}/check`),
+
+  // Sản phẩm Shopee
+  searchOffers: (p: { keyword?: string; sort?: OfferSort; top?: boolean; page?: number }) =>
+    request<OfferPage>("GET", `/api/shopee/offers${qs({ ...p, limit: 20 })}`),
+  products: () => request<Product[]>("GET", "/api/products"),
+  saveProduct: (o: Offer) =>
+    request<Product>("POST", "/api/products", {
+      item_id: o.item_id,
+      name: o.name,
+      price: o.price,
+      commission_rate: o.commission_rate,
+      commission: o.commission,
+      sales: o.sales,
+      rating: o.rating,
+      shop_name: o.shop_name,
+      image_url: o.image_url,
+      product_link: o.product_link,
+      offer_link: o.offer_link,
+    }),
+  deleteProduct: (id: number) => request<void>("DELETE", `/api/products/${id}`),
+  createShortLink: (id: number, sub: { reel?: string; template?: string; hook?: string; voice?: string }) =>
+    request<Product>("POST", `/api/products/${id}/short-link`, sub),
+
+  // Nội dung
+  voices: () => request<string[]>("GET", "/api/voices"),
+  ideas: () => request<Idea[]>("GET", "/api/ideas"),
+  videos: () => request<Video[]>("GET", "/api/videos"),
+  approveVideo: (id: number, note?: string) => request<Video>("POST", `/api/videos/${id}/approve`, { note }),
+  rejectVideo: (id: number, note?: string) => request<Video>("POST", `/api/videos/${id}/reject`, { note }),
+
+  // Báo cáo
+  dashboard: () => request<DashboardData>("GET", "/api/dashboard"),
+  reportSummary: (days = 30) => request<ReportSummary>("GET", `/api/reports/summary${qs({ days })}`),
+  syncReport: (days: number) =>
+    request<{ conversions: number; items: number }>("POST", "/api/reports/sync", { days }),
+  syncValidated: (validation_id: number) =>
+    request<{ conversions: number; items: number }>("POST", "/api/reports/sync-validated", { validation_id }),
 };

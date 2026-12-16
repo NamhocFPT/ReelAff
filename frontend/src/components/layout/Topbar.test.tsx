@@ -1,14 +1,30 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/schedule" }));
+const push = vi.fn();
+const logout = vi.fn();
+vi.mock("next/navigation", () => ({ usePathname: () => "/schedule", useRouter: () => ({ push }) }));
+vi.mock("@/features/auth/AuthProvider", () => ({
+  useAuth: () => ({ user: { id: 1, name: "An Nguyễn", email: "an@example.com" }, loading: false, logout }),
+}));
 
 import { Topbar } from "./Topbar";
 
 describe("Topbar", () => {
-  it("hiện ô tìm kiếm dạng pill và tiêu đề trang ở giữa", () => {
+  it("hiện tiêu đề trang, người dùng thật và menu đăng xuất", async () => {
     render(<Topbar />);
-    expect(screen.getByPlaceholderText("Tìm kiếm...")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Lịch đăng" })).toBeInTheDocument();
+    expect(screen.getByText("An Nguyễn")).toBeInTheDocument();
+    expect(screen.getByText("an@example.com")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { expanded: false }));
+    await userEvent.click(screen.getByRole("menuitem", { name: /Đăng xuất/ }));
+    expect(logout).toHaveBeenCalled();
+  });
+
+  it("ô tìm kiếm chuyển tới trang Sản phẩm với từ khoá", async () => {
+    render(<Topbar />);
+    await userEvent.type(screen.getByLabelText("Tìm sản phẩm Shopee"), "bình giữ nhiệt{Enter}");
+    expect(push).toHaveBeenCalledWith("/products?q=b%C3%ACnh%20gi%E1%BB%AF%20nhi%E1%BB%87t");
   });
 });
