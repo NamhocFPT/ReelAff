@@ -19,8 +19,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="vi" className={beVietnam.variable}>
-      <body>{children}</body>
+    // suppressHydrationWarning: tiện ích trình duyệt (vd. con trỏ của trình duyệt nhúng, dịch trang, quản lý mật khẩu)
+    // có thể chèn thuộc tính vào <html>/<body> trước khi React chạy → cảnh báo hydration giả.
+    // Chỉ bỏ qua khác biệt thuộc tính của đúng 2 thẻ này, không ảnh hưởng các thành phần con.
+    <html lang="vi" className={beVietnam.variable} suppressHydrationWarning>
+      <body suppressHydrationWarning>{children}</body>
     </html>
   );
 }

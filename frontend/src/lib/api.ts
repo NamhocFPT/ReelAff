@@ -3,6 +3,7 @@
  * Gọi đường dẫn tương đối /api/* (Next chuyển tiếp sang backend), cookie phiên tự đi kèm.
  */
 import type {
+  CheckResponse,
   CheckResult,
   DashboardData,
   Idea,
@@ -13,6 +14,7 @@ import type {
   Product,
   Provider,
   ReportSummary,
+  SaveResult,
   User,
   Video,
 } from "./types";
@@ -35,6 +37,7 @@ const FIELD_LABELS: Record<string, string> = {
   name: "Tên",
   public_id: "ID",
   secret: "Khoá bí mật",
+  force: "Tuỳ chọn",
 };
 
 /** Đọc thông báo lỗi từ FastAPI: chuỗi, {code, message} hoặc danh sách lỗi 422. */
@@ -117,11 +120,15 @@ export const api = {
 
   // Kết nối
   integrations: () => request<Integration[]>("GET", "/api/integrations"),
-  saveIntegration: (provider: Provider, public_id: string, secret: string) =>
-    request<Integration>("PUT", `/api/integrations/${provider}`, { public_id, secret }),
+  /** Backend kiểm tra khoá trước; sai thì không lưu (saved=false) trừ khi force=true. */
+  saveIntegration: (provider: Provider, public_id: string, secret: string, force = false) =>
+    request<SaveResult>("PUT", `/api/integrations/${provider}`, { public_id, secret, force }),
+  /** Thử khoá mà không lưu. */
+  testIntegration: (provider: Provider, public_id: string, secret: string) =>
+    request<CheckResult>("POST", `/api/integrations/${provider}/test`, { public_id, secret }),
   deleteIntegration: (provider: Provider) => request<void>("DELETE", `/api/integrations/${provider}`),
   checkIntegration: (provider: Provider) =>
-    request<CheckResult>("POST", `/api/integrations/${provider}/check`),
+    request<CheckResponse>("POST", `/api/integrations/${provider}/check`),
 
   // Sản phẩm Shopee
   searchOffers: (p: { keyword?: string; sort?: OfferSort; top?: boolean; page?: number }) =>

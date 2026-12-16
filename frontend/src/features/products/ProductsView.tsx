@@ -7,6 +7,7 @@ import { useState, type FormEvent } from "react";
 import { Button, Card } from "@/components/ui/Card";
 import { EmptyState, Notice, Skeleton } from "@/components/ui/Feedback";
 import { LoadError } from "@/components/ui/PageState";
+import { ConnectionBanner } from "@/features/connections/ConnectionStatus";
 import { api, ApiError } from "@/lib/api";
 import type { Offer, OfferSort } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
@@ -62,6 +63,7 @@ export function ProductsView() {
 
   return (
     <div className="space-y-6">
+      <ConnectionBanner providers={["shopee"]} />
       <Card title="Tìm sản phẩm Shopee" subtitle="Dữ liệu trực tiếp từ Shopee Affiliate Open API (productOfferV2)">
         <form onSubmit={onSearch} className="mb-6 flex flex-wrap items-center gap-3" key={initialQ}>
           <label className="flex min-w-64 flex-1 items-center gap-3 rounded-full bg-surface-2 px-5 py-3 text-sm text-muted focus-within:ring-1 focus-within:ring-primary/60">

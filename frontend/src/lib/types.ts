@@ -19,6 +19,21 @@ export interface User {
 
 export type Provider = "facebook" | "shopee";
 
+export type CheckStatus = "ok" | "warning" | "error";
+
+/** Kết quả kiểm tra kết nối (backend: reelaff/integrations_check.py). */
+export interface CheckResult {
+  ok: boolean;
+  status: CheckStatus;
+  message: string;
+  hint: string | null;
+  code: string | null;
+  raw_error: string | null;
+  latency_ms: number;
+  details: { label: string; value: string }[];
+  checked_at: string;
+}
+
 export interface Integration {
   provider: Provider;
   connected: boolean;
@@ -26,14 +41,17 @@ export interface Integration {
   public_id: string | null;
   secret_masked: string | null;
   display_name: string | null;
-  last_status: "ok" | "error" | null;
-  last_error: string | null;
-  last_checked_at: string | null;
+  last_check: CheckResult | null;
 }
 
-export interface CheckResult {
-  ok: boolean;
-  message: string;
+export interface SaveResult {
+  saved: boolean;
+  result: CheckResult;
+  integration: Integration;
+}
+
+export interface CheckResponse {
+  result: CheckResult;
   integration: Integration;
 }
 

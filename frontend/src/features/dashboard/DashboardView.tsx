@@ -1,6 +1,7 @@
 import { CalendarClock, ClipboardList, Link2, Store } from "lucide-react";
 import Link from "next/link";
 
+import { ConnectionBanner } from "@/features/connections/ConnectionStatus";
 import { SalesLineChart, StatusPie, WeeklyBarChart } from "@/components/charts/LazyCharts";
 import { Calendar } from "@/components/ui/Calendar";
 import { Card } from "@/components/ui/Card";
@@ -49,6 +50,8 @@ export function DashboardView({ data, now = new Date() }: { data: DashboardData;
       <div className="stagger min-w-0 space-y-6">
         <h2 className="text-3xl font-semibold">Xin chào, {data.greeting_name} 👋</h2>
         <ConnectBanner connections={data.connections} />
+        {/* Đã nhập khoá nhưng kiểm tra lỗi / thiếu quyền */}
+        <ConnectionBanner providers={["shopee", "facebook"]} include={["error", "warning"]} />
 
         <div className="stagger grid grid-cols-1 gap-6 md:grid-cols-3">
           {data.kpis.map((k, i) => (

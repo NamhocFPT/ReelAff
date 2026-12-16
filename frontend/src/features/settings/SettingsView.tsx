@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Feedback";
@@ -9,9 +9,10 @@ import { SubmitButton, TextField } from "@/components/ui/Form";
 import { LoadError, PageSkeleton } from "@/components/ui/PageState";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { validatePassword } from "@/features/auth/AuthForms";
-import { api } from "@/lib/api";
+import { useConnections } from "@/features/connections/ConnectionsProvider";
+import { HealthBadge, PROVIDER_NAME } from "@/features/connections/ConnectionStatus";
+import { api, type ApiError } from "@/lib/api";
 import type { Integration } from "@/lib/types";
-import { useApi } from "@/lib/useApi";
 
 import { IntegrationCard } from "./IntegrationCard";
 
@@ -95,11 +96,61 @@ function PasswordCard() {
   );
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Tự kiểm tra lại (không chặn giao diện) các kết nối đã lâu hơn 24 giờ chưa kiểm tra. */
+export function needsRecheck(it: Integration, now = Date.now()): boolean {
+  if (!it.connected || it.source !== "account") return false;
+  const at = it.last_check?.checked_at;
+  if (!at) return true;
+  return now - new Date(at.endsWith("Z") || at.includes("+") ? at : `${at}Z`).getTime() > DAY_MS;
+}
+
+function ConnectionSummary() {
+  const { health } = useConnections();
+  return (
+    <div className="flex flex-wrap items-center gap-3 text-sm" aria-label="Tóm tắt kết nối">
+      {(["shopee", "facebook"] as const).map((p) => (
+        <span key={p} className="flex items-center gap-2">
+          <span className="text-muted">{PROVIDER_NAME[p]}</span>
+          <HealthBadge health={health(p)} />
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export function SettingsView() {
   const params = useSearchParams();
-  const { data, error, loading, reload, setData } = useApi(api.integrations);
-  const update = (it: Integration) =>
-    setData((prev) => prev?.map((p) => (p.provider === it.provider ? it : p)));
+  const { items: data, update, checking, setChecking, refresh } = useConnections();
+  const [error, setError] = useState<ApiError>();
+  const autoChecked = useRef(false);
+
+  useEffect(() => {
+    // Danh sách lấy từ ConnectionsProvider; ở đây chỉ tải lại để bắt lỗi hiển thị.
+    api.integrations().then(
+      (xs) => xs.forEach(update),
+      (e) => setError(e as ApiError),
+    );
+  }, [update]);
+
+  useEffect(() => {
+    if (!data || autoChecked.current) return;
+    autoChecked.current = true;
+    for (const it of data.filter((i) => needsRecheck(i))) {
+      setChecking(it.provider, true);
+      api
+        .checkIntegration(it.provider)
+        .then((r) => update(r.integration), () => undefined)
+        .finally(() => setChecking(it.provider, false));
+    }
+  }, [data, update, setChecking]);
+
+  const loading = !data;
+  const reload = () => {
+    setError(undefined);
+    void refresh();
+  };
 
   return (
     <div className="space-y-6">
@@ -109,18 +160,28 @@ export function SettingsView() {
         </Notice>
       )}
       <section aria-label="Kết nối" className="space-y-4">
-        <h2 className="text-lg font-semibold">Kết nối API</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">Kết nối API</h2>
+          <ConnectionSummary />
+        </div>
         {error ? (
           <LoadError error={error} onRetry={reload} />
         ) : loading || !data ? (
           <PageSkeleton cards={2} />
         ) : (
           <div className="stagger grid grid-cols-1 gap-6 xl:grid-cols-2">
-            {data.map((it, i) => (
-              <div key={it.provider} style={{ "--i": i } as React.CSSProperties}>
-                <IntegrationCard integration={it} onChange={update} />
-              </div>
-            ))}
+            {[...data]
+              .sort((a, b) => (a.provider === "shopee" ? -1 : b.provider === "shopee" ? 1 : 0))
+              .map((it, i) => (
+                <div key={it.provider} style={{ "--i": i } as React.CSSProperties}>
+                  <IntegrationCard
+                    integration={it}
+                    checking={!!checking[it.provider]}
+                    onChange={update}
+                    onChecking={(v) => setChecking(it.provider, v)}
+                  />
+                </div>
+              ))}
           </div>
         )}
       </section>

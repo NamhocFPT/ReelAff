@@ -1,7 +1,7 @@
 // Dữ liệu dựng sẵn CHỈ dùng trong test (không import từ code chạy thật).
 import { vi } from "vitest";
 
-import type { DashboardData, Integration, Video } from "@/lib/types";
+import type { CheckResult, DashboardData, Integration, Video } from "@/lib/types";
 
 export const emptyDashboard: DashboardData = {
   greeting_name: "An",
@@ -42,11 +42,34 @@ export const integration = (over: Partial<Integration> = {}): Integration => ({
   public_id: null,
   secret_masked: null,
   display_name: null,
-  last_status: null,
-  last_error: null,
-  last_checked_at: null,
+  last_check: null,
   ...over,
 });
+
+export const checkResult = (over: Partial<CheckResult> = {}): CheckResult => ({
+  ok: true,
+  status: "ok",
+  message: "Kết nối Shopee Affiliate thành công",
+  hint: null,
+  code: null,
+  raw_error: null,
+  latency_ms: 210,
+  details: [{ label: "Sản phẩm lấy thử", value: "Bình giữ nhiệt 500ml" }],
+  checked_at: "2026-12-16T09:00:00Z",
+  ...over,
+});
+
+export const failedCheck = (over: Partial<CheckResult> = {}): CheckResult =>
+  checkResult({
+    ok: false,
+    status: "error",
+    message: "Sai App ID hoặc Secret",
+    hint: "Sao chép lại App ID và Secret ở affiliate.shopee.vn → Open API.",
+    code: "invalid_credentials",
+    raw_error: "Shopee báo lỗi: Invalid Signature",
+    details: [],
+    ...over,
+  });
 
 /** Giả lập fetch: mỗi lệnh gọi lấy phản hồi tiếp theo trong hàng đợi. */
 export function mockFetch(...responses: { status?: number; body?: unknown }[]) {

@@ -13,6 +13,16 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { useConnections, type Health } from "@/features/connections/ConnectionsProvider";
+
+const DOT: Partial<Record<Health, string>> = {
+  missing: "bg-muted",
+  unchecked: "bg-amber",
+  warning: "bg-amber",
+  error: "bg-danger",
+};
+const WORST: Health[] = ["error", "missing", "warning", "unchecked"];
+
 export const NAV_ITEMS = [
   { href: "/", label: "Tổng quan", icon: LayoutDashboard },
   { href: "/products", label: "Sản phẩm", icon: ShoppingBag },
@@ -36,6 +46,10 @@ export function pageTitle(pathname: string | null): string {
 /** Sidebar hẹp chỉ có icon (theo Figma); tên mục nằm ở aria-label + tooltip. */
 export function Sidebar() {
   const pathname = usePathname();
+  const { items, health } = useConnections();
+  // Chấm nhỏ trên icon Cài đặt khi có kết nối thiếu / lỗi (ưu tiên tình trạng nặng nhất).
+  const states = items ? (["shopee", "facebook"] as const).map(health) : [];
+  const worst = WORST.find((h) => states.includes(h));
   return (
     <aside className="fixed inset-y-0 left-0 z-10 flex w-[100px] flex-col items-center bg-background py-8">
       <Link
@@ -66,6 +80,16 @@ export function Sidebar() {
                 }`}
               />
               <Icon size={22} className="transition-transform duration-200 group-hover:scale-110" />
+              {href === "/settings" && worst && (
+                <span
+                  data-testid="connection-dot"
+                  data-health={worst}
+                  aria-label="Kết nối cần chú ý"
+                  className={`absolute right-3 top-3 size-2.5 rounded-full ring-2 ring-background ${DOT[worst]} ${
+                    worst === "error" ? "animate-pulse" : ""
+                  }`}
+                />
+              )}
             </Link>
           );
         })}

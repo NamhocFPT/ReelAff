@@ -9,6 +9,7 @@ import { CountUp } from "@/components/ui/CountUp";
 import { DataTable } from "@/components/ui/DataTable";
 import { EmptyState, Notice } from "@/components/ui/Feedback";
 import { LoadError, PageSkeleton } from "@/components/ui/PageState";
+import { ConnectionBanner } from "@/features/connections/ConnectionStatus";
 import { api } from "@/lib/api";
 import { formatNumber, formatVnd } from "@/lib/format";
 import { orderStatusLabel } from "@/lib/labels";
@@ -75,6 +76,7 @@ export function ReportsView() {
 
   return (
     <div className="space-y-6">
+      <ConnectionBanner providers={["shopee"]} />
       <Card
         title="Đồng bộ từ Shopee"
         subtitle="Báo cáo tạm tính lấy theo ngày mua; số đã đối soát nhập theo từng đợt (validationId)."

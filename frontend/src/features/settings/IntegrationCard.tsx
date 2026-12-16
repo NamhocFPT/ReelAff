@@ -1,200 +1,293 @@
 "use client";
 
-import { CheckCircle2, CircleAlert, CircleDashed, PlugZap, Trash2 } from "lucide-react";
+import { ChevronDown, PlugZap, ShieldCheck, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { Button, Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Feedback";
 import { SubmitButton, TextField } from "@/components/ui/Form";
+import { useToast } from "@/components/ui/Toast";
+import { healthOf } from "@/features/connections/ConnectionsProvider";
+import { HealthBadge } from "@/features/connections/ConnectionStatus";
 import { api } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
-import type { Integration, Provider } from "@/lib/types";
+import type { CheckResult, Integration, Provider } from "@/lib/types";
 
 export const PROVIDER_COPY: Record<
   Provider,
   { title: string; subtitle: string; idLabel: string; secretLabel: string; help: string }
 > = {
   shopee: {
-    title: "Kết nối Shopee Affiliate",
-    subtitle: "Dùng để tìm sản phẩm, tạo link aff kèm Sub ID và lấy báo cáo hoa hồng.",
+    title: "Shopee Affiliate",
+    subtitle: "Tìm sản phẩm, tạo link aff kèm Sub ID và lấy báo cáo hoa hồng.",
     idLabel: "App ID",
     secretLabel: "Secret",
     help: "Lấy ở affiliate.shopee.vn → Open API sau khi tài khoản được duyệt.",
   },
   facebook: {
-    title: "Kết nối Fanpage Facebook",
-    subtitle: "Chỉ đăng Reels lên Fanpage qua Graph API, sau khi video được duyệt.",
+    title: "Fanpage Facebook",
+    subtitle: "Đăng Reels lên Fanpage qua Graph API, chỉ sau khi video được duyệt.",
     idLabel: "Page ID",
     secretLabel: "Page access token",
     help: "Token cần quyền pages_manage_posts, pages_read_engagement, pages_show_list.",
   },
 };
 
-function StatusLine({ it }: { it: Integration }) {
-  if (!it.connected)
-    return (
-      <span className="flex items-center gap-2 text-muted">
-        <CircleDashed size={16} /> Chưa kết nối
-      </span>
-    );
-  if (it.last_status === "ok")
-    return (
-      <span className="flex items-center gap-2 text-green">
-        <CheckCircle2 size={16} /> Hoạt động{it.display_name ? ` · ${it.display_name}` : ""}
-      </span>
-    );
-  if (it.last_status === "error")
-    return (
-      <span className="flex items-center gap-2 text-danger">
-        <CircleAlert size={16} /> Lỗi kết nối
-      </span>
-    );
+/** Kiểm tra nhanh trên trình duyệt trước khi gửi (backend vẫn kiểm tra lại). */
+export function validateCredentials(id: string, secret: string): string | null {
+  if (!id) return "Vui lòng nhập ID";
+  if (!/^\d+$/.test(id)) return "ID chỉ gồm chữ số (không có chữ, dấu cách hay ký tự khác)";
+  if (id.length < 3) return "ID quá ngắn";
+  if (!secret) return "Vui lòng nhập khoá bí mật";
+  if (/\s/.test(secret)) return "Khoá bí mật không được chứa khoảng trắng hoặc xuống dòng";
+  if (secret.length < 8) return "Khoá bí mật quá ngắn (ít nhất 8 ký tự)";
+  return null;
+}
+
+/** Khung kết quả kiểm tra: xanh = thành công, vàng = cần chú ý, đỏ = lỗi (kèm cách khắc phục). */
+export function CheckResultPanel({ result }: { result: CheckResult }) {
+  const tone =
+    result.status === "ok"
+      ? "border-green/30 bg-green/5"
+      : result.status === "warning"
+        ? "border-amber/30 bg-amber/5"
+        : "border-danger/30 bg-danger/5";
+  const titleCls = result.status === "ok" ? "text-green" : result.status === "warning" ? "text-amber" : "text-danger";
   return (
-    <span className="flex items-center gap-2 text-amber">
-      <PlugZap size={16} /> Đã lưu, chưa kiểm tra
-    </span>
+    <div data-testid="check-result" data-status={result.status} className={`animate-pop space-y-3 rounded-2xl border p-4 text-sm ${tone}`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className={`font-semibold ${titleCls}`}>{result.message}</p>
+        <p className="text-xs text-muted">
+          {formatDateTime(result.checked_at)} · {result.latency_ms} ms
+        </p>
+      </div>
+      {result.hint && (
+        <p>
+          <span className="font-semibold">Cách khắc phục: </span>
+          {result.hint}
+        </p>
+      )}
+      {result.details.length > 0 && (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+          {result.details.map((d) => (
+            <div key={d.label} className="contents">
+              <dt className="text-muted">{d.label}</dt>
+              <dd className="break-words">{d.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {(result.code || result.raw_error) && result.status !== "ok" && (
+        <details className="group text-xs text-muted">
+          <summary className="flex cursor-pointer list-none items-center gap-1 hover:text-text">
+            <ChevronDown size={14} className="transition-transform group-open:rotate-180" /> Chi tiết kỹ thuật
+          </summary>
+          <p className="mt-2 font-mono break-all">
+            {result.code && <>Mã: {result.code}<br /></>}
+            {result.raw_error}
+          </p>
+        </details>
+      )}
+    </div>
   );
 }
 
-/** Thẻ nhập khoá API. Secret không bao giờ hiện lại — chỉ hiện dạng che ••••1234. */
+const TOAST_KIND = { ok: "success", warning: "warning", error: "error" } as const;
+
+/** Thẻ gắn khoá API. Secret không bao giờ hiện lại — chỉ hiện dạng che ••••1234. */
 export function IntegrationCard({
   integration,
+  checking = false,
   onChange,
+  onChecking = () => {},
 }: {
   integration: Integration;
+  checking?: boolean;
   onChange: (it: Integration) => void;
+  onChecking?: (v: boolean) => void;
 }) {
   const copy = PROVIDER_COPY[integration.provider];
+  const toast = useToast();
   const [editing, setEditing] = useState(!integration.connected);
-  const [busy, setBusy] = useState<"save" | "check" | "delete" | null>(null);
-  const [msg, setMsg] = useState<{ kind: "error" | "success"; text: string } | null>(null);
+  const [busy, setBusy] = useState<"save" | "force" | "check" | "delete" | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  // Kết quả lần thử khoá mới bị từ chối (chưa lưu) — để người dùng sửa hoặc "vẫn lưu".
+  const [rejected, setRejected] = useState<{ result: CheckResult; id: string; secret: string } | null>(null);
 
-  async function run(kind: "save" | "check" | "delete", fn: () => Promise<void>) {
-    setBusy(kind);
-    setMsg(null);
+  const fromEnv = integration.source === "env";
+  const health = healthOf(integration, checking || busy === "check" || busy === "save");
+  const shown = rejected?.result ?? integration.last_check;
+
+  function notify(r: CheckResult) {
+    toast({ kind: TOAST_KIND[r.status], title: `${copy.title}: ${r.message}`, body: r.hint ?? undefined });
+  }
+
+  async function save(id: string, secret: string, force: boolean) {
+    setBusy(force ? "force" : "save");
+    onChecking(true);
+    setFormError(null);
     try {
-      await fn();
+      const res = await api.saveIntegration(integration.provider, id, secret, force);
+      notify(res.result);
+      if (res.saved) {
+        setRejected(null);
+        setEditing(false);
+        onChange(res.integration);
+      } else {
+        setRejected({ result: res.result, id, secret });
+      }
     } catch (e) {
-      setMsg({ kind: "error", text: (e as Error).message });
+      setFormError((e as Error).message);
+    } finally {
+      setBusy(null);
+      onChecking(false);
+    }
+  }
+
+  function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const id = String(form.get("public_id") ?? "").trim();
+    const secret = String(form.get("secret") ?? "").trim();
+    const err = validateCredentials(id, secret);
+    if (err) return setFormError(err);
+    void save(id, secret, false);
+  }
+
+  async function check() {
+    setBusy("check");
+    onChecking(true);
+    try {
+      const res = await api.checkIntegration(integration.provider);
+      onChange(res.integration);
+      notify(res.result);
+    } catch (e) {
+      toast({ kind: "error", title: (e as Error).message });
+    } finally {
+      setBusy(null);
+      onChecking(false);
+    }
+  }
+
+  async function remove() {
+    if (!window.confirm(`Gỡ kết nối ${copy.title}? Khoá đã lưu sẽ bị xoá khỏi máy.`)) return;
+    setBusy("delete");
+    try {
+      await api.deleteIntegration(integration.provider);
+      const next = (await api.integrations()).find((i) => i.provider === integration.provider);
+      if (next) onChange(next);
+      setEditing(true);
+      setRejected(null);
+      toast({ kind: "success", title: `Đã gỡ kết nối ${copy.title}` });
+    } catch (e) {
+      toast({ kind: "error", title: (e as Error).message });
     } finally {
       setBusy(null);
     }
   }
 
-  function onSave(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    const id = String(form.get("public_id")).trim();
-    const secret = String(form.get("secret")).trim();
-    void run("save", async () => {
-      const saved = await api.saveIntegration(integration.provider, id, secret);
-      onChange(saved);
-      setEditing(false);
-      // Tự kiểm tra ngay sau khi lưu để người dùng biết khoá có đúng không.
-      const res = await api.checkIntegration(integration.provider);
-      onChange(res.integration);
-      setMsg({ kind: res.ok ? "success" : "error", text: res.message });
-    });
-  }
-
-  const check = () =>
-    run("check", async () => {
-      const res = await api.checkIntegration(integration.provider);
-      onChange(res.integration);
-      setMsg({ kind: res.ok ? "success" : "error", text: res.message });
-    });
-
-  const remove = () =>
-    run("delete", async () => {
-      await api.deleteIntegration(integration.provider);
-      const all = await api.integrations();
-      const next = all.find((i) => i.provider === integration.provider);
-      if (next) onChange(next);
-      setEditing(true);
-      setMsg({ kind: "success", text: "Đã gỡ kết nối." });
-    });
-
-  const fromEnv = integration.source === "env";
+  const locked = busy !== null || checking;
 
   return (
-    <Card title={copy.title} subtitle={copy.subtitle} className="lift">
-      <div className="mb-5 text-sm">
-        <StatusLine it={integration} />
-      </div>
+    <Card
+      title={copy.title}
+      subtitle={copy.subtitle}
+      action={<HealthBadge health={rejected ? "error" : health} />}
+      className="lift"
+    >
+      <div className="space-y-5">
+        {integration.connected && !editing && (
+          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-2xl bg-surface-2 p-4 text-sm">
+            <dt className="text-muted">{copy.idLabel}</dt>
+            <dd className="font-medium">{integration.public_id}</dd>
+            <dt className="text-muted">{copy.secretLabel}</dt>
+            <dd className="font-mono tracking-wider" data-testid="secret-masked">
+              {integration.secret_masked}
+            </dd>
+            {integration.display_name && (
+              <>
+                <dt className="text-muted">Tên</dt>
+                <dd>{integration.display_name}</dd>
+              </>
+            )}
+            <dt className="text-muted">Kiểm tra lần cuối</dt>
+            <dd>{integration.last_check ? formatDateTime(integration.last_check.checked_at) : "Chưa kiểm tra"}</dd>
+            {fromEnv && (
+              <>
+                <dt className="text-muted">Nguồn</dt>
+                <dd className="text-amber">File .env của máy (chế độ dev)</dd>
+              </>
+            )}
+          </dl>
+        )}
 
-      {integration.connected && !editing && (
-        <dl className="mb-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-2xl bg-surface-2 p-4 text-sm">
-          <dt className="text-muted">{copy.idLabel}</dt>
-          <dd className="font-medium">{integration.public_id}</dd>
-          <dt className="text-muted">{copy.secretLabel}</dt>
-          <dd className="font-mono tracking-wider" data-testid="secret-masked">
-            {integration.secret_masked}
-          </dd>
-          {integration.last_checked_at && (
-            <>
-              <dt className="text-muted">Kiểm tra lúc</dt>
-              <dd>{formatDateTime(integration.last_checked_at)}</dd>
-            </>
-          )}
-          {fromEnv && (
-            <>
-              <dt className="text-muted">Nguồn</dt>
-              <dd className="text-amber">File .env của máy (chế độ dev)</dd>
-            </>
-          )}
-        </dl>
-      )}
+        {shown && <CheckResultPanel result={shown} />}
 
-      {integration.last_status === "error" && integration.last_error && !msg && (
-        <div className="mb-4">
-          <Notice kind="error">{integration.last_error}</Notice>
-        </div>
-      )}
-      {msg && (
-        <div className="mb-4">
-          <Notice kind={msg.kind}>{msg.text}</Notice>
-        </div>
-      )}
-
-      {editing ? (
-        <form onSubmit={onSave} className="space-y-4" autoComplete="off">
-          <TextField
-            label={copy.idLabel}
-            name="public_id"
-            required
-            inputMode="numeric"
-            defaultValue={fromEnv ? "" : (integration.public_id ?? "")}
-          />
-          <TextField
-            label={copy.secretLabel}
-            name="secret"
-            type="password"
-            required
-            autoComplete="new-password"
-            hint={`${copy.help} Khoá được mã hoá trước khi lưu và không hiển thị lại.`}
-          />
+        {editing ? (
+          <form onSubmit={onSubmit} className="space-y-4" autoComplete="off" noValidate>
+            {formError && <Notice kind="error">{formError}</Notice>}
+            <TextField
+              label={copy.idLabel}
+              name="public_id"
+              required
+              inputMode="numeric"
+              defaultValue={rejected?.id ?? (fromEnv ? "" : (integration.public_id ?? ""))}
+            />
+            <TextField
+              label={copy.secretLabel}
+              name="secret"
+              type="password"
+              required
+              autoComplete="new-password"
+              hint={
+                <>
+                  {copy.help} <ShieldCheck size={12} className="inline text-green" /> Khoá được kiểm tra trước khi
+                  lưu, mã hoá trên máy và không hiển thị lại.
+                </>
+              }
+            />
+            <div className="flex flex-wrap gap-3">
+              <SubmitButton busy={busy === "save"}>{busy === "save" ? "Đang kiểm tra…" : "Kiểm tra & lưu"}</SubmitButton>
+              {rejected && (
+                <Button
+                  disabled={locked}
+                  onClick={() => void save(rejected.id, rejected.secret, true)}
+                  title="Dùng khi chắc chắn khoá đúng (vd. Shopee chưa duyệt hoặc mạng lỗi tạm thời)"
+                >
+                  {busy === "force" ? "Đang lưu…" : "Vẫn lưu khoá này"}
+                </Button>
+              )}
+              {integration.connected && (
+                <Button
+                  disabled={locked}
+                  onClick={() => {
+                    setEditing(false);
+                    setRejected(null);
+                    setFormError(null);
+                  }}
+                >
+                  Huỷ
+                </Button>
+              )}
+            </div>
+          </form>
+        ) : (
           <div className="flex flex-wrap gap-3">
-            <SubmitButton busy={busy === "save"}>{busy === "save" ? "Đang lưu & kiểm tra..." : "Lưu & kiểm tra"}</SubmitButton>
-            {integration.connected && (
-              <Button onClick={() => setEditing(false)}>Huỷ</Button>
+            <Button variant="primary" onClick={() => void check()} disabled={locked}>
+              <PlugZap size={16} className={busy === "check" || checking ? "animate-pulse" : ""} />
+              {busy === "check" || checking ? "Đang kiểm tra…" : "Kiểm tra kết nối"}
+            </Button>
+            <Button onClick={() => setEditing(true)} disabled={locked}>
+              {fromEnv ? "Nhập khoá cho tài khoản" : "Thay khoá"}
+            </Button>
+            {!fromEnv && (
+              <Button onClick={() => void remove()} disabled={locked} className="text-danger">
+                <Trash2 size={16} /> Gỡ kết nối
+              </Button>
             )}
           </div>
-        </form>
-      ) : (
-        <div className="flex flex-wrap gap-3">
-          <Button variant="primary" onClick={check} disabled={busy !== null}>
-            <PlugZap size={16} /> {busy === "check" ? "Đang kiểm tra..." : "Kiểm tra kết nối"}
-          </Button>
-          <Button onClick={() => setEditing(true)} disabled={busy !== null}>
-            {fromEnv ? "Nhập khoá cho tài khoản" : "Thay khoá"}
-          </Button>
-          {!fromEnv && (
-            <Button onClick={remove} disabled={busy !== null} className="text-danger">
-              <Trash2 size={16} /> Gỡ kết nối
-            </Button>
-          )}
-        </div>
-      )}
+        )}
+      </div>
     </Card>
   );
 }

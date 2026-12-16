@@ -7,7 +7,11 @@ export const formatPercent = (n: number) => `${(n * 100).toFixed(0)}%`;
 
 export const formatDateTime = (iso: string | null | undefined) =>
   iso
-    ? new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short" }).format(
+    ? new Intl.DateTimeFormat("vi-VN", {
+        dateStyle: "short",
+        timeStyle: "short",
+        timeZone: "Asia/Ho_Chi_Minh", // cố định múi giờ để server và trình duyệt hiển thị giống nhau
+      }).format(
         new Date(iso.endsWith("Z") || iso.includes("+") ? iso : `${iso}Z`),
       )
     : "—";
