@@ -46,7 +46,11 @@ export function LoginForm() {
         <h1 className="text-2xl font-semibold">Đăng nhập</h1>
         <p className="mt-1 text-sm text-muted">Chào mừng trở lại 👋</p>
       </div>
-      {error && <Notice kind="error">{error}</Notice>}
+      {error ? (
+        <Notice kind="error">{error}</Notice>
+      ) : (
+        params.has("expired") && <Notice kind="error">Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.</Notice>
+      )}
       <TextField label="Email" name="email" type="email" autoComplete="email" required placeholder="ban@vidu.com" />
       <TextField label="Mật khẩu" name="password" type="password" autoComplete="current-password" required />
       <SubmitButton busy={busy}>{busy ? "Đang đăng nhập..." : "Đăng nhập"}</SubmitButton>

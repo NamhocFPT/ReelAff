@@ -18,7 +18,8 @@ export function proxy(request: NextRequest) {
     if (pathname !== "/") url.searchParams.set("next", pathname + search);
     return NextResponse.redirect(url);
   }
-  if (loggedIn && isAuthPage) {
+  // `expired=1`: giao diện vừa nhận 401 (phiên cũ) — luôn cho vào /login, tránh vòng lặp chuyển hướng.
+  if (loggedIn && isAuthPage && !request.nextUrl.searchParams.has("expired")) {
     return NextResponse.redirect(new URL("/", request.url));
   }
   return NextResponse.next();

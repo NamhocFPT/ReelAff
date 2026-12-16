@@ -1,19 +1,43 @@
-import { useId, type InputHTMLAttributes, type ReactNode } from "react";
+"use client";
+
+import { Eye, EyeOff } from "lucide-react";
+import { useId, useState, type InputHTMLAttributes, type ReactNode } from "react";
 
 type InputProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode };
 
-export function TextField({ label, hint, className = "", ...props }: InputProps) {
+/** Ô nhập có nhãn. Với type="password" có nút con mắt để hiện/ẩn nội dung đã gõ. */
+export function TextField({ label, hint, className = "", type, ...props }: InputProps) {
   const id = useId();
+  const isPassword = type === "password";
+  const [visible, setVisible] = useState(false);
   return (
     <div className={className}>
       <label htmlFor={id} className="mb-2 block text-sm text-muted">
         {label}
       </label>
-      <input
-        id={id}
-        {...props}
-        className="w-full rounded-2xl border border-transparent bg-surface-2 px-4 py-3 text-sm text-text outline-none transition placeholder:text-muted/70 focus:border-primary/60"
-      />
+      <div className="relative">
+        <input
+          id={id}
+          type={isPassword && visible ? "text" : type}
+          {...props}
+          className={`w-full rounded-2xl border border-transparent bg-surface-2 px-4 py-3 text-sm text-text outline-none transition placeholder:text-muted/70 focus:border-primary/60 ${
+            isPassword ? "pr-12" : ""
+          }`}
+        />
+        {isPassword && (
+          <button
+            type="button"
+            onClick={() => setVisible((v) => !v)}
+            aria-label={visible ? `Ẩn ${label.toLowerCase()}` : `Hiện ${label.toLowerCase()}`}
+            aria-pressed={visible}
+            aria-controls={id}
+            title={visible ? "Ẩn" : "Hiện"}
+            className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-2xl text-muted transition hover:text-text focus-visible:text-primary focus-visible:outline-none"
+          >
+            {visible ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+          </button>
+        )}
+      </div>
       {hint && <p className="mt-1.5 text-xs text-muted">{hint}</p>}
     </div>
   );

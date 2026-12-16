@@ -50,6 +50,13 @@ def current_user(request: Request, session: Session = Depends(get_session)) -> U
             user = session.get(User, row.user_id)
             if user:
                 return user
+        # Cookie cũ (hết hạn / đã đăng xuất nơi khác / tài khoản bị xoá): xoá luôn cookie,
+        # nếu không trang /login sẽ thấy "còn cookie" và chuyển hướng vòng lặp.
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED,
+            "Phiên đăng nhập đã hết hạn",
+            headers={"Set-Cookie": f"{SESSION_COOKIE}=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax"},
+        )
     raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Bạn cần đăng nhập")
 
 

@@ -68,7 +68,7 @@ let onUnauthorized: () => void = () => {
     const next = encodeURIComponent(window.location.pathname + window.location.search);
     // Ngoài cây React (không có router) nên điều hướng cứng; cũng xoá sạch state cũ.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.assign(`/login?next=${next}`);
+    window.location.assign(`/login?expired=1&next=${next}`);
   }
 };
 

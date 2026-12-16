@@ -112,3 +112,13 @@ def test_registration_can_be_disabled(settings, upstream):
             "/api/auth/register", json={"email": "a@b.com", "name": "A", "password": PASSWORD}
         )
         assert res.status_code == 403
+
+
+def test_stale_cookie_gets_cleared(client):
+    client.cookies.set("reelaff_session", "phien-cu-khong-con")
+    res = client.get("/api/auth/me")
+    assert res.status_code == 401 and res.json()["detail"] == "Phiên đăng nhập đã hết hạn"
+    assert (
+        "reelaff_session=;" in res.headers["set-cookie"]
+        and "Max-Age=0" in res.headers["set-cookie"]
+    )
