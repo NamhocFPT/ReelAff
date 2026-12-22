@@ -2,6 +2,7 @@ import { Composition } from "remotion";
 
 import { ReviewNhanh } from "./templates/ReviewNhanh/ReviewNhanh";
 import {
+  dimensions,
   durationInFrames,
   FPS,
   HEIGHT,
@@ -13,11 +14,11 @@ import {
 export const sampleProps: ReviewNhanhProps = {
   productName: "Bình giữ nhiệt 500ml",
   productImage: "https://placehold.co/1080x1080/png?text=San+pham",
-  lines: [
-    { text: "Đá vẫn còn sau hai mươi bốn giờ?", start: 0, end: 2.4 },
-    { text: "Mình thử thật và đây là kết quả.", start: 2.4, end: 5 },
-    { text: "Gọn nhẹ, giữ lạnh cực lâu.", start: 5, end: 7.2 },
-    { text: "Link mình để ở bình luận đầu tiên!", start: 7.2, end: 9.6 },
+  scenes: [
+    { caption: "Đá còn sau 24 giờ?", narration: "Đá vẫn còn sau hai mươi bốn giờ?", duration: 3 },
+    { caption: "Nước nóng hết", narration: "Mang nước đi làm, tới nơi đã nóng hết.", asset: "icon", icon: "😩", duration: 3.5 },
+    { caption: "Hai lớp thép", narration: "Bình này hai lớp thép, giữ lạnh cực lâu.", duration: 3.5 },
+    { caption: "Link ở bình luận đầu tiên 👇", narration: "Link mình để ở bình luận đầu tiên!", asset: "mascot", duration: 3 },
   ],
 };
 
@@ -31,6 +32,9 @@ export const RemotionRoot: React.FC = () => (
     width={WIDTH}
     height={HEIGHT}
     durationInFrames={durationInFrames(sampleProps)}
-    calculateMetadata={({ props }) => ({ durationInFrames: durationInFrames(props) })}
+    calculateMetadata={({ props }) => ({
+      durationInFrames: durationInFrames(props),
+      ...dimensions(props.aspect),
+    })}
   />
 );

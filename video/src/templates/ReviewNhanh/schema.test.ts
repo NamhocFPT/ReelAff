@@ -1,4 +1,5 @@
-import { activeIndex, durationInFrames, FPS, parseProps, wordsForLine } from "./schema";
+import { activeIndex, dimensions, durationInFrames, FPS, linesFromScenes, parseProps, sceneTimeline, wordsForLine } from "./schema";
+import type { SceneInput } from "./schema";
 
 const valid = {
   productName: "Bình giữ nhiệt",
@@ -37,5 +38,52 @@ describe("ReviewNhanh props", () => {
     expect(words[1]).toEqual({ text: "hai", start: 0.5, end: 1 });
     expect(activeIndex(words, 1.2)).toBe(2);
     expect(activeIndex(words, 5)).toBe(-1);
+  });
+});
+
+describe("ReviewNhanh phân cảnh", () => {
+  const scenes: SceneInput[] = [
+    { caption: "Mở đầu", narration: "Đá còn sau 24 giờ?", duration: 3, audio: "scene1-v1.wav",
+      words: [{ text: "Đá", start: 0, end: 0.5 }, { text: "còn", start: 0.5, end: 1 }] },
+    { caption: "Link 👇", narration: "Link ở bình luận", asset: "icon", icon: "👇", duration: 4,
+      words: [{ text: "Link", start: 0.2, end: 0.8 }] },
+  ];
+  const base = { productName: "Bình", productImage: "https://x/a.png", scenes };
+
+  it("nhận scenes không cần lines, điền mặc định aspect + disclosure", () => {
+    const p = parseProps(base);
+    expect(p.aspect).toBe("9:16");
+    expect(p.disclosure).toBe("Video có chứa link tiếp thị liên kết Shopee");
+    expect(p.scenes?.[1].asset).toBe("icon");
+    expect(p.scenes?.[0].asset).toBe("product");
+  });
+
+  it.each([
+    ["không có cảnh lẫn câu", { productName: "Bình", productImage: "a.png" }],
+    ["cảnh thiếu lời đọc", { ...base, scenes: [{ narration: "", duration: 3 }] }],
+    ["cảnh quá dài", { ...base, scenes: [{ narration: "a", duration: 60 }] }],
+    ["asset lạ", { ...base, scenes: [{ narration: "a", duration: 3, asset: "logo" }] }],
+    ["tỉ lệ lạ", { ...base, aspect: "4:3" }],
+  ])("từ chối khi %s", (_name, input) => {
+    expect(() => parseProps(input)).toThrow();
+  });
+
+  it("thời lượng = tổng các cảnh + đuôi, mốc cảnh nối tiếp", () => {
+    expect(durationInFrames(base)).toBe(Math.ceil(7.6 * FPS));
+    const tl = sceneTimeline(scenes);
+    expect(tl.map((s) => [s.start, s.end])).toEqual([[0, 3], [3, 7]]);
+  });
+
+  it("đổi mốc từ trong cảnh sang thời gian tuyệt đối", () => {
+    const { lines, words } = linesFromScenes(scenes);
+    expect(lines[1]).toEqual({ text: "Link ở bình luận", start: 3, end: 7 });
+    expect(words?.[2]).toEqual({ text: "Link", start: 3.2, end: 3.8 });
+    expect(linesFromScenes([{ narration: "a", duration: 2 }]).words).toBeUndefined();
+  });
+
+  it("kích thước theo tỉ lệ khung hình", () => {
+    expect(dimensions("9:16")).toEqual({ width: 1080, height: 1920 });
+    expect(dimensions("1:1")).toEqual({ width: 1080, height: 1080 });
+    expect(dimensions("16:9")).toEqual({ width: 1920, height: 1080 });
   });
 });
