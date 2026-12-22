@@ -8,6 +8,7 @@ import type {
   DashboardData,
   Idea,
   Integration,
+  ManualProductInput,
   Offer,
   OfferPage,
   OfferSort,
@@ -64,6 +65,22 @@ export function parseError(status: number, body: unknown): ApiError {
   }
   if (status >= 500) return new ApiError("Máy chủ đang gặp lỗi. Kiểm tra backend đã chạy chưa.", status);
   return new ApiError(`Lỗi ${status}`, status);
+}
+
+/** Gửi form có file (multipart). Không đặt Content-Type để trình duyệt tự thêm boundary. */
+async function requestForm<T>(path: string, form: FormData): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(path, { method: "POST", credentials: "same-origin", cache: "no-store", body: form });
+  } catch {
+    throw new ApiError("Không kết nối được máy chủ. Kiểm tra backend (cổng 8000) đã chạy chưa.", 0);
+  }
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    if (res.status === 401) onUnauthorized();
+    throw parseError(res.status, data);
+  }
+  return data as T;
 }
 
 let onUnauthorized: () => void = () => {
@@ -152,6 +169,15 @@ export const api = {
       offer_link: o.offer_link,
     }),
   deleteProduct: (id: number) => request<void>("DELETE", `/api/products/${id}`),
+  createManualProduct: (b: ManualProductInput) => request<Product>("POST", "/api/products/manual", b),
+  updateProduct: (id: number, b: Partial<ManualProductInput>) => request<Product>("PATCH", `/api/products/${id}`, b),
+  uploadProductImages: (id: number, files: File[]) => {
+    const form = new FormData();
+    for (const f of files) form.append("files", f);
+    return requestForm<{ product: Product; errors: string[] }>(`/api/products/${id}/images`, form);
+  },
+  deleteProductImage: (id: number, name: string) =>
+    request<Product>("DELETE", `/api/products/${id}/images/${encodeURIComponent(name)}`),
   createShortLink: (id: number, sub: { reel?: string; template?: string; hook?: string; voice?: string }) =>
     request<Product>("POST", `/api/products/${id}/short-link`, sub),
 

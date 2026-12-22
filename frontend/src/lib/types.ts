@@ -94,7 +94,25 @@ export interface Product {
   offer_link: string | null;
   aff_link: string | null;
   sub_id: string | null;
+  /** "shopee" = lưu từ Open API, "manual" = tự nhập */
+  source: "shopee" | "manual";
+  description: string;
+  images: ProductImage[];
   created_at: string;
+}
+
+export interface ProductImage {
+  name: string;
+  url: string;
+}
+
+export interface ManualProductInput {
+  name: string;
+  price: number;
+  product_link?: string | null;
+  aff_link?: string | null;
+  shop_name?: string;
+  description?: string;
 }
 
 export interface Idea {
@@ -120,6 +138,8 @@ export interface Video {
   scheduled_at: string | null;
   published_at: string | null;
   created_at: string;
+  render_url?: string | null;
+  download_url?: string | null;
 }
 
 export interface Kpi {
@@ -220,6 +240,7 @@ export interface Scene {
   visual: string;
   asset: SceneAsset;
   icon: string | null;
+  image: string | null;
   duration: number;
   effective_duration: number;
   approved: boolean;
@@ -253,6 +274,7 @@ export interface Storyboard {
     product_id: number;
     product_name: string;
     product_image: string | null;
+    product_images: ProductImage[];
     voice: string | null;
     aspect: Aspect;
     template: string;
@@ -260,6 +282,7 @@ export interface Storyboard {
     script_text: string | null;
     split_source: "claude" | "rules" | null;
     render_url: string | null;
+    download_url: string | null;
     render_error: string | null;
   };
   scenes: Scene[];
@@ -269,4 +292,4 @@ export interface Storyboard {
 
 export type SceneEdit = Partial<
   Pick<Scene, "narration" | "caption" | "visual" | "asset" | "icon" | "duration" | "approved">
->;
+> & { image?: string | null };

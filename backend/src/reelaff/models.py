@@ -71,6 +71,10 @@ class Product(SQLModel, table=True):
     offer_link: str | None = None  # link offer Shopee trả về
     aff_link: str | None = None  # shortLink tạo bằng generateShortLink
     sub_id: str | None = Field(default=None, index=True)  # các Sub ID nối bằng "-"
+    # "shopee" (lưu từ Open API) hoặc "manual" (người dùng tự nhập khi chưa có API)
+    source: str = "shopee"
+    description: str = ""  # mô tả / điểm nổi bật (tự nhập)
+    images_json: str = "[]"  # tên file ảnh đã tải lên, trong data/media/products/<id>/
     created_at: datetime = Field(default_factory=utcnow)
 
 
@@ -121,6 +125,7 @@ class Scene(SQLModel, table=True):
     visual: str = ""  # mô tả hình ảnh cho cảnh
     asset: SceneAsset = SceneAsset.PRODUCT
     icon: str | None = None  # emoji khi asset = icon
+    image: str | None = None  # ảnh sản phẩm riêng cho cảnh (tên file); None = ảnh chính
     duration: float = 4.0  # thời lượng dự kiến (giây)
     approved: bool = False
     status: SceneStatus = Field(default=SceneStatus.DRAFT, index=True)

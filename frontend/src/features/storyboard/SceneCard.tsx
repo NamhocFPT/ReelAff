@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
-import type { Scene, SceneEdit } from "@/lib/types";
+import type { ProductImage, Scene, SceneEdit } from "@/lib/types";
 
 import { isBusy, ROLE_LABEL, SCENE_STATUS } from "./labels";
 
@@ -87,16 +87,17 @@ function InlineText({
   );
 }
 
-function Preview({ scene, productImage }: { scene: Scene; productImage: string | null }) {
+function Preview({ scene, productImage, images }: { scene: Scene; productImage: string | null; images: ProductImage[] }) {
   if (scene.preview_url) {
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={scene.preview_url} alt={`Xem trước cảnh ${scene.position + 1}`} className="h-full w-full object-cover" />;
   }
   if (scene.asset === "icon" && scene.icon) return <span className="text-5xl">{scene.icon}</span>;
   if (scene.asset === "mascot") return <Smile size={48} className="text-primary" aria-hidden />;
-  if (productImage) {
+  const chosen = images.find((i) => i.name === scene.image)?.url ?? productImage;
+  if (chosen) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={productImage} alt="" className="h-full w-full object-cover opacity-60" />;
+    return <img src={chosen} alt="" className="h-full w-full object-cover opacity-60" />;
   }
   return <ImageIcon size={40} className="text-muted" aria-hidden />;
 }
@@ -106,6 +107,7 @@ export function SceneCard({
   index,
   count,
   productImage,
+  images = [],
   locked,
   requeueLocked = locked,
   actions,
@@ -114,6 +116,8 @@ export function SceneCard({
   index: number;
   count: number;
   productImage: string | null;
+  /** Ảnh sản phẩm đã tải lên (sản phẩm thủ công) để chọn riêng cho cảnh. */
+  images?: ProductImage[];
   /** Đang tạo cảnh / dựng video: khoá sửa cấu trúc. */
   locked: boolean;
   /** Thử lại / tạo lại một cảnh vẫn được khi cảnh khác đang chạy. */
@@ -128,7 +132,7 @@ export function SceneCard({
       className={`animate-fade-up grid gap-4 rounded-2xl bg-surface-2 p-4 md:grid-cols-[120px_1fr] ${scene.status === "failed" ? "ring-1 ring-danger/50" : ""}`}
     >
       <div className="relative grid aspect-[9/16] w-full max-w-[120px] place-items-center overflow-hidden rounded-xl bg-surface">
-        <Preview scene={scene} productImage={productImage} />
+        <Preview scene={scene} productImage={productImage} images={images} />
         {busy && <div className="absolute inset-0 animate-pulse bg-primary/10" aria-hidden />}
       </div>
 
@@ -170,6 +174,31 @@ export function SceneCard({
         )}
 
         <InlineText label="Lời đọc" multiline maxLength={400} value={scene.narration} disabled={disabled} onSave={(v) => v && actions.edit(scene.id, { narration: v })} />
+        {scene.asset === "product" && images.length > 1 && (
+          <div className="space-y-1" role="radiogroup" aria-label={`Ảnh cho cảnh ${index + 1}`}>
+            <span className="text-xs text-muted">Ảnh sản phẩm cho cảnh</span>
+            <div className="flex flex-wrap gap-1.5">
+              {images.map((img, i) => {
+                const active = (scene.image ?? images[0].name) === img.name;
+                return (
+                  <button
+                    key={img.name}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    aria-label={`Ảnh ${i + 1}`}
+                    disabled={disabled}
+                    onClick={() => !active && actions.edit(scene.id, { image: i === 0 ? null : img.name })}
+                    className={`size-10 overflow-hidden rounded-lg disabled:opacity-50 ${active ? "ring-2 ring-primary" : "opacity-70 hover:opacity-100"}`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={img.url} alt="" className="h-full w-full object-cover" />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
         <div className="grid gap-3 md:grid-cols-[1fr_1fr_110px]">
           <InlineText label="Chữ trên màn hình" maxLength={80} value={scene.caption} disabled={disabled} onSave={(v) => actions.edit(scene.id, { caption: v })} />
           <InlineText label="Mô tả hình" maxLength={300} value={scene.visual} disabled={disabled} onSave={(v) => actions.edit(scene.id, { visual: v })} />

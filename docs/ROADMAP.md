@@ -35,6 +35,8 @@
 - [x] Tài khoản: đăng ký / đăng nhập / đổi mật khẩu, cookie httpOnly, giới hạn đăng nhập sai
 - [x] Cài đặt: gắn khoá Facebook Page + Shopee theo tài khoản (mã hoá Fernet, chỉ hiện dạng che), nút kiểm tra kết nối
 - [x] Code Shopee thật: productOfferV2, lưu sản phẩm, generateShortLink + 5 Sub ID (test bằng HTTP giả lập)
+- [x] Sản phẩm thủ công (khi chưa có Open API): tên, giá, link, link tiếp thị tự dán, mô tả, 1–10 ảnh (kiểm tra chữ ký file, ≤ 5 MB)
+- [x] Tải video cuối xuống (tên file không dấu) + trang Video có trình phát
 - [ ] Chạy thử Shopee với App ID/Secret thật (đang chờ duyệt) — xác nhận định dạng utmContent
 - [ ] Facebook App, Page token; thử Reels Publishing API trên Fanpage
 - [x] Worker hàng đợi chạy nền (luồng chạy cùng backend, `RUN_WORKER=true`; khởi động lại thì cảnh dở dang -> lỗi để thử lại)

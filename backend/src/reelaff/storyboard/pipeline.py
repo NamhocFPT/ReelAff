@@ -29,6 +29,7 @@ from reelaff.models import (
     VideoStatus,
     utcnow,
 )
+from reelaff.products.images import data_url, local_image_path
 from reelaff.storyboard.split import CTA_CAPTION, DISCLOSURE
 from reelaff.subtitles.whisper import Transcriber, Word
 from reelaff.tts.engine import TTSEngine
@@ -266,27 +267,48 @@ def effective_duration(scene: Scene) -> float:
     return scene.duration
 
 
-def scene_props(scene: Scene) -> dict:
+def _image_src(media_root: Path | None, product: Product | None, ref: str | None) -> str | None:
+    """Ảnh tải lên (URL nội bộ / tên file) -> data URL cho Remotion; URL ngoài giữ nguyên."""
+    if not ref or product is None:
+        return None
+    if media_root is not None:
+        path = local_image_path(media_root, ref, product.id)
+        if path is not None:
+            return data_url(path)
+    if ref.startswith(("https://", "http://", "data:")):
+        return ref
+    return None
+
+
+def scene_props(
+    scene: Scene, product: Product | None = None, media_root: Path | None = None
+) -> dict:
     return {
         "caption": scene.caption,
         "narration": scene.narration,
         "visual": scene.visual,
         "asset": scene.asset.value,
         "icon": scene.icon if scene.asset == SceneAsset.ICON else None,
+        "image": _image_src(media_root, product, scene.image)
+        if scene.asset == SceneAsset.PRODUCT
+        else None,
         "duration": effective_duration(scene),
         "audio": scene.audio_path,
         "words": json.loads(scene.timing_json) if scene.timing_json else None,
     }
 
 
-def video_props(video: Video, product: Product | None, scenes: list[Scene]) -> dict:
+def video_props(
+    video: Video, product: Product | None, scenes: list[Scene], media_root: Path | None = None
+) -> dict:
+    main_image = _image_src(media_root, product, product.image_url if product else None)
     return {
         "productName": (product.name if product else video.title)[:80],
-        "productImage": (product.image_url if product and product.image_url else PLACEHOLDER_IMAGE),
+        "productImage": main_image or PLACEHOLDER_IMAGE,
         "aspect": video.aspect,
         "disclosure": DISCLOSURE,
         "ctaText": CTA_CAPTION,
-        "scenes": [scene_props(s) for s in scenes],
+        "scenes": [scene_props(s, product, media_root) for s in scenes],
     }
 
 
@@ -354,7 +376,7 @@ def run_scene(session: Session, scene: Scene, deps: PipelineDeps) -> Scene:
 
         enter(SceneStatus.RENDERING)
         preview_name = f"scene{scene.id}-v{scene.attempts}.png"
-        props = video_props(video, _product, [scene])
+        props = video_props(video, _product, [scene], deps.media_root)
         middle = int(effective_duration(scene) * 30 / 2)
         deps.renderer.still(props, folder / preview_name, folder, middle)
         scene.preview_path = preview_name
@@ -389,7 +411,9 @@ def run_assemble(session: Session, video: Video, deps: PipelineDeps) -> Video:
         version = len(list(folder.glob("final-v*.mp4"))) + 1
         out = folder / f"final-v{version}.mp4"
         deps.renderer.render(
-            video_props(video, session.get(Product, video.product_id), scenes), out, folder
+            video_props(video, session.get(Product, video.product_id), scenes, deps.media_root),
+            out,
+            folder,
         )
         video.render_path = out.name
         video.render_error = None

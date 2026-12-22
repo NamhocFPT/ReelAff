@@ -1,6 +1,7 @@
 """Phân cảnh: tạo video từ kịch bản, sửa / sắp xếp cảnh, tạo từng cảnh, thử lại, ghép video."""
 
 import re
+import unicodedata
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import FileResponse
@@ -20,6 +21,7 @@ from reelaff.models import (
     VideoStatus,
     utcnow,
 )
+from reelaff.products.images import image_url, images_of
 from reelaff.storyboard.pipeline import (
     ASSEMBLE_JOB,
     BUSY,
@@ -75,6 +77,7 @@ class SceneIn(BaseModel):
     visual: str | None = Field(default=None, max_length=300)
     asset: SceneAsset | None = None
     icon: str | None = Field(default=None, max_length=8)
+    image: str | None = Field(default=None, max_length=40)  # "" = dùng ảnh chính
     duration: float | None = Field(default=None, ge=MIN_SCENE_SECONDS, le=MAX_SCENE_SECONDS)
     approved: bool | None = None
 
@@ -183,6 +186,17 @@ def media_url(video_id: int, name: str | None) -> str | None:
     return f"/api/videos/{video_id}/media/{name}" if name else None
 
 
+def download_url(video: Video) -> str | None:
+    return f"/api/videos/{video.id}/download" if video.render_path else None
+
+
+def ascii_slug(text: str, limit: int = 50) -> str:
+    """Tên file không dấu cho Content-Disposition: "Bình giữ nhiệt" -> "binh-giu-nhiet"."""
+    text = text.replace("đ", "d").replace("Đ", "D")
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:limit].strip("-") or "video"
+
+
 def scene_out(s: Scene) -> dict:
     elapsed = None
     if s.started_at:
@@ -199,6 +213,7 @@ def scene_out(s: Scene) -> dict:
         "visual": s.visual,
         "asset": s.asset,
         "icon": s.icon,
+        "image": s.image,
         "duration": s.duration,
         "effective_duration": effective_duration(s),
         "approved": s.approved,
@@ -253,6 +268,9 @@ def storyboard_out(session: Session, video: Video, product: Product) -> dict:
             "product_id": product.id,
             "product_name": product.name,
             "product_image": product.image_url,
+            "product_images": [
+                {"name": n, "url": image_url(product.id, n)} for n in images_of(product)
+            ],
             "voice": video.voice,
             "aspect": video.aspect,
             "template": video.template,
@@ -260,6 +278,7 @@ def storyboard_out(session: Session, video: Video, product: Product) -> dict:
             "script_text": video.script_text,
             "split_source": video.split_source,
             "render_url": media_url(video.id, video.render_path),
+            "download_url": download_url(video),
             "render_error": video.render_error,
         },
         "scenes": [scene_out(s) for s in scenes],
@@ -382,7 +401,14 @@ def update_scene(
     scene, video = owned_scene(session, user, scene_id)
     ensure_editable(session, video)
     changes = body.model_dump(exclude_unset=True)
-    content_fields = {"narration", "caption", "visual", "asset", "icon", "duration"}
+    if "image" in changes:
+        changes["image"] = changes["image"] or None
+        product = owned_video(session, user, video.id)[1]
+        if changes["image"] and changes["image"] not in images_of(product):
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "Ảnh không thuộc sản phẩm này"
+            )
+    content_fields = {"narration", "caption", "visual", "asset", "icon", "image", "duration"}
     if any(k in changes and changes[k] != getattr(scene, k) for k in content_fields):
         _reset_outputs(scene)
         _back_to_draft(video)
@@ -630,3 +656,24 @@ def media(
     if not path.is_file():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy file")
     return FileResponse(path, headers={"Cache-Control": "private, max-age=86400"})
+
+
+@router.get("/videos/{video_id}/download")
+def download(
+    video_id: int,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+    c: AppContext = Depends(ctx),
+):
+    """Tải video cuối về máy (chỉ chủ sản phẩm)."""
+    video, product = owned_video(session, user, video_id)
+    path = (
+        c.pipeline.media_root / "videos" / str(video.id) / video.render_path
+        if video.render_path
+        else None
+    )
+    if path is None or not path.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Video chưa được dựng")
+    stamp = (video.created_at or utcnow()).strftime("%Y%m%d")
+    filename = f"{ascii_slug(product.name)}-{stamp}-v{video.id}.mp4"
+    return FileResponse(path, media_type="video/mp4", filename=filename)

@@ -70,7 +70,7 @@ const SceneVisual: React.FC<{
         background: "#fff",
       }}
     >
-      <Img src={resolveSrc(productImage)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+      <Img src={resolveSrc(scene.image || productImage)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
     </div>
   );
 };

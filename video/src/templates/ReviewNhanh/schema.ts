@@ -30,6 +30,8 @@ export const sceneSchema = z.object({
   visual: z.string().default(""),
   asset: z.enum(["product", "icon", "mascot"]).default("product"),
   icon: z.string().nullish(),
+  /** Ảnh riêng của cảnh (data URL / URL / file trong public dir); trống = ảnh sản phẩm chính. */
+  image: z.string().nullish(),
   duration: z.number().min(0.5, "Cảnh quá ngắn").max(20, "Cảnh quá dài"),
   /** Tên file trong public dir (staticFile) hoặc URL tới giọng đọc của cảnh. */
   audio: z.string().nullish(),

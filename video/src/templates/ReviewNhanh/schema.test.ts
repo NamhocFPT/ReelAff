@@ -56,6 +56,7 @@ describe("ReviewNhanh phân cảnh", () => {
     expect(p.disclosure).toBe("Video có chứa link tiếp thị liên kết Shopee");
     expect(p.scenes?.[1].asset).toBe("icon");
     expect(p.scenes?.[0].asset).toBe("product");
+    expect(parseProps({ ...base, scenes: [{ narration: "a", duration: 3, image: "data:image/png;base64,AA==" }] }).scenes?.[0].image).toMatch(/^data:/);
   });
 
   it.each([

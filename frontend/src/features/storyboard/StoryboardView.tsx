@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCheck, Clapperboard, Film, Plus, Sparkles, TriangleAlert, Wand2 } from "lucide-react";
+import { CheckCheck, Clapperboard, Download, Film, Plus, Sparkles, TriangleAlert, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
@@ -183,6 +183,11 @@ export function StoryboardView({ videoId, pollMs = POLL_MS }: { videoId: number;
               <Clapperboard size={16} /> Xem video cuối
             </a>
           )}
+          {video.download_url && video.status !== "rendering" && (
+            <a href={video.download_url} download className="inline-flex items-center gap-2 rounded-full bg-surface-2 px-4 py-2 text-sm hover:brightness-125">
+              <Download size={16} /> Tải video xuống
+            </a>
+          )}
           {video.status === "pending_review" && (
             <Link href="/review" className="inline-flex items-center gap-2 rounded-full bg-surface-2 px-4 py-2 text-sm text-amber hover:brightness-125">
               <Sparkles size={16} /> Sang hàng chờ duyệt
@@ -195,7 +200,7 @@ export function StoryboardView({ videoId, pollMs = POLL_MS }: { videoId: number;
 
       <section className="space-y-3" aria-label="Danh sách cảnh">
         {scenes.map((s, i) => (
-          <SceneCard key={s.id} scene={s} index={i} count={scenes.length} productImage={video.product_image} locked={locked} requeueLocked={pending || video.status === "rendering"} actions={actions} />
+          <SceneCard key={s.id} scene={s} index={i} count={scenes.length} productImage={video.product_image} images={video.product_images} locked={locked} requeueLocked={pending || video.status === "rendering"} actions={actions} />
         ))}
         <Button onClick={() => void run(() => api.addScene(video.id, scenes[scenes.length - 2]?.id))} disabled={locked || scenes.length >= 8}>
           <Plus size={16} /> Thêm cảnh

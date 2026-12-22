@@ -48,3 +48,13 @@
 1. Cài faster-whisper (`uv sync --extra subtitles --system-certs`) và chạy lại một cảnh để có mốc chữ thật.
 2. Hàng chờ duyệt: phát video cuối, sửa caption, sinh hashtag.
 3. Gắn khoá Anthropic để thử chia cảnh bằng Claude.
+
+
+## Bổ sung cùng ngày: sản phẩm thủ công + tải video
+
+- `api/catalog.py`, `products/images.py`: `POST /api/products/manual`, `PATCH /api/products/{id}` (chỉ sản phẩm thủ công), tải ảnh `POST /api/products/{id}/images` (multipart, nhận JPG/PNG/WEBP theo magic bytes, ≤ 5 MB, tối đa 10), xoá/xem ảnh (chỉ chủ sở hữu). Ảnh lưu `backend/data/media/products/<id>/`, ảnh đầu là ảnh đại diện. Xoá sản phẩm còn video → 409.
+- Cảnh có thể chọn ảnh riêng (`Scene.image`); ảnh tải lên được nhúng data URL vào props Remotion.
+- `GET /api/videos/{id}/download`: tệp đính kèm `ten-san-pham-YYYYMMDD-v<id>.mp4`, chỉ chủ sở hữu. `/api/videos` trả thêm `render_url`, `download_url`.
+- Frontend: form "Thêm sản phẩm thủ công" / "Sửa" ở trang Sản phẩm, chọn ảnh theo cảnh ở trang Phân cảnh, nút "Tải video xuống", trang Video có trình phát + tải.
+- Test: backend 121 passed, frontend 57 passed, video 17 passed; eslint/tsc/ruff sạch, `next build` xong.
+- Thử thật: tạo sản phẩm thủ công kèm 2 ảnh → kịch bản 4 cảnh → cảnh 3 chọn ảnh 2 → giọng VieNeu → dựng MP4 15,6 s (khung hình đúng ảnh đã chọn) → tải về `binh-giu-nhiet-500ml-thu-20261222-v1.mp4`. Đã xoá tài khoản và file thử.

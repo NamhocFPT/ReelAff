@@ -112,3 +112,28 @@ describe("StoryboardView", () => {
     expect(await screen.findByText(/Còn 1 cảnh chưa duyệt/)).toBeInTheDocument();
   });
 });
+
+describe("StoryboardView ảnh và tải xuống", () => {
+  const imgs = [
+    { name: "img-aaaaaaaaaaaa.png", url: "/api/products/1/images/img-aaaaaaaaaaaa.png" },
+    { name: "img-bbbbbbbbbbbb.jpg", url: "/api/products/1/images/img-bbbbbbbbbbbb.jpg" },
+  ];
+
+  it("chọn ảnh riêng cho cảnh gửi tên ảnh", async () => {
+    const f = mockFetch({ body: storyboard([scene(1), scene(2, { asset: "icon", icon: "😩" })], {}, { product_images: imgs }) });
+    view();
+    const group = await screen.findByRole("radiogroup", { name: "Ảnh cho cảnh 1" });
+    expect(screen.queryByRole("radiogroup", { name: "Ảnh cho cảnh 2" })).not.toBeInTheDocument();
+    await userEvent.click(within(group).getByRole("radio", { name: "Ảnh 2" }));
+    await vi.waitFor(() => expect(callsTo(f, "/api/scenes/1")).toHaveLength(1));
+    expect(JSON.parse(String(callsTo(f, "/api/scenes/1")[0].body))).toEqual({ image: "img-bbbbbbbbbbbb.jpg" });
+  });
+
+  it("có nút tải video khi đã dựng", async () => {
+    mockFetch({
+      body: storyboard([scene(1, { status: "done", approved: true })], {}, { status: "pending_review", render_url: "/api/videos/7/media/final-v1.mp4", download_url: "/api/videos/7/download" }),
+    });
+    view();
+    expect(await screen.findByRole("link", { name: /Tải video xuống/ })).toHaveAttribute("href", "/api/videos/7/download");
+  });
+});

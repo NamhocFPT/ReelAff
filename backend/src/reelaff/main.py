@@ -13,7 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import Session
 
 from reelaff import __version__
-from reelaff.api import auth, content, integrations, reports, shopee, storyboard
+from reelaff.api import auth, catalog, content, integrations, reports, shopee, storyboard
 from reelaff.api.deps import AppContext
 from reelaff.config import Settings, get_settings
 from reelaff.db import init_db, make_engine
@@ -125,7 +125,7 @@ def create_app(
     def health() -> dict:
         return {"status": "ok", "version": __version__}
 
-    for module in (auth, integrations, shopee, content, reports, storyboard):
+    for module in (auth, integrations, catalog, shopee, content, reports, storyboard):
         app.include_router(module.router)
     return app
 

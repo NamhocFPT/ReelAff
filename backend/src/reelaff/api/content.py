@@ -59,7 +59,13 @@ def list_ideas(
 
 
 def _video_out(v: Video, names: dict[int, str]) -> dict:
-    return {**v.model_dump(), "product_name": names.get(v.product_id, "")}
+    has_file = bool(v.render_path)
+    return {
+        **v.model_dump(),
+        "product_name": names.get(v.product_id, ""),
+        "render_url": f"/api/videos/{v.id}/media/{v.render_path}" if has_file else None,
+        "download_url": f"/api/videos/{v.id}/download" if has_file else None,
+    }
 
 
 @router.get("/videos")

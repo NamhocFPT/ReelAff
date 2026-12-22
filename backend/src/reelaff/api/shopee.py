@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
+from reelaff.api.catalog import own_product, product_out, remove_product_files, video_count
 from reelaff.api.deps import (
     AppContext,
     ctx,
@@ -97,9 +98,9 @@ class SaveProductIn(BaseModel):
 @router.get("/products")
 def list_products(
     user: User = Depends(current_user), session: Session = Depends(get_session)
-) -> list[Product]:
+) -> list[dict]:
     stmt = select(Product).where(Product.user_id == user.id).order_by(Product.id.desc())
-    return list(session.exec(stmt).all())
+    return [product_out(p) for p in session.exec(stmt).all()]
 
 
 @router.post("/products", status_code=status.HTTP_201_CREATED)
@@ -107,7 +108,7 @@ def save_product(
     body: SaveProductIn,
     user: User = Depends(current_user),
     session: Session = Depends(get_session),
-) -> Product:
+) -> dict:
     existing = session.exec(
         select(Product).where(Product.user_id == user.id, Product.shopee_item_id == body.item_id)
     ).first()
@@ -128,23 +129,28 @@ def save_product(
     session.add(p)
     session.commit()
     session.refresh(p)
-    return p
+    return product_out(p)
 
 
-def _own_product(session: Session, user: User, product_id: int) -> Product:
-    p = session.get(Product, product_id)
-    if p is None or p.user_id != user.id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy sản phẩm")
-    return p
+_own_product = own_product
 
 
 @router.delete("/products/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_product(
-    product_id: int, user: User = Depends(current_user), session: Session = Depends(get_session)
+    product_id: int,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+    c: AppContext = Depends(ctx),
 ):
     p = _own_product(session, user, product_id)
+    if n := video_count(session, p.id):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"Sản phẩm đang có {n} video, xoá video trước rồi xoá sản phẩm",
+        )
     session.delete(p)
     session.commit()
+    remove_product_files(c, product_id)
 
 
 class ShortLinkIn(BaseModel):
@@ -161,7 +167,7 @@ def create_short_link(
     user: User = Depends(current_user),
     session: Session = Depends(get_session),
     c: AppContext = Depends(ctx),
-) -> Product:
+) -> dict:
     p = _own_product(session, user, product_id)
     origin = p.product_link or p.offer_link
     if not origin:
@@ -183,4 +189,4 @@ def create_short_link(
     session.add(p)
     session.commit()
     session.refresh(p)
-    return p
+    return product_out(p)

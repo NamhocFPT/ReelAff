@@ -15,6 +15,7 @@ dependencies = [
     "cryptography>=43",  # mã hoá khoá API lưu trong DB (Fernet)
     "email-validator>=2.2",
     "truststore>=0.10",
+    "python-multipart>=0.0.9",  # tải ảnh sản phẩm lên (multipart/form-data)
 ]
 
 [project.optional-dependencies]
