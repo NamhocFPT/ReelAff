@@ -196,3 +196,77 @@ export interface ReportSummary {
   by_status: StatusCount[];
   video_status: Record<VideoStatus, number>;
 }
+
+// ---------- Phân cảnh ----------
+
+export type SceneStatus =
+  | "draft"
+  | "queued"
+  | "generating_voice"
+  | "generating_subtitles"
+  | "rendering"
+  | "done"
+  | "failed";
+export type SceneRole = "hook" | "problem" | "product" | "proof" | "cta";
+export type SceneAsset = "product" | "icon" | "mascot";
+export type Aspect = "9:16" | "1:1" | "16:9";
+
+export interface Scene {
+  id: number;
+  position: number;
+  role: SceneRole;
+  narration: string;
+  caption: string;
+  visual: string;
+  asset: SceneAsset;
+  icon: string | null;
+  duration: number;
+  effective_duration: number;
+  approved: boolean;
+  status: SceneStatus;
+  error: string | null;
+  attempts: number;
+  audio_url: string | null;
+  audio_duration: number | null;
+  timing_source: "whisper" | "estimated" | null;
+  preview_url: string | null;
+  elapsed_seconds: number | null;
+  updated_at: string;
+}
+
+export interface StoryboardSummary {
+  total_duration: number;
+  scene_count: number;
+  done: number;
+  failed: number;
+  busy: number;
+  approved: number;
+  status_counts: Record<SceneStatus, number>;
+  warnings: string[];
+  ideal_range: [number, number];
+}
+
+export interface Storyboard {
+  video: {
+    id: number;
+    title: string;
+    product_id: number;
+    product_name: string;
+    product_image: string | null;
+    voice: string | null;
+    aspect: Aspect;
+    template: string;
+    status: VideoStatus;
+    script_text: string | null;
+    split_source: "claude" | "rules" | null;
+    render_url: string | null;
+    render_error: string | null;
+  };
+  scenes: Scene[];
+  summary: StoryboardSummary;
+  voices: string[];
+}
+
+export type SceneEdit = Partial<
+  Pick<Scene, "narration" | "caption" | "visual" | "asset" | "icon" | "duration" | "approved">
+>;

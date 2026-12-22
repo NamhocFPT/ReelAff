@@ -1,0 +1,114 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, vi } from "vitest";
+
+import { ToastProvider } from "@/components/ui/Toast";
+import { mockFetch, scene, storyboard } from "@/test/fixtures";
+
+import { StoryboardView } from "./StoryboardView";
+
+afterEach(() => vi.unstubAllGlobals());
+
+const view = () =>
+  render(
+    <ToastProvider>
+      <StoryboardView videoId={7} pollMs={20} />
+    </ToastProvider>,
+  );
+
+const callsTo = (f: ReturnType<typeof mockFetch>, url: string) =>
+  f.mock.calls.filter(([u]) => String(u) === url).map(([, init]) => init as RequestInit);
+
+describe("StoryboardView", () => {
+  it("hiện từng cảnh, tổng thời lượng, cảnh báo và tiến độ", async () => {
+    mockFetch({
+      body: storyboard([scene(1), scene(2, { status: "done", approved: true }), scene(3)], {
+        warnings: ["Video hơi ngắn (12 giây), nên từ 15 giây."],
+      }),
+    });
+    view();
+    expect(await screen.findAllByRole("article")).toHaveLength(3);
+    expect(screen.getByTestId("progress")).toHaveTextContent("1/3 cảnh xong");
+    expect(screen.getByTestId("total-duration")).toHaveTextContent("Tổng 12.0 giây · 3 cảnh");
+    expect(screen.getByText(/Video hơi ngắn/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Duyệt tất cả \(2\)/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Dựng video cuối" })).toBeDisabled();
+  });
+
+  it("sửa lời đọc khi rời ô, chỉ gửi khi nội dung đổi", async () => {
+    const f = mockFetch({ body: storyboard([scene(1), scene(2)]) });
+    view();
+    const card = within((await screen.findAllByRole("article"))[0]);
+    const box = card.getByLabelText("Lời đọc");
+    fireEvent.blur(box);
+    expect(callsTo(f, "/api/scenes/1")).toHaveLength(0);
+    await userEvent.clear(box);
+    await userEvent.type(box, "Lời mới");
+    fireEvent.blur(box);
+    await vi.waitFor(() => expect(callsTo(f, "/api/scenes/1")).toHaveLength(1));
+    const init = callsTo(f, "/api/scenes/1")[0];
+    expect(init.method).toBe("PATCH");
+    expect(JSON.parse(String(init.body))).toEqual({ narration: "Lời mới" });
+  });
+
+  it("đổi thứ tự gửi danh sách id mới", async () => {
+    const f = mockFetch({ body: storyboard([scene(1), scene(2), scene(3)]) });
+    view();
+    await userEvent.click(await screen.findByRole("button", { name: "Đưa cảnh 3 lên" }));
+    await vi.waitFor(() => expect(callsTo(f, "/api/videos/7/reorder")).toHaveLength(1));
+    expect(JSON.parse(String(callsTo(f, "/api/videos/7/reorder")[0].body))).toEqual({ scene_ids: [1, 3, 2] });
+    expect(screen.getByRole("button", { name: "Đưa cảnh 1 lên" })).toBeDisabled();
+  });
+
+  it("nhãn trạng thái, lỗi tiếng Việt và nút Thử lại chỉ ở cảnh lỗi", async () => {
+    const f = mockFetch({
+      body: storyboard([
+        scene(1, { status: "generating_voice", approved: true, elapsed_seconds: 3 }),
+        scene(2, { status: "failed", approved: true, attempts: 1, error: "Tạo giọng đọc thất bại: chưa cài VieNeu-TTS" }),
+        scene(3, { status: "done", approved: true, audio_url: "/api/videos/7/media/a.wav", preview_url: "/api/videos/7/media/a.png" }),
+      ]),
+    });
+    view();
+    expect(await screen.findByTestId("status-1")).toHaveTextContent("Đang tạo giọng(1/3)");
+    expect(screen.getByTestId("status-2")).toHaveTextContent("Lỗi");
+    expect(screen.getByTestId("status-3")).toHaveTextContent("Xong");
+    expect(screen.getByRole("alert")).toHaveTextContent("chưa cài VieNeu-TTS");
+    expect(screen.getAllByRole("button", { name: /Thử lại/ })).toHaveLength(1);
+    expect(screen.getByRole("img", { name: "Xem trước cảnh 3" })).toBeInTheDocument();
+    // Đang có cảnh chạy: khoá sửa cấu trúc nhưng vẫn thử lại được cảnh lỗi
+    expect(screen.getByRole("button", { name: "Xoá cảnh 2" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: /Thử lại/ }));
+    await vi.waitFor(() => expect(callsTo(f, "/api/scenes/2/retry")).toHaveLength(1));
+    expect(callsTo(f, "/api/scenes/2/retry")[0].method).toBe("POST");
+  });
+
+  it("tạo lại riêng một cảnh đã xong", async () => {
+    const f = mockFetch({ body: storyboard([scene(1, { status: "done", approved: true }), scene(2, { status: "done", approved: true })]) });
+    view();
+    await userEvent.click((await screen.findAllByRole("button", { name: /Tạo lại cảnh này/ }))[1]);
+    await vi.waitFor(() => expect(callsTo(f, "/api/scenes/2/regenerate")).toHaveLength(1));
+    expect(callsTo(f, "/api/scenes/1/regenerate")).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "Dựng video cuối" })).toBeEnabled();
+  });
+
+  it("tự hỏi lại tiến độ khi còn cảnh đang chạy", async () => {
+    const f = mockFetch(
+      { body: storyboard([scene(1, { status: "queued", approved: true })]) },
+      { body: storyboard([scene(1, { status: "rendering", approved: true })]) },
+      { body: storyboard([scene(1, { status: "done", approved: true })]) },
+    );
+    view();
+    expect(await screen.findByTestId("status-1")).toHaveTextContent("Đang chờ");
+    expect(await screen.findByText("1/1 cảnh xong")).toBeInTheDocument();
+    const n = callsTo(f, "/api/videos/7/storyboard").length;
+    await new Promise((r) => setTimeout(r, 80));
+    expect(callsTo(f, "/api/videos/7/storyboard").length).toBe(n); // xong rồi thì dừng hỏi
+  });
+
+  it("báo lỗi khi tạo video mà còn cảnh chưa duyệt", async () => {
+    mockFetch({ body: storyboard([scene(1)]) }, { status: 409, body: { detail: "Còn 1 cảnh chưa duyệt. Bấm “Duyệt tất cả” trước." } }, { body: storyboard([scene(1)]) });
+    view();
+    await userEvent.click(await screen.findByRole("button", { name: /Tạo video/ }));
+    expect(await screen.findByText(/Còn 1 cảnh chưa duyệt/)).toBeInTheDocument();
+  });
+});

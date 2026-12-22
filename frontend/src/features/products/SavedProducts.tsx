@@ -1,6 +1,7 @@
 "use client";
 
-import { Copy, Link2, Trash2 } from "lucide-react";
+import { Clapperboard, Copy, Link2, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 import { Button, Card } from "@/components/ui/Card";
@@ -137,6 +138,9 @@ export function SavedProducts({ resource, voices }: { resource: Resource<Product
                   <Button variant="primary" onClick={() => setOpenId(openId === p.id ? null : p.id)}>
                     <Link2 size={16} /> {p.aff_link ? "Tạo lại link" : "Tạo link"}
                   </Button>
+                  <Link href={`/videos/new?product=${p.id}`} className="inline-flex items-center gap-2 rounded-full bg-surface-2 px-4 py-2 text-sm font-medium hover:brightness-125">
+                    <Clapperboard size={16} /> Tạo video
+                  </Link>
                   <Button aria-label={`Xoá ${p.name}`} onClick={() => void remove(p)} className="text-danger">
                     <Trash2 size={16} />
                   </Button>

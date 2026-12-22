@@ -14,7 +14,10 @@ import type {
   Product,
   Provider,
   ReportSummary,
+  Aspect,
   SaveResult,
+  SceneEdit,
+  Storyboard,
   User,
   Video,
 } from "./types";
@@ -158,6 +161,27 @@ export const api = {
   videos: () => request<Video[]>("GET", "/api/videos"),
   approveVideo: (id: number, note?: string) => request<Video>("POST", `/api/videos/${id}/approve`, { note }),
   rejectVideo: (id: number, note?: string) => request<Video>("POST", `/api/videos/${id}/reject`, { note }),
+
+  // Phân cảnh
+  createVideo: (b: { product_id: number; script: string; voice?: string; aspect?: Aspect; title?: string }) =>
+    request<Storyboard>("POST", "/api/videos", b),
+  storyboard: (id: number) => request<Storyboard>("GET", `/api/videos/${id}/storyboard`),
+  updateVideo: (id: number, b: { voice?: string; aspect?: Aspect }) =>
+    request<Storyboard>("PATCH", `/api/videos/${id}`, b),
+  resplit: (id: number, script: string) => request<Storyboard>("POST", `/api/videos/${id}/resplit`, { script }),
+  updateScene: (id: number, b: SceneEdit) => request<Storyboard>("PATCH", `/api/scenes/${id}`, b),
+  addScene: (videoId: number, afterId?: number) =>
+    request<Storyboard>("POST", `/api/videos/${videoId}/scenes`, { after_id: afterId }),
+  deleteScene: (id: number) => request<Storyboard>("DELETE", `/api/scenes/${id}`),
+  reorderScenes: (videoId: number, scene_ids: number[]) =>
+    request<Storyboard>("POST", `/api/videos/${videoId}/reorder`, { scene_ids }),
+  splitScene: (id: number) => request<Storyboard>("POST", `/api/scenes/${id}/split`),
+  mergeNext: (id: number) => request<Storyboard>("POST", `/api/scenes/${id}/merge-next`),
+  approveAll: (videoId: number) => request<Storyboard>("POST", `/api/videos/${videoId}/approve-all`),
+  generate: (videoId: number) => request<Storyboard>("POST", `/api/videos/${videoId}/generate`),
+  retryScene: (id: number) => request<Storyboard>("POST", `/api/scenes/${id}/retry`),
+  regenerateScene: (id: number) => request<Storyboard>("POST", `/api/scenes/${id}/regenerate`),
+  assemble: (videoId: number) => request<Storyboard>("POST", `/api/videos/${videoId}/assemble`),
 
   // Báo cáo
   dashboard: () => request<DashboardData>("GET", "/api/dashboard"),

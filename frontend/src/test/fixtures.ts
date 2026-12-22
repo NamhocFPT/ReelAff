@@ -85,3 +85,67 @@ export function mockFetch(...responses: { status?: number; body?: unknown }[]) {
   vi.stubGlobal("fetch", fn);
   return fn;
 }
+
+export const scene = (id: number, over: Partial<import("@/lib/types").Scene> = {}): import("@/lib/types").Scene => ({
+  id,
+  position: id - 1,
+  role: "product",
+  narration: `Lời đọc cảnh ${id}, có dấu phẩy.`,
+  caption: `Chữ ${id}`,
+  visual: "Ảnh sản phẩm",
+  asset: "product",
+  icon: null,
+  duration: 4,
+  effective_duration: 4,
+  approved: false,
+  status: "draft",
+  error: null,
+  attempts: 0,
+  audio_url: null,
+  audio_duration: null,
+  timing_source: null,
+  preview_url: null,
+  elapsed_seconds: null,
+  updated_at: "2026-12-22T09:00:00Z",
+  ...over,
+});
+
+export const storyboard = (
+  scenes: import("@/lib/types").Scene[],
+  over: Partial<import("@/lib/types").Storyboard["summary"]> = {},
+  video: Partial<import("@/lib/types").Storyboard["video"]> = {},
+): import("@/lib/types").Storyboard => {
+  const busy = scenes.filter((s) => ["queued", "generating_voice", "generating_subtitles", "rendering"].includes(s.status)).length;
+  return {
+    video: {
+      id: 7,
+      title: "Review Bình giữ nhiệt",
+      product_id: 1,
+      product_name: "Bình giữ nhiệt",
+      product_image: null,
+      voice: "Thùy Dung",
+      aspect: "9:16",
+      template: "ReviewNhanh",
+      status: "draft",
+      script_text: "",
+      split_source: "rules",
+      render_url: null,
+      render_error: null,
+      ...video,
+    },
+    scenes,
+    summary: {
+      total_duration: scenes.reduce((t, s) => t + s.effective_duration, 0),
+      scene_count: scenes.length,
+      done: scenes.filter((s) => s.status === "done").length,
+      failed: scenes.filter((s) => s.status === "failed").length,
+      busy,
+      approved: scenes.filter((s) => s.approved).length,
+      status_counts: {} as never,
+      warnings: [],
+      ideal_range: [15, 20],
+      ...over,
+    },
+    voices: ["Thùy Dung", "Hải Đăng"],
+  };
+};

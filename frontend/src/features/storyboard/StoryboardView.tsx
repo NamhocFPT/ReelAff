@@ -1,0 +1,206 @@
+"use client";
+
+import { CheckCheck, Clapperboard, Film, Plus, Sparkles, TriangleAlert, Wand2 } from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+
+import { Button, Card } from "@/components/ui/Card";
+import { LoadError, PageSkeleton } from "@/components/ui/PageState";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { useToast } from "@/components/ui/Toast";
+import { api, ApiError } from "@/lib/api";
+import type { Aspect, Storyboard } from "@/lib/types";
+import { useApi } from "@/lib/useApi";
+
+import { SceneCard, type SceneActions } from "./SceneCard";
+
+const POLL_MS = 2000;
+const ASPECTS: Aspect[] = ["9:16", "1:1", "16:9"];
+
+function Progress({ data }: { data: Storyboard }) {
+  const { done, scene_count, busy, failed } = data.summary;
+  const pct = scene_count ? Math.round((done / scene_count) * 100) : 0;
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-baseline justify-between text-sm">
+        <span className="font-semibold" data-testid="progress">
+          {done}/{scene_count} cảnh xong
+        </span>
+        <span className="text-xs text-muted">
+          {busy ? `${busy} đang chạy` : ""}
+          {busy && failed ? " · " : ""}
+          {failed ? <span className="text-danger">{failed} lỗi</span> : ""}
+        </span>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-surface" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Tiến độ tạo cảnh">
+        <div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
+export function StoryboardView({ videoId, pollMs = POLL_MS }: { videoId: number; pollMs?: number }) {
+  const resource = useApi(() => api.storyboard(videoId), [videoId]);
+  const { data, error, loading, reload, setData } = resource;
+  const toast = useToast();
+  const [pending, setPending] = useState(false);
+
+  const working = !!data && (data.summary.busy > 0 || data.video.status === "rendering");
+
+  // Theo dõi tiến độ: hỏi lại máy chủ mỗi 2 giây khi còn cảnh đang chạy
+  useEffect(() => {
+    if (!working) return;
+    const t = setInterval(() => {
+      api.storyboard(videoId).then(
+        (d) => setData(() => d),
+        () => undefined,
+      );
+    }, pollMs);
+    return () => clearInterval(t);
+  }, [working, videoId, pollMs, setData]);
+
+  const run = useCallback(
+    async (fn: () => Promise<Storyboard>, success?: string) => {
+      setPending(true);
+      try {
+        const d = await fn();
+        setData(() => d);
+        if (success) toast({ kind: "success", title: success });
+      } catch (e) {
+        toast({ kind: "error", title: e instanceof ApiError ? e.message : "Có lỗi xảy ra" });
+        if (e instanceof ApiError && e.status === 409) void reload();
+      } finally {
+        setPending(false);
+      }
+    },
+    [setData, toast, reload],
+  );
+
+  if (error && !data) return <LoadError error={error} onRetry={reload} />;
+  if (loading && !data) return <PageSkeleton cards={2} />;
+  if (!data) return null;
+
+  const { video, scenes, summary } = data;
+  const locked = working || pending;
+  const unapproved = summary.scene_count - summary.approved;
+  const todo = scenes.filter((s) => s.status === "draft" || s.status === "failed").length;
+  const allDone = summary.scene_count > 0 && summary.done === summary.scene_count;
+  const [lo, hi] = summary.ideal_range;
+
+  const actions: SceneActions = {
+    edit: (id, b) => void run(() => api.updateScene(id, b)),
+    move: (id, dir) => {
+      const ids = scenes.map((s) => s.id);
+      const i = ids.indexOf(id);
+      [ids[i], ids[i + dir]] = [ids[i + dir], ids[i]];
+      void run(() => api.reorderScenes(video.id, ids));
+    },
+    split: (id) => void run(() => api.splitScene(id)),
+    mergeNext: (id) => void run(() => api.mergeNext(id)),
+    remove: (id) => void run(() => api.deleteScene(id)),
+    retry: (id) => void run(() => api.retryScene(id), "Đã đưa cảnh vào hàng chờ thử lại"),
+    regenerate: (id) => void run(() => api.regenerateScene(id), "Đang tạo lại riêng cảnh này"),
+  };
+
+  return (
+    <div className="space-y-6">
+      <Card className="animate-fade-up space-y-4">
+        <div className="flex flex-wrap items-start gap-4">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-muted">
+              <Link href="/videos" className="hover:underline">Video</Link> / Phân cảnh
+            </p>
+            <h2 className="truncate text-xl font-semibold">{video.title}</h2>
+            <p className="mt-1 flex flex-wrap items-center gap-3 text-sm text-muted">
+              <StatusBadge status={video.status} />
+              <span>{video.product_name}</span>
+              <span>
+                Chia cảnh bằng {video.split_source === "claude" ? "Claude" : "luật có sẵn"}
+                {video.split_source !== "claude" ? " (chưa có khoá Claude)" : ""}
+              </span>
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <select
+              aria-label="Giọng đọc"
+              className="rounded-full bg-surface-2 px-4 py-2 text-sm outline-none disabled:opacity-60"
+              value={video.voice ?? ""}
+              disabled={locked}
+              onChange={(e) => void run(() => api.updateVideo(video.id, { voice: e.target.value }), "Đã đổi giọng, các cảnh cần tạo lại")}
+            >
+              {data.voices.map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+            <div className="flex rounded-full bg-surface-2 p-1" role="radiogroup" aria-label="Tỉ lệ khung hình">
+              {ASPECTS.map((a) => (
+                <button
+                  key={a}
+                  type="button"
+                  role="radio"
+                  aria-checked={video.aspect === a}
+                  disabled={locked}
+                  onClick={() => a !== video.aspect && void run(() => api.updateVideo(video.id, { aspect: a }))}
+                  className={`rounded-full px-3 py-1 text-sm ${video.aspect === a ? "bg-primary text-on-accent" : "text-muted"}`}
+                >
+                  {a}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <Progress data={data} />
+
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span className="font-medium" data-testid="total-duration">
+            Tổng {summary.total_duration.toFixed(1)} giây · {summary.scene_count} cảnh
+          </span>
+          <span className="text-xs text-muted">Gợi ý Reels {lo}–{hi} giây</span>
+        </div>
+        {summary.warnings.length > 0 && (
+          <ul className="space-y-1">
+            {summary.warnings.map((w) => (
+              <li key={w} className="flex items-start gap-2 text-sm text-amber">
+                <TriangleAlert size={16} className="mt-0.5 shrink-0" aria-hidden /> {w}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => void run(() => api.approveAll(video.id), "Đã duyệt tất cả cảnh")} disabled={locked || unapproved === 0}>
+            <CheckCheck size={16} /> Duyệt tất cả{unapproved ? ` (${unapproved})` : ""}
+          </Button>
+          <Button variant="primary" onClick={() => void run(() => api.generate(video.id), "Đã đưa các cảnh vào hàng chờ")} disabled={locked || todo === 0}>
+            <Wand2 size={16} /> Tạo video{todo && todo < summary.scene_count ? ` (${todo} cảnh)` : ""}
+          </Button>
+          <Button onClick={() => void run(() => api.assemble(video.id), "Đang dựng video cuối")} disabled={locked || !allDone}>
+            <Film size={16} /> Dựng video cuối
+          </Button>
+          {video.render_url && video.status !== "rendering" && (
+            <a href={video.render_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full bg-surface-2 px-4 py-2 text-sm text-mint hover:brightness-125">
+              <Clapperboard size={16} /> Xem video cuối
+            </a>
+          )}
+          {video.status === "pending_review" && (
+            <Link href="/review" className="inline-flex items-center gap-2 rounded-full bg-surface-2 px-4 py-2 text-sm text-amber hover:brightness-125">
+              <Sparkles size={16} /> Sang hàng chờ duyệt
+            </Link>
+          )}
+        </div>
+        {video.status === "rendering" && <p className="text-sm text-violet">Đang ghép video cuối từ giọng đọc đã tạo của từng cảnh…</p>}
+        {video.render_error && <p role="alert" className="text-sm text-danger">{video.render_error}</p>}
+      </Card>
+
+      <section className="space-y-3" aria-label="Danh sách cảnh">
+        {scenes.map((s, i) => (
+          <SceneCard key={s.id} scene={s} index={i} count={scenes.length} productImage={video.product_image} locked={locked} requeueLocked={pending || video.status === "rendering"} actions={actions} />
+        ))}
+        <Button onClick={() => void run(() => api.addScene(video.id, scenes[scenes.length - 2]?.id))} disabled={locked || scenes.length >= 8}>
+          <Plus size={16} /> Thêm cảnh
+        </Button>
+      </section>
+    </div>
+  );
+}
