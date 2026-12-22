@@ -25,6 +25,9 @@ class AppContext:
     limiter: LoginRateLimiter
     # Cho phép test thay HTTP client (không gọi mạng thật trong test).
     http_factory: Callable[[], httpx.Client]
+    # Phân cảnh: Claude (None khi chưa có khoá API -> chia bằng luật) + pipeline tạo cảnh
+    splitter_factory: Callable[[], object | None] | None = None
+    pipeline: object | None = None
 
 
 def ctx(request: Request) -> AppContext:

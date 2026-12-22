@@ -40,3 +40,44 @@ class FakeTTS:
             w.setframerate(self.sample_rate)
             w.writeframes(b"\x00\x00" * frames)
         return out_path
+
+
+class FakeRenderer:
+    """Ghi file giả thay cho Remotion; ghi lại props để kiểm tra. `fail_on` = số lần gọi bị lỗi."""
+
+    def __init__(self) -> None:
+        self.stills: list[dict] = []
+        self.renders: list[dict] = []
+        self.fail_next = 0
+
+    def _maybe_fail(self) -> None:
+        if self.fail_next > 0:
+            self.fail_next -= 1
+            raise RuntimeError("Remotion lỗi: giả lập")
+
+    def still(self, props: dict, out_path: Path, public_dir: Path, frame: int) -> Path:
+        self.stills.append(props)
+        self._maybe_fail()
+        out_path.write_bytes(b"\x89PNG fake")
+        return out_path
+
+    def render(self, props: dict, out_path: Path, public_dir: Path) -> Path:
+        self.renders.append(props)
+        self._maybe_fail()
+        out_path.write_bytes(b"fake mp4")
+        return out_path
+
+
+class FakeSplitter:
+    """Bộ chia cảnh thay Claude: trả danh sách cảnh cố định hoặc ném lỗi."""
+
+    def __init__(self, drafts=None, error: Exception | None = None) -> None:
+        self.drafts = drafts or []
+        self.error = error
+        self.calls = 0
+
+    def split(self, script: str, product_name: str):
+        self.calls += 1
+        if self.error:
+            raise self.error
+        return self.drafts

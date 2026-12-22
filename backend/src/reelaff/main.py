@@ -1,6 +1,8 @@
 """FastAPI app. Chạy: uv run uvicorn reelaff.main:app --reload --port 8000"""
 
+import logging
 import ssl
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -8,13 +10,25 @@ import httpx
 import truststore
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlmodel import Session
 
 from reelaff import __version__
-from reelaff.api import auth, content, integrations, reports, shopee
+from reelaff.api import auth, content, integrations, reports, shopee, storyboard
 from reelaff.api.deps import AppContext
 from reelaff.config import Settings, get_settings
 from reelaff.db import init_db, make_engine
 from reelaff.security import LoginRateLimiter, SecretBox, load_or_create_key
+from reelaff.storyboard.pipeline import (
+    PipelineDeps,
+    RemotionCli,
+    default_transcriber_factory,
+    default_tts_factory,
+    process_next,
+    recover_interrupted,
+)
+
+log = logging.getLogger("reelaff.worker")
+VIDEO_DIR = Path(__file__).resolve().parents[3] / "video"
 
 
 def default_http_client() -> httpx.Client:
@@ -27,15 +41,65 @@ def default_http_client() -> httpx.Client:
     return httpx.Client(timeout=30, verify=ctx)
 
 
-def create_app(settings: Settings | None = None, http_factory=None) -> FastAPI:
+def default_splitter_factory(settings: Settings):
+    """Claude chia cảnh khi có ANTHROPIC_API_KEY; không có thì trả None (chia bằng luật)."""
+
+    def make():
+        if not settings.anthropic_api_key:
+            return None
+        from reelaff.storyboard.split import ClaudeSceneSplitter
+
+        return ClaudeSceneSplitter(api_key=settings.anthropic_api_key, model=settings.claude_model)
+
+    return make
+
+
+def worker_loop(engine, deps: PipelineDeps, stop: threading.Event) -> None:
+    """Một worker chạy nền cùng backend: lần lượt tạo từng cảnh / ghép video."""
+    while not stop.is_set():
+        try:
+            with Session(engine) as session:
+                did = process_next(session, deps)
+        except Exception:  # noqa: BLE001 — worker không được chết vì một job lỗi
+            log.exception("Lỗi worker")
+            did = False
+        stop.wait(0.2 if did else 1.5)
+
+
+def create_app(
+    settings: Settings | None = None,
+    http_factory=None,
+    pipeline: PipelineDeps | None = None,
+    splitter_factory=None,
+    run_worker: bool | None = None,
+) -> FastAPI:
     settings = settings or get_settings()
     engine = make_engine(settings.database_url)
     key = load_or_create_key(settings.encryption_key, Path(settings.data_dir) / "encryption.key")
+    pipeline = pipeline or PipelineDeps(
+        media_root=Path(settings.data_dir) / "media",
+        tts_factory=default_tts_factory,
+        transcriber_factory=default_transcriber_factory,
+        renderer=RemotionCli(VIDEO_DIR),
+    )
+    run_worker = settings.run_worker if run_worker is None else run_worker
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         init_db(engine)
+        stop = threading.Event()
+        thread = None
+        if run_worker:
+            with Session(engine) as session:
+                recover_interrupted(session)
+            thread = threading.Thread(
+                target=worker_loop, args=(engine, pipeline, stop), daemon=True, name="worker"
+            )
+            thread.start()
         yield
+        stop.set()
+        if thread:
+            thread.join(timeout=5)
 
     app = FastAPI(title="ReelAff API", version=__version__, lifespan=lifespan)
     # Frontend gọi qua rewrite /api của Next (cùng origin). CORS chỉ để gọi trực tiếp khi dev.
@@ -53,13 +117,15 @@ def create_app(settings: Settings | None = None, http_factory=None) -> FastAPI:
         box=SecretBox(key),
         limiter=LoginRateLimiter(),
         http_factory=http_factory or default_http_client,
+        splitter_factory=splitter_factory or default_splitter_factory(settings),
+        pipeline=pipeline,
     )
 
     @app.get("/health")
     def health() -> dict:
         return {"status": "ok", "version": __version__}
 
-    for module in (auth, integrations, shopee, content, reports):
+    for module in (auth, integrations, shopee, content, reports, storyboard):
         app.include_router(module.router)
     return app
 

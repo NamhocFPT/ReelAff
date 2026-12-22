@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     # VieNeu: chỉ giọng preset
     default_voice: str = "Thùy Dung"
 
+    # Worker chạy nền cùng backend (tạo từng cảnh, ghép video). Tắt khi test.
+    run_worker: bool = True
+
 
 @lru_cache
 def get_settings() -> Settings:

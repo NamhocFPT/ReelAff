@@ -9,6 +9,8 @@ from sqlmodel import Session
 from reelaff.config import Settings
 from reelaff.db import init_db, make_engine
 from reelaff.main import create_app
+from reelaff.storyboard.pipeline import PipelineDeps
+from tests.fakes import FakeRenderer, FakeTTS
 
 PASSWORD = "matkhau123"
 
@@ -77,14 +79,41 @@ def settings(tmp_path):
         database_url="sqlite://",
         encryption_key=Fernet.generate_key().decode(),
         data_dir=str(tmp_path),
+        run_worker=False,
+        anthropic_api_key=None,
         _env_file=None,
     )
 
 
 @pytest.fixture
-def client(settings, upstream):
+def renderer():
+    return FakeRenderer()
+
+
+@pytest.fixture
+def pipeline(tmp_path, renderer):
+    return PipelineDeps(
+        media_root=tmp_path / "media",
+        tts_factory=FakeTTS,
+        transcriber_factory=lambda: None,
+        renderer=renderer,
+    )
+
+
+@pytest.fixture
+def splitter_box():
+    """Thay bộ chia cảnh trong test: splitter_box["splitter"] = FakeSplitter(...)."""
+    return {"splitter": None}
+
+
+@pytest.fixture
+def client(settings, upstream, pipeline, splitter_box):
     app = create_app(
-        settings, http_factory=lambda: httpx.Client(transport=httpx.MockTransport(upstream.handle))
+        settings,
+        http_factory=lambda: httpx.Client(transport=httpx.MockTransport(upstream.handle)),
+        pipeline=pipeline,
+        splitter_factory=lambda: splitter_box["splitter"],
+        run_worker=False,
     )
     with TestClient(app) as c:
         yield c

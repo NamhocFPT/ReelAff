@@ -116,3 +116,20 @@ def test_add_missing_columns_on_old_sqlite_db(tmp_path):
     added = add_missing_columns(make_engine(f"sqlite:///{path}"))
     assert "integration.last_hint" in added and "integration.last_details_json" in added
     assert add_missing_columns(make_engine(f"sqlite:///{path}")) == []
+
+
+def test_add_missing_not_null_column_with_default(tmp_path):
+    import sqlite3
+
+    from reelaff.db import add_missing_columns, make_engine
+
+    path = tmp_path / "old.db"
+    con = sqlite3.connect(path)
+    con.execute("CREATE TABLE video (id INTEGER PRIMARY KEY, product_id INTEGER, title VARCHAR)")
+    con.execute("INSERT INTO video (product_id, title) VALUES (1, 'cu')")
+    con.commit()
+    con.close()
+    added = add_missing_columns(make_engine(f"sqlite:///{path}"))
+    assert "video.aspect" in added and "video.template" in added
+    con = sqlite3.connect(path)
+    assert con.execute("SELECT aspect, template FROM video").fetchone() == ("9:16", "ReviewNhanh")

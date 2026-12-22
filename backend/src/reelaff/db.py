@@ -22,10 +22,25 @@ def init_db(engine) -> None:
     add_missing_columns(engine)
 
 
+def _default_literal(col) -> str | None:
+    """Giá trị mặc định dạng SQL cho cột NOT NULL (chỉ str/int/float/bool cố định)."""
+    default = getattr(col.default, "arg", None)
+    if default is None or callable(default):
+        return None
+    if isinstance(default, bool):
+        return "1" if default else "0"
+    if isinstance(default, int | float):
+        return repr(default)
+    if isinstance(default, str):
+        return "'" + default.replace("'", "''") + "'"
+    return None
+
+
 def add_missing_columns(engine) -> list[str]:
     """Migration tối giản cho SQLite (chưa có Alembic): thêm cột mới cho bảng đã tồn tại.
 
-    Chỉ THÊM cột cho phép NULL; không xoá/đổi cột. Trả về danh sách cột đã thêm.
+    Chỉ THÊM cột (cho phép NULL, hoặc NOT NULL có mặc định cố định); không xoá/đổi cột.
+    Trả về danh sách cột đã thêm.
     """
     if engine.dialect.name != "sqlite":
         return []
@@ -38,12 +53,16 @@ def add_missing_columns(engine) -> list[str]:
             if not existing:  # bảng chưa có -> create_all sẽ tạo đủ cột
                 continue
             for col in table.columns:
-                if col.name in existing or not col.nullable:
+                if col.name in existing:
                     continue
                 coltype = col.type.compile(dialect=engine.dialect)
-                conn.exec_driver_sql(
-                    f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {coltype}'
-                )
+                ddl = f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {coltype}'
+                if not col.nullable:
+                    literal = _default_literal(col)
+                    if literal is None:  # NOT NULL không có giá trị mặc định cố định -> bỏ qua
+                        continue
+                    ddl += f" NOT NULL DEFAULT {literal}"
+                conn.exec_driver_sql(ddl)
                 added.append(f"{table.name}.{col.name}")
     return added
 

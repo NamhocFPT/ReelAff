@@ -1,0 +1,632 @@
+"""Phân cảnh: tạo video từ kịch bản, sửa / sắp xếp cảnh, tạo từng cảnh, thử lại, ghép video."""
+
+import re
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field, field_validator
+from sqlmodel import Session
+
+from reelaff.api.deps import AppContext, ctx, current_user, get_session
+from reelaff.jobs.queue import JobQueue
+from reelaff.models import (
+    Product,
+    Scene,
+    SceneAsset,
+    SceneRole,
+    SceneStatus,
+    User,
+    Video,
+    VideoStatus,
+    utcnow,
+)
+from reelaff.storyboard.pipeline import (
+    ASSEMBLE_JOB,
+    BUSY,
+    SAFE_NAME,
+    effective_duration,
+    ordered_scenes,
+    queue_scene,
+    transition,
+)
+from reelaff.storyboard.split import (
+    MAX_SCENE_SECONDS,
+    MAX_SCENES,
+    MIN_SCENE_SECONDS,
+    MIN_SCENES,
+    SceneDraft,
+    estimate_duration,
+    split_script,
+)
+from reelaff.tts.engine import PRESET_VOICES
+
+router = APIRouter(prefix="/api", tags=["storyboard"])
+
+ASPECTS = ("9:16", "1:1", "16:9")
+IDEAL_RANGE = (15, 20)
+ALLOWED_RANGE = (15, 45)
+
+
+# ---------- Schema ----------
+
+
+class CreateVideoIn(BaseModel):
+    product_id: int
+    script: str = Field(min_length=20, max_length=4000)
+    voice: str | None = None
+    aspect: str = "9:16"
+    title: str | None = Field(default=None, max_length=120)
+
+    @field_validator("aspect")
+    @classmethod
+    def _aspect(cls, v: str) -> str:
+        if v not in ASPECTS:
+            raise ValueError("Tỉ lệ khung hình chỉ nhận 9:16, 1:1 hoặc 16:9")
+        return v
+
+
+class ResplitIn(BaseModel):
+    script: str = Field(min_length=20, max_length=4000)
+
+
+class SceneIn(BaseModel):
+    narration: str | None = Field(default=None, max_length=400)
+    caption: str | None = Field(default=None, max_length=80)
+    visual: str | None = Field(default=None, max_length=300)
+    asset: SceneAsset | None = None
+    icon: str | None = Field(default=None, max_length=8)
+    duration: float | None = Field(default=None, ge=MIN_SCENE_SECONDS, le=MAX_SCENE_SECONDS)
+    approved: bool | None = None
+
+    @field_validator("narration")
+    @classmethod
+    def _narration(cls, v: str | None) -> str | None:
+        if v is not None and not v.strip():
+            raise ValueError("Lời đọc không được để trống")
+        return v.strip() if v else v
+
+
+class AddSceneIn(BaseModel):
+    after_id: int | None = None
+    narration: str = Field(default="Câu thoại mới.", min_length=1, max_length=400)
+
+
+class ReorderIn(BaseModel):
+    scene_ids: list[int]
+
+
+class VideoSettingsIn(BaseModel):
+    voice: str | None = None
+    aspect: str | None = None
+
+
+# ---------- Truy cập ----------
+
+
+def owned_video(session: Session, user: User, video_id: int) -> tuple[Video, Product]:
+    video = session.get(Video, video_id)
+    product = session.get(Product, video.product_id) if video else None
+    if video is None or product is None or product.user_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy video")
+    return video, product
+
+
+def owned_scene(session: Session, user: User, scene_id: int) -> tuple[Scene, Video]:
+    scene = session.get(Scene, scene_id)
+    if scene is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy cảnh")
+    video, _ = owned_video(session, user, scene.video_id)
+    return scene, video
+
+
+def _conflict(msg: str) -> HTTPException:
+    return HTTPException(status.HTTP_409_CONFLICT, msg)
+
+
+def ensure_editable(session: Session, video: Video) -> list[Scene]:
+    """Không sửa cấu trúc khi đang tạo cảnh hoặc dựng video cuối."""
+    scenes = ordered_scenes(session, video.id)
+    if video.status == VideoStatus.RENDERING:
+        raise _conflict("Video đang được dựng, đợi xong rồi sửa")
+    if any(s.status in BUSY for s in scenes):
+        raise _conflict("Có cảnh đang được tạo, đợi xong rồi sửa")
+    if video.status not in (
+        VideoStatus.DRAFT,
+        VideoStatus.FAILED,
+        VideoStatus.PENDING_REVIEW,
+        VideoStatus.REJECTED,
+    ):
+        raise _conflict(f"Video đã ở trạng thái {video.status}, không sửa phân cảnh được nữa")
+    return scenes
+
+
+def _renumber(session: Session, scenes: list[Scene]) -> None:
+    for i, s in enumerate(scenes):
+        s.position = i
+        session.add(s)
+
+
+def _reset_outputs(scene: Scene) -> None:
+    """Nội dung cảnh đổi -> kết quả cũ không còn đúng: về bản nháp, cần duyệt lại."""
+    if scene.status in (SceneStatus.DONE, SceneStatus.FAILED):
+        transition(scene, SceneStatus.DRAFT)
+    scene.audio_path = scene.audio_duration = scene.timing_json = scene.preview_path = None
+    scene.timing_source = None
+    scene.error = None
+    scene.approved = False
+
+
+def _back_to_draft(video: Video) -> None:
+    if video.status in (VideoStatus.PENDING_REVIEW, VideoStatus.FAILED, VideoStatus.REJECTED):
+        video.status = VideoStatus.DRAFT
+        video.render_path = None
+
+
+def _scene_from_draft(video_id: int, i: int, d: SceneDraft) -> Scene:
+    return Scene(
+        video_id=video_id,
+        position=i,
+        role=d.role,
+        narration=d.narration,
+        caption=d.caption,
+        visual=d.visual,
+        asset=d.asset,
+        icon=d.icon,
+        duration=d.duration,
+    )
+
+
+# ---------- Kết quả ----------
+
+
+def media_url(video_id: int, name: str | None) -> str | None:
+    return f"/api/videos/{video_id}/media/{name}" if name else None
+
+
+def scene_out(s: Scene) -> dict:
+    elapsed = None
+    if s.started_at:
+        end = s.finished_at or utcnow()
+        start = s.started_at if s.started_at.tzinfo else s.started_at.replace(tzinfo=end.tzinfo)
+        end = end if end.tzinfo else end.replace(tzinfo=start.tzinfo)
+        elapsed = round((end - start).total_seconds(), 1)
+    return {
+        "id": s.id,
+        "position": s.position,
+        "role": s.role,
+        "narration": s.narration,
+        "caption": s.caption,
+        "visual": s.visual,
+        "asset": s.asset,
+        "icon": s.icon,
+        "duration": s.duration,
+        "effective_duration": effective_duration(s),
+        "approved": s.approved,
+        "status": s.status,
+        "error": s.error,
+        "attempts": s.attempts,
+        "audio_url": media_url(s.video_id, s.audio_path),
+        "audio_duration": s.audio_duration,
+        "timing_source": s.timing_source,
+        "preview_url": media_url(s.video_id, s.preview_path),
+        "elapsed_seconds": elapsed,
+        "updated_at": s.updated_at,
+    }
+
+
+def summarize(scenes: list[Scene]) -> dict:
+    total = round(sum(effective_duration(s) for s in scenes), 1)
+    warnings = []
+    if not MIN_SCENES <= len(scenes) <= MAX_SCENES:
+        warnings.append(f"Nên có {MIN_SCENES}–{MAX_SCENES} cảnh (hiện có {len(scenes)}).")
+    if total < ALLOWED_RANGE[0]:
+        warnings.append(f"Video hơi ngắn ({total:g} giây), nên từ {ALLOWED_RANGE[0]} giây.")
+    elif total > ALLOWED_RANGE[1]:
+        warnings.append(f"Video dài {total:g} giây, nên rút gọn dưới {ALLOWED_RANGE[1]} giây.")
+    elif total > IDEAL_RANGE[1]:
+        warnings.append(
+            f"Video dài {total:g} giây. Reels {IDEAL_RANGE[0]}–{IDEAL_RANGE[1]} giây thường "
+            "được xem hết nhiều hơn."
+        )
+    counts = {st.value: 0 for st in SceneStatus}
+    for s in scenes:
+        counts[s.status.value] += 1
+    return {
+        "total_duration": total,
+        "scene_count": len(scenes),
+        "done": counts["done"],
+        "failed": counts["failed"],
+        "busy": sum(counts[b.value] for b in BUSY),
+        "approved": sum(1 for s in scenes if s.approved),
+        "status_counts": counts,
+        "warnings": warnings,
+        "ideal_range": IDEAL_RANGE,
+    }
+
+
+def storyboard_out(session: Session, video: Video, product: Product) -> dict:
+    scenes = ordered_scenes(session, video.id)
+    return {
+        "video": {
+            "id": video.id,
+            "title": video.title,
+            "product_id": product.id,
+            "product_name": product.name,
+            "product_image": product.image_url,
+            "voice": video.voice,
+            "aspect": video.aspect,
+            "template": video.template,
+            "status": video.status,
+            "script_text": video.script_text,
+            "split_source": video.split_source,
+            "render_url": media_url(video.id, video.render_path),
+            "render_error": video.render_error,
+        },
+        "scenes": [scene_out(s) for s in scenes],
+        "summary": summarize(scenes),
+        "voices": list(PRESET_VOICES),
+    }
+
+
+def _splitter(c: AppContext):
+    return c.splitter_factory() if c.splitter_factory else None
+
+
+# ---------- Tạo / chia lại ----------
+
+
+@router.post("/videos", status_code=status.HTTP_201_CREATED)
+def create_video(
+    body: CreateVideoIn,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+    c: AppContext = Depends(ctx),
+) -> dict:
+    product = session.get(Product, body.product_id)
+    if product is None or product.user_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy sản phẩm đã lưu")
+    voice = body.voice or c.settings.default_voice
+    if voice not in PRESET_VOICES:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Chỉ dùng giọng preset VieNeu")
+    drafts, source = split_script(body.script, product.name, _splitter(c))
+    if not drafts:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Kịch bản chưa có câu nào")
+    video = Video(
+        product_id=product.id,
+        title=body.title or f"Review {product.name}"[:120],
+        voice=voice,
+        aspect=body.aspect,
+        script_text=body.script,
+        split_source=source,
+    )
+    session.add(video)
+    session.commit()
+    session.refresh(video)
+    for i, d in enumerate(drafts):
+        session.add(_scene_from_draft(video.id, i, d))
+    session.commit()
+    return storyboard_out(session, video, product)
+
+
+@router.post("/videos/{video_id}/resplit")
+def resplit(
+    video_id: int,
+    body: ResplitIn,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+    c: AppContext = Depends(ctx),
+) -> dict:
+    video, product = owned_video(session, user, video_id)
+    for s in ensure_editable(session, video):
+        session.delete(s)
+    drafts, source = split_script(body.script, product.name, _splitter(c))
+    for i, d in enumerate(drafts):
+        session.add(_scene_from_draft(video.id, i, d))
+    video.script_text, video.split_source = body.script, source
+    _back_to_draft(video)
+    session.add(video)
+    session.commit()
+    return storyboard_out(session, video, product)
+
+
+@router.get("/videos/{video_id}/storyboard")
+def get_storyboard(
+    video_id: int, user: User = Depends(current_user), session: Session = Depends(get_session)
+) -> dict:
+    video, product = owned_video(session, user, video_id)
+    return storyboard_out(session, video, product)
+
+
+@router.patch("/videos/{video_id}")
+def update_video(
+    video_id: int,
+    body: VideoSettingsIn,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    video, product = owned_video(session, user, video_id)
+    scenes = ensure_editable(session, video)
+    if body.aspect is not None:
+        if body.aspect not in ASPECTS:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "Tỉ lệ khung hình không hợp lệ"
+            )
+        video.aspect = body.aspect
+    if body.voice is not None and body.voice != video.voice:
+        if body.voice not in PRESET_VOICES:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "Chỉ dùng giọng preset VieNeu"
+            )
+        video.voice = body.voice
+        for s in scenes:  # đổi giọng -> mọi cảnh phải đọc lại (nội dung vẫn giữ duyệt)
+            was_approved = s.approved
+            _reset_outputs(s)
+            s.approved = was_approved
+            session.add(s)
+    _back_to_draft(video)
+    session.add(video)
+    session.commit()
+    return storyboard_out(session, video, product)
+
+
+# ---------- Sửa cảnh ----------
+
+
+@router.patch("/scenes/{scene_id}")
+def update_scene(
+    scene_id: int,
+    body: SceneIn,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    scene, video = owned_scene(session, user, scene_id)
+    ensure_editable(session, video)
+    changes = body.model_dump(exclude_unset=True)
+    content_fields = {"narration", "caption", "visual", "asset", "icon", "duration"}
+    if any(k in changes and changes[k] != getattr(scene, k) for k in content_fields):
+        _reset_outputs(scene)
+        _back_to_draft(video)
+        session.add(video)
+    for key, value in changes.items():
+        if key != "approved":
+            setattr(scene, key, value)
+    if "approved" in changes:
+        scene.approved = bool(changes["approved"])
+    scene.updated_at = utcnow()
+    session.add(scene)
+    session.commit()
+    return storyboard_out(session, video, owned_video(session, user, video.id)[1])
+
+
+@router.post("/videos/{video_id}/scenes", status_code=status.HTTP_201_CREATED)
+def add_scene(
+    video_id: int,
+    body: AddSceneIn,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    video, product = owned_video(session, user, video_id)
+    scenes = ensure_editable(session, video)
+    if len(scenes) >= MAX_SCENES:
+        raise _conflict(f"Tối đa {MAX_SCENES} cảnh")
+    index = next((i + 1 for i, s in enumerate(scenes) if s.id == body.after_id), len(scenes))
+    new = Scene(
+        video_id=video.id,
+        role=SceneRole.PRODUCT,
+        narration=body.narration.strip(),
+        caption="",
+        visual="Ảnh sản phẩm",
+        duration=estimate_duration(body.narration),
+    )
+    scenes.insert(index, new)
+    _renumber(session, scenes)
+    _back_to_draft(video)
+    session.add(video)
+    session.commit()
+    return storyboard_out(session, video, product)
+
+
+@router.delete("/scenes/{scene_id}")
+def delete_scene(
+    scene_id: int, user: User = Depends(current_user), session: Session = Depends(get_session)
+) -> dict:
+    scene, video = owned_scene(session, user, scene_id)
+    scenes = ensure_editable(session, video)
+    if len(scenes) <= 1:
+        raise _conflict("Video cần ít nhất 1 cảnh")
+    session.delete(scene)
+    _renumber(session, [s for s in scenes if s.id != scene.id])
+    _back_to_draft(video)
+    session.add(video)
+    session.commit()
+    return storyboard_out(session, video, owned_video(session, user, video.id)[1])
+
+
+@router.post("/videos/{video_id}/reorder")
+def reorder(
+    video_id: int,
+    body: ReorderIn,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    video, product = owned_video(session, user, video_id)
+    scenes = ensure_editable(session, video)
+    by_id = {s.id: s for s in scenes}
+    if sorted(body.scene_ids) != sorted(by_id):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Danh sách cảnh không khớp")
+    _renumber(session, [by_id[i] for i in body.scene_ids])
+    _back_to_draft(video)  # thứ tự đổi -> video cuối cũ không còn đúng
+    session.add(video)
+    session.commit()
+    return storyboard_out(session, video, product)
+
+
+def split_text(text: str) -> tuple[str, str]:
+    """Tách lời đọc tại ranh giới câu (hoặc dấu phẩy) gần giữa nhất."""
+    cuts = [m.end() for m in re.finditer(r"[.!?…]\s+|,\s+", text)]
+    words = text.split()
+    if not cuts:
+        if len(words) < 2:
+            raise ValueError("Lời đọc quá ngắn để tách")
+        half = len(words) // 2
+        return " ".join(words[:half]), " ".join(words[half:])
+    mid = len(text) / 2
+    cut = min(cuts, key=lambda c: abs(c - mid))
+    return text[:cut].strip(), text[cut:].strip()
+
+
+@router.post("/scenes/{scene_id}/split")
+def split_scene(
+    scene_id: int, user: User = Depends(current_user), session: Session = Depends(get_session)
+) -> dict:
+    scene, video = owned_scene(session, user, scene_id)
+    scenes = ensure_editable(session, video)
+    if len(scenes) >= MAX_SCENES:
+        raise _conflict(f"Tối đa {MAX_SCENES} cảnh")
+    try:
+        first, second = split_text(scene.narration)
+    except ValueError as e:
+        raise _conflict(str(e)) from e
+    if not first or not second:
+        raise _conflict("Lời đọc quá ngắn để tách")
+    _reset_outputs(scene)
+    scene.narration, scene.duration = first, estimate_duration(first)
+    new = Scene(
+        video_id=video.id,
+        role=scene.role,
+        narration=second,
+        caption="",
+        visual=scene.visual,
+        asset=scene.asset,
+        icon=scene.icon,
+        duration=estimate_duration(second),
+    )
+    i = next(i for i, s in enumerate(scenes) if s.id == scene.id)
+    scenes.insert(i + 1, new)
+    _renumber(session, scenes)
+    _back_to_draft(video)
+    session.add_all([scene, video])
+    session.commit()
+    return storyboard_out(session, video, owned_video(session, user, video.id)[1])
+
+
+@router.post("/scenes/{scene_id}/merge-next")
+def merge_next(
+    scene_id: int, user: User = Depends(current_user), session: Session = Depends(get_session)
+) -> dict:
+    scene, video = owned_scene(session, user, scene_id)
+    scenes = ensure_editable(session, video)
+    i = next(i for i, s in enumerate(scenes) if s.id == scene.id)
+    if i == len(scenes) - 1:
+        raise _conflict("Đây là cảnh cuối, không có cảnh sau để gộp")
+    other = scenes[i + 1]
+    _reset_outputs(scene)
+    scene.narration = f"{scene.narration} {other.narration}".strip()
+    scene.caption = scene.caption or other.caption
+    scene.duration = min(MAX_SCENE_SECONDS, estimate_duration(scene.narration))
+    if other.role.value == "cta":
+        scene.role = other.role
+    session.delete(other)
+    _renumber(session, [s for s in scenes if s.id != other.id])
+    _back_to_draft(video)
+    session.add_all([scene, video])
+    session.commit()
+    return storyboard_out(session, video, owned_video(session, user, video.id)[1])
+
+
+@router.post("/videos/{video_id}/approve-all")
+def approve_all(
+    video_id: int, user: User = Depends(current_user), session: Session = Depends(get_session)
+) -> dict:
+    video, product = owned_video(session, user, video_id)
+    for s in ensure_editable(session, video):
+        s.approved = True
+        session.add(s)
+    session.commit()
+    return storyboard_out(session, video, product)
+
+
+# ---------- Tạo cảnh / thử lại / ghép ----------
+
+
+@router.post("/videos/{video_id}/generate")
+def generate(
+    video_id: int, user: User = Depends(current_user), session: Session = Depends(get_session)
+) -> dict:
+    """Đưa mọi cảnh chưa xong (bản nháp / lỗi) vào hàng đợi. Cảnh đã xong giữ nguyên."""
+    video, product = owned_video(session, user, video_id)
+    scenes = ensure_editable(session, video)
+    pending = [s for s in scenes if not s.approved]
+    if pending:
+        raise _conflict(f"Còn {len(pending)} cảnh chưa duyệt. Bấm “Duyệt tất cả” trước.")
+    todo = [s for s in scenes if s.status in (SceneStatus.DRAFT, SceneStatus.FAILED)]
+    if not todo:
+        raise _conflict("Mọi cảnh đã tạo xong")
+    for s in todo:
+        queue_scene(session, s)
+    return storyboard_out(session, video, product)
+
+
+def _requeue(session: Session, user: User, scene_id: int, only_failed: bool) -> dict:
+    scene, video = owned_scene(session, user, scene_id)
+    if video.status == VideoStatus.RENDERING:
+        raise _conflict("Video đang được dựng, đợi xong rồi tạo lại")
+    if scene.status in BUSY:
+        raise _conflict("Cảnh đang được tạo")
+    if only_failed and scene.status != SceneStatus.FAILED:
+        raise _conflict("Chỉ thử lại được cảnh bị lỗi")
+    if not scene.approved:
+        raise _conflict("Cảnh chưa được duyệt")
+    _back_to_draft(video)
+    session.add(video)
+    queue_scene(session, scene)
+    return storyboard_out(session, video, owned_video(session, user, video.id)[1])
+
+
+@router.post("/scenes/{scene_id}/retry")
+def retry_scene(
+    scene_id: int, user: User = Depends(current_user), session: Session = Depends(get_session)
+) -> dict:
+    return _requeue(session, user, scene_id, only_failed=True)
+
+
+@router.post("/scenes/{scene_id}/regenerate")
+def regenerate_scene(
+    scene_id: int, user: User = Depends(current_user), session: Session = Depends(get_session)
+) -> dict:
+    """Tạo lại riêng cảnh này; kết quả của các cảnh khác giữ nguyên."""
+    return _requeue(session, user, scene_id, only_failed=False)
+
+
+@router.post("/videos/{video_id}/assemble")
+def assemble(
+    video_id: int, user: User = Depends(current_user), session: Session = Depends(get_session)
+) -> dict:
+    video, product = owned_video(session, user, video_id)
+    scenes = ensure_editable(session, video)
+    not_done = [s for s in scenes if s.status != SceneStatus.DONE]
+    if not scenes or not_done:
+        raise _conflict(f"Còn {len(not_done)} cảnh chưa tạo xong")
+    video.status = VideoStatus.RENDERING
+    video.render_error = None
+    session.add(video)
+    session.commit()
+    JobQueue(session).enqueue(ASSEMBLE_JOB, {"video_id": video.id}, max_attempts=1)
+    return storyboard_out(session, video, product)
+
+
+@router.get("/videos/{video_id}/media/{name}")
+def media(
+    video_id: int,
+    name: str,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+    c: AppContext = Depends(ctx),
+):
+    owned_video(session, user, video_id)
+    if not SAFE_NAME.match(name):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy file")
+    path = c.pipeline.media_root / "videos" / str(video_id) / name
+    if not path.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy file")
+    return FileResponse(path, headers={"Cache-Control": "private, max-age=86400"})

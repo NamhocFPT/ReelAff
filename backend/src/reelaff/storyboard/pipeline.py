@@ -1,0 +1,426 @@
+"""Tạo từng cảnh (giọng đọc -> mốc thời gian -> ảnh xem trước) và ghép video cuối.
+
+Mỗi cảnh có file riêng trong `data/media/videos/<video_id>/` nên tạo lại / thử lại một cảnh
+không đụng tới cảnh khác; video cuối dùng lại giọng đọc đã tạo của từng cảnh (không đọc lại).
+"""
+
+import json
+import re
+import subprocess
+import tempfile
+import wave
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Protocol
+
+from sqlmodel import Session, select
+
+from reelaff.jobs.queue import JobQueue
+from reelaff.models import (
+    Job,
+    JobStatus,
+    Product,
+    Scene,
+    SceneAsset,
+    SceneStatus,
+    Video,
+    VideoStatus,
+    utcnow,
+)
+from reelaff.storyboard.split import CTA_CAPTION, DISCLOSURE
+from reelaff.subtitles.whisper import Transcriber, Word
+from reelaff.tts.engine import TTSEngine
+
+SCENE_TAIL_SECONDS = 0.35  # khoảng nghỉ sau lời đọc mỗi cảnh
+BUSY = {
+    SceneStatus.QUEUED,
+    SceneStatus.GENERATING_VOICE,
+    SceneStatus.GENERATING_SUBTITLES,
+    SceneStatus.RENDERING,
+}
+# Chuyển trạng thái hợp lệ. Mọi thay đổi trạng thái cảnh đều đi qua `transition`.
+TRANSITIONS: dict[SceneStatus, set[SceneStatus]] = {
+    SceneStatus.DRAFT: {SceneStatus.QUEUED},
+    SceneStatus.QUEUED: {SceneStatus.GENERATING_VOICE, SceneStatus.DRAFT, SceneStatus.FAILED},
+    SceneStatus.GENERATING_VOICE: {SceneStatus.GENERATING_SUBTITLES, SceneStatus.FAILED},
+    SceneStatus.GENERATING_SUBTITLES: {SceneStatus.RENDERING, SceneStatus.FAILED},
+    SceneStatus.RENDERING: {SceneStatus.DONE, SceneStatus.FAILED},
+    SceneStatus.DONE: {SceneStatus.QUEUED, SceneStatus.DRAFT},
+    SceneStatus.FAILED: {SceneStatus.QUEUED, SceneStatus.DRAFT},
+}
+PLACEHOLDER_IMAGE = (
+    "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1080' height='1080'>"
+    "<rect width='100%25' height='100%25' fill='%23232425'/></svg>"
+)
+
+
+class InvalidTransitionError(ValueError):
+    pass
+
+
+def transition(scene: Scene, new: SceneStatus) -> None:
+    if new not in TRANSITIONS[scene.status]:
+        raise InvalidTransitionError(f"Không thể chuyển cảnh từ {scene.status} sang {new}")
+    scene.status = new
+    scene.updated_at = utcnow()
+
+
+# ---------- Dựng hình (Remotion) ----------
+
+
+class Renderer(Protocol):
+    def still(self, props: dict, out_path: Path, public_dir: Path, frame: int) -> Path: ...
+    def render(self, props: dict, out_path: Path, public_dir: Path) -> Path: ...
+
+
+class RemotionError(RuntimeError):
+    pass
+
+
+class RemotionCli:
+    """Gọi Remotion CLI trong thư mục `video/` (đã `npm install`)."""
+
+    def __init__(self, video_dir: Path, composition: str = "ReviewNhanh", timeout: int = 900):
+        self.video_dir = video_dir
+        self.composition = composition
+        self.timeout = timeout
+
+    def _bin(self) -> str:
+        name = (
+            "remotion.cmd"
+            if (self.video_dir / "node_modules/.bin/remotion.cmd").exists()
+            else "remotion"
+        )
+        path = self.video_dir / "node_modules" / ".bin" / name
+        if not path.exists():
+            raise RemotionError("Không tìm thấy Remotion. Chạy `npm install` trong thư mục video.")
+        return str(path)
+
+    def _run(self, args: list[str], props: dict) -> None:
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
+            json.dump(props, f, ensure_ascii=False)
+            props_file = f.name
+        try:
+            res = subprocess.run(
+                [self._bin(), *args, f"--props={props_file}"],
+                cwd=self.video_dir,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=self.timeout,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as e:
+            raise RemotionError("Remotion chạy quá lâu, đã dừng.") from e
+        finally:
+            Path(props_file).unlink(missing_ok=True)
+        if res.returncode != 0:
+            tail = (res.stderr or res.stdout).strip().splitlines()[-3:]
+            raise RemotionError("Remotion lỗi: " + " | ".join(tail))
+
+    def still(self, props: dict, out_path: Path, public_dir: Path, frame: int) -> Path:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        self._run(
+            [
+                "still",
+                "src/index.ts",
+                self.composition,
+                str(out_path),
+                f"--frame={frame}",
+                f"--public-dir={public_dir}",
+                "--scale=0.5",
+            ],
+            props,
+        )
+        return out_path
+
+    def render(self, props: dict, out_path: Path, public_dir: Path) -> Path:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        self._run(
+            [
+                "render",
+                "src/index.ts",
+                self.composition,
+                str(out_path),
+                f"--public-dir={public_dir}",
+            ],
+            props,
+        )
+        return out_path
+
+
+# ---------- Mốc thời gian lời đọc ----------
+
+
+def audio_seconds(path: Path) -> float:
+    try:
+        import soundfile  # type: ignore[import-not-found]
+
+        return float(soundfile.info(str(path)).duration)
+    except ImportError:
+        with wave.open(str(path), "rb") as w:
+            return w.getnframes() / float(w.getframerate())
+
+
+def estimate_words(text: str, seconds: float) -> list[Word]:
+    """Chia thời lượng cho từng từ theo độ dài chữ (khi chưa cài faster-whisper)."""
+    tokens = text.split()
+    if not tokens:
+        return []
+    weights = [len(t) + 1 for t in tokens]
+    total, t, words = sum(weights), 0.0, []
+    for token, w in zip(tokens, weights, strict=True):
+        step = seconds * w / total
+        words.append(Word(text=token, start=round(t, 3), end=round(t + step, 3)))
+        t += step
+    return words
+
+
+# ---------- Phụ thuộc của pipeline ----------
+
+
+@dataclass
+class PipelineDeps:
+    media_root: Path
+    tts_factory: Callable[[], TTSEngine]
+    transcriber_factory: Callable[[], Transcriber | None]
+    renderer: Renderer
+    _tts: TTSEngine | None = field(default=None, init=False, repr=False)
+    _transcriber: Transcriber | None = field(default=None, init=False, repr=False)
+    _transcriber_loaded: bool = field(default=False, init=False, repr=False)
+
+    def tts(self) -> TTSEngine:
+        if self._tts is None:  # VieNeu nạp mô hình lâu -> chỉ nạp một lần
+            self._tts = self.tts_factory()
+        return self._tts
+
+    def transcriber(self) -> Transcriber | None:
+        if not self._transcriber_loaded:
+            self._transcriber = self.transcriber_factory()
+            self._transcriber_loaded = True
+        return self._transcriber
+
+    def media_dir(self, video_id: int) -> Path:
+        path = self.media_root / "videos" / str(video_id)
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+
+def default_tts_factory() -> TTSEngine:
+    from reelaff.tts.engine import VieNeuTTS
+
+    return VieNeuTTS()
+
+
+def default_transcriber_factory() -> Transcriber | None:
+    """faster-whisper nếu đã cài (`uv sync --extra subtitles`), không thì ước lượng."""
+    try:
+        from reelaff.subtitles.whisper import FasterWhisperTranscriber
+
+        return FasterWhisperTranscriber()
+    except ImportError:
+        return None
+
+
+# ---------- Props cho Remotion ----------
+
+
+def effective_duration(scene: Scene) -> float:
+    if scene.audio_duration:
+        return round(max(scene.duration, scene.audio_duration + SCENE_TAIL_SECONDS), 2)
+    return scene.duration
+
+
+def scene_props(scene: Scene) -> dict:
+    return {
+        "caption": scene.caption,
+        "narration": scene.narration,
+        "visual": scene.visual,
+        "asset": scene.asset.value,
+        "icon": scene.icon if scene.asset == SceneAsset.ICON else None,
+        "duration": effective_duration(scene),
+        "audio": scene.audio_path,
+        "words": json.loads(scene.timing_json) if scene.timing_json else None,
+    }
+
+
+def video_props(video: Video, product: Product | None, scenes: list[Scene]) -> dict:
+    return {
+        "productName": (product.name if product else video.title)[:80],
+        "productImage": (product.image_url if product and product.image_url else PLACEHOLDER_IMAGE),
+        "aspect": video.aspect,
+        "disclosure": DISCLOSURE,
+        "ctaText": CTA_CAPTION,
+        "scenes": [scene_props(s) for s in scenes],
+    }
+
+
+# ---------- Lỗi dễ hiểu ----------
+
+STEP_LABEL = {
+    SceneStatus.GENERATING_VOICE: "Tạo giọng đọc",
+    SceneStatus.GENERATING_SUBTITLES: "Tạo phụ đề",
+    SceneStatus.RENDERING: "Dựng ảnh xem trước",
+}
+
+
+def explain_error(step: SceneStatus | None, e: Exception) -> str:
+    label = STEP_LABEL.get(step, "Xử lý cảnh") if step else "Xử lý cảnh"
+    if isinstance(e, ModuleNotFoundError) and "vieneu" in str(e):
+        return f"{label} thất bại: chưa cài VieNeu-TTS (chạy `uv sync --extra tts --system-certs`)."
+    if isinstance(e, ValueError) and "preset" in str(e):
+        return f"{label} thất bại: {e}"
+    msg = str(e).strip() or e.__class__.__name__
+    return f"{label} thất bại: {msg[:300]}"
+
+
+# ---------- Chạy một cảnh ----------
+
+
+def _owner_video(session: Session, scene: Scene) -> tuple[Video, Product | None]:
+    video = session.get(Video, scene.video_id)
+    if video is None:
+        raise LookupError("Không tìm thấy video của cảnh")
+    return video, session.get(Product, video.product_id)
+
+
+def run_scene(session: Session, scene: Scene, deps: PipelineDeps) -> Scene:
+    """Chạy đủ 3 bước cho một cảnh. Không ném lỗi: lỗi được ghi vào cảnh (status=failed)."""
+    video, _product = _owner_video(session, scene)
+    folder = deps.media_dir(video.id)
+    step: SceneStatus | None = None
+
+    def enter(new: SceneStatus) -> None:
+        nonlocal step
+        step = new
+        transition(scene, new)
+        session.add(scene)
+        session.commit()
+        session.refresh(scene)
+
+    scene.attempts += 1
+    scene.error = None
+    scene.started_at, scene.finished_at = utcnow(), None
+    try:
+        enter(SceneStatus.GENERATING_VOICE)
+        audio_name = f"scene{scene.id}-v{scene.attempts}.wav"
+        deps.tts().synthesize(scene.narration, video.voice or "", folder / audio_name)
+        scene.audio_path = audio_name
+        scene.audio_duration = round(audio_seconds(folder / audio_name), 3)
+
+        enter(SceneStatus.GENERATING_SUBTITLES)
+        transcriber = deps.transcriber()
+        if transcriber is not None:
+            words, source = transcriber.transcribe(folder / audio_name), "whisper"
+        else:
+            words, source = estimate_words(scene.narration, scene.audio_duration), "estimated"
+        scene.timing_json = json.dumps([w.__dict__ for w in words], ensure_ascii=False)
+        scene.timing_source = source
+
+        enter(SceneStatus.RENDERING)
+        preview_name = f"scene{scene.id}-v{scene.attempts}.png"
+        props = video_props(video, _product, [scene])
+        middle = int(effective_duration(scene) * 30 / 2)
+        deps.renderer.still(props, folder / preview_name, folder, middle)
+        scene.preview_path = preview_name
+
+        transition(scene, SceneStatus.DONE)
+    except Exception as e:  # noqa: BLE001 — lỗi nào cũng ghi vào cảnh để người dùng thử lại
+        scene.error = explain_error(step, e)
+        scene.status = SceneStatus.FAILED
+        scene.updated_at = utcnow()
+    scene.finished_at = utcnow()
+    session.add(scene)
+    session.commit()
+    session.refresh(scene)
+    return scene
+
+
+def ordered_scenes(session: Session, video_id: int) -> list[Scene]:
+    return list(
+        session.exec(
+            select(Scene).where(Scene.video_id == video_id).order_by(Scene.position, Scene.id)
+        ).all()
+    )
+
+
+def run_assemble(session: Session, video: Video, deps: PipelineDeps) -> Video:
+    """Ghép video cuối từ các cảnh đã xong (dùng lại audio đã tạo). Xong -> chờ duyệt."""
+    scenes = ordered_scenes(session, video.id)
+    try:
+        if not scenes or any(s.status != SceneStatus.DONE or not s.audio_path for s in scenes):
+            raise RuntimeError("Còn cảnh chưa tạo xong")
+        folder = deps.media_dir(video.id)
+        version = len(list(folder.glob("final-v*.mp4"))) + 1
+        out = folder / f"final-v{version}.mp4"
+        deps.renderer.render(
+            video_props(video, session.get(Product, video.product_id), scenes), out, folder
+        )
+        video.render_path = out.name
+        video.render_error = None
+        video.status = VideoStatus.PENDING_REVIEW  # bắt buộc người duyệt trước khi đăng
+    except Exception as e:  # noqa: BLE001
+        video.render_error = f"Dựng video cuối thất bại: {str(e)[:300]}"
+        video.status = VideoStatus.FAILED
+    session.add(video)
+    session.commit()
+    session.refresh(video)
+    return video
+
+
+# ---------- Hàng đợi ----------
+
+SCENE_JOB, ASSEMBLE_JOB = "scene", "assemble"
+
+
+def queue_scene(session: Session, scene: Scene) -> None:
+    transition(scene, SceneStatus.QUEUED)
+    scene.error = None
+    session.add(scene)
+    session.commit()
+    JobQueue(session).enqueue(SCENE_JOB, {"scene_id": scene.id}, max_attempts=1)
+
+
+def process_next(session: Session, deps: PipelineDeps) -> bool:
+    """Xử lý một job trong hàng đợi. Trả về False nếu hàng đợi trống."""
+    queue = JobQueue(session)
+    job = queue.claim_next()
+    if job is None:
+        return False
+    payload = queue.payload(job)
+    if job.kind == SCENE_JOB:
+        scene = session.get(Scene, payload.get("scene_id"))
+        # Cảnh đã bị sửa / xoá trong lúc chờ -> bỏ qua job cũ
+        if scene is not None and scene.status == SceneStatus.QUEUED:
+            run_scene(session, scene, deps)
+    elif job.kind == ASSEMBLE_JOB:
+        video = session.get(Video, payload.get("video_id"))
+        if video is not None and video.status == VideoStatus.RENDERING:
+            run_assemble(session, video, deps)
+    queue.complete(job)
+    return True
+
+
+def recover_interrupted(session: Session) -> int:
+    """Khởi động lại backend giữa chừng: cảnh đang chạy -> lỗi (để bấm Thử lại)."""
+    count = 0
+    running = {
+        SceneStatus.GENERATING_VOICE,
+        SceneStatus.GENERATING_SUBTITLES,
+        SceneStatus.RENDERING,
+    }
+    for scene in session.exec(select(Scene).where(Scene.status.in_(running))).all():
+        scene.status = SceneStatus.FAILED
+        scene.error = "Bị gián đoạn do backend khởi động lại. Bấm “Thử lại”."
+        session.add(scene)
+        count += 1
+    for job in session.exec(select(Job).where(Job.status == JobStatus.RUNNING)).all():
+        job.status = JobStatus.QUEUED if job.kind == ASSEMBLE_JOB else JobStatus.FAILED
+        session.add(job)
+    session.commit()
+    return count
+
+
+SAFE_NAME = re.compile(r"^[\w.-]+$")

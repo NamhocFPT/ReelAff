@@ -21,6 +21,33 @@ class VideoStatus(StrEnum):
     FAILED = "failed"
 
 
+class SceneStatus(StrEnum):
+    """Vòng đời một cảnh: draft -> queued -> generating_voice -> generating_subtitles
+    -> rendering (ảnh xem trước) -> done | failed."""
+
+    DRAFT = "draft"
+    QUEUED = "queued"
+    GENERATING_VOICE = "generating_voice"
+    GENERATING_SUBTITLES = "generating_subtitles"
+    RENDERING = "rendering"
+    DONE = "done"
+    FAILED = "failed"
+
+
+class SceneRole(StrEnum):
+    HOOK = "hook"
+    PROBLEM = "problem"
+    PRODUCT = "product"
+    PROOF = "proof"
+    CTA = "cta"
+
+
+class SceneAsset(StrEnum):
+    PRODUCT = "product"  # ảnh sản phẩm từ Shopee Open API
+    ICON = "icon"  # biểu tượng emoji to
+    MASCOT = "mascot"  # nhân vật 2D dùng chung (asset có bản quyền)
+
+
 class JobStatus(StrEnum):
     QUEUED = "queued"
     RUNNING = "running"
@@ -72,7 +99,41 @@ class Video(SQLModel, table=True):
     scheduled_at: datetime | None = None
     published_at: datetime | None = None
     fb_video_id: str | None = None
+    # Phân cảnh
+    template: str = "ReviewNhanh"
+    aspect: str = "9:16"  # 9:16 | 1:1 | 16:9
+    script_text: str | None = None
+    split_source: str | None = None  # "claude" | "rules"
+    render_error: str | None = None
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class Scene(SQLModel, table=True):
+    """Một cảnh của video. Mỗi cảnh có giọng đọc, mốc thời gian và ảnh xem trước riêng
+    để tạo lại / thử lại độc lập mà không đụng tới cảnh khác."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    video_id: int = Field(foreign_key="video.id", index=True)
+    position: int = 0
+    role: SceneRole = SceneRole.PRODUCT
+    narration: str  # lời đọc (TTS)
+    caption: str = ""  # chữ to trên màn hình
+    visual: str = ""  # mô tả hình ảnh cho cảnh
+    asset: SceneAsset = SceneAsset.PRODUCT
+    icon: str | None = None  # emoji khi asset = icon
+    duration: float = 4.0  # thời lượng dự kiến (giây)
+    approved: bool = False
+    status: SceneStatus = Field(default=SceneStatus.DRAFT, index=True)
+    error: str | None = None
+    attempts: int = 0
+    audio_path: str | None = None  # tên file trong thư mục media của video
+    audio_duration: float | None = None
+    timing_json: str | None = None  # [{text,start,end}] tương đối trong cảnh
+    timing_source: str | None = None  # "whisper" | "estimated"
+    preview_path: str | None = None
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    updated_at: datetime = Field(default_factory=utcnow)
 
 
 class Job(SQLModel, table=True):
