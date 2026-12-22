@@ -16,9 +16,10 @@
 - [ ] Script CLI: chọn sản phẩm mẫu → sinh kịch bản (Claude) → lưu Idea
 - [x] Cài VieNeu v3 Turbo (CPU) + tạo mẫu 10 giọng `backend/samples/voices/`
 - [ ] Chốt 1–2 giọng thương hiệu sau khi nghe mẫu
-- [ ] Job `tts`: kịch bản → voice.wav
+- [x] Job `tts` theo từng cảnh: lời đọc cảnh → sceneN-vK.wav (VieNeu, hàng đợi DB)
 - [ ] Cài faster-whisper, job `subtitles`: voice.wav → words.json
-- [ ] Job `render`: gọi Remotion CLI với props JSON → reel.mp4
+- [x] Job `render`: Remotion CLI, ảnh xem trước từng cảnh + ghép video cuối (dùng lại audio đã tạo)
+- [x] Phân cảnh (học từ Muvio): tự chia 4–8 cảnh, sửa/sắp xếp/tách/gộp, duyệt, tiến độ từng cảnh, thử lại / tạo lại riêng một cảnh
 - [ ] Đăng tay thử 3–5 Reels, ghi nhận thời gian thao tác
 
 ## Phase 2 — Template Remotion
@@ -36,7 +37,7 @@
 - [x] Code Shopee thật: productOfferV2, lưu sản phẩm, generateShortLink + 5 Sub ID (test bằng HTTP giả lập)
 - [ ] Chạy thử Shopee với App ID/Secret thật (đang chờ duyệt) — xác nhận định dạng utmContent
 - [ ] Facebook App, Page token; thử Reels Publishing API trên Fanpage
-- [ ] Worker hàng đợi chạy nền (Windows: Task Scheduler hoặc tiến trình chạy cùng backend)
+- [x] Worker hàng đợi chạy nền (luồng chạy cùng backend, `RUN_WORKER=true`; khởi động lại thì cảnh dở dang -> lỗi để thử lại)
 - [x] Nối frontend với backend thật, bỏ dữ liệu mẫu, trạng thái trống + skeleton, lazy-load biểu đồ, animation
 - [ ] Hàng chờ duyệt: xem video, duyệt/từ chối, sửa caption
 - [ ] Lịch đăng: xếp giờ vàng, tôn trọng 2–3 Reels/ngày

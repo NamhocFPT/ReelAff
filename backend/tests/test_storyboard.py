@@ -317,6 +317,8 @@ def test_regenerate_one_scene_keeps_others(auth_client, product_id):
     target = before[2]["id"]
     data = auth_client.post(f"/api/scenes/{target}/regenerate").json()
     assert [s["status"] for s in data["scenes"]].count("queued") == 1
+    queued = next(s for s in data["scenes"] if s["id"] == target)
+    assert queued["elapsed_seconds"] is None  # không hiện thời gian của lần chạy trước
     after = sb(drain(auth_client), vid)["scenes"]
     for b, a in zip(before, after, strict=True):
         if b["id"] == target:
@@ -437,3 +439,39 @@ def test_stale_job_skipped_and_recovery(auth_client, product_id):
     assert data["scenes"][0]["status"] == "draft" and data["scenes"][0]["attempts"] == 0
     with Session(engine) as s:
         assert all(json.loads(j.payload_json) for j in s.exec(select(Job)).all())
+
+
+def test_media_root_is_absolute(monkeypatch, tmp_path):
+    from reelaff.storyboard.pipeline import PipelineDeps
+
+    monkeypatch.chdir(tmp_path)
+    deps = PipelineDeps(
+        media_root="data/media", tts_factory=None, transcriber_factory=None, renderer=None
+    )
+    assert deps.media_root.is_absolute() and deps.media_root == tmp_path / "data" / "media"
+
+
+def test_remotion_inline_audio(tmp_path):
+    from reelaff.storyboard.pipeline import RemotionCli
+
+    (tmp_path / "a.wav").write_bytes(b"RIFF")
+    props = {"scenes": [{"audio": "a.wav"}, {"audio": None}, {"audio": "https://x/b.wav"}]}
+    out = RemotionCli.inline_audio(props, tmp_path)["scenes"]
+    assert out[0]["audio"] == "data:audio/wav;base64,UklGRg=="
+    assert out[1]["audio"] is None and out[2]["audio"] == "https://x/b.wav"
+    assert props["scenes"][0]["audio"] == "a.wav"  # không sửa props gốc
+
+
+def test_remotion_error_line_strips_colors_and_stack():
+    from reelaff.storyboard.pipeline import remotion_error_line
+
+    log = (
+        "\x1b[33m- Failed renders\x1b[39m\n"
+        "\x1b[31mError: Error while downloading http://localhost:3001/public/a.wav\x1b[39m\n"
+        "\x1b[31m    at makeAssetDownloadError (x.js:6:12)\x1b[39m\n"
+    )
+    assert (
+        remotion_error_line(log)
+        == "Error: Error while downloading http://localhost:3001/public/a.wav"
+    )
+    assert remotion_error_line("") == "không rõ lỗi"

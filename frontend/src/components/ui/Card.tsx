@@ -51,7 +51,7 @@ export function Button({ variant = "ghost", className = "", ...props }: ButtonPr
     <button
       type="button"
       {...props}
-      className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium ${cls} ${className}`}
+      className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${cls} ${className}`}
     />
   );
 }

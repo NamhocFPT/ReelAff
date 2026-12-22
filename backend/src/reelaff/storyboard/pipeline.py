@@ -4,6 +4,7 @@ Mỗi cảnh có file riêng trong `data/media/videos/<video_id>/` nên tạo l�
 không đụng tới cảnh khác; video cuối dùng lại giọng đọc đã tạo của từng cảnh (không đọc lại).
 """
 
+import base64
 import json
 import re
 import subprocess
@@ -78,6 +79,17 @@ class RemotionError(RuntimeError):
     pass
 
 
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def remotion_error_line(output: str) -> str:
+    """Lấy dòng lỗi có ích nhất từ log Remotion (bỏ mã màu, bỏ stack trace)."""
+    lines = [ANSI.sub("", ln).strip() for ln in output.splitlines()]
+    lines = [ln for ln in lines if ln and not ln.startswith("at ")]
+    errors = [ln for ln in lines if "Error" in ln]
+    return (errors[-1] if errors else " | ".join(lines[-2:]))[:300] or "không rõ lỗi"
+
+
 class RemotionCli:
     """Gọi Remotion CLI trong thư mục `video/` (đã `npm install`)."""
 
@@ -117,11 +129,28 @@ class RemotionCli:
         finally:
             Path(props_file).unlink(missing_ok=True)
         if res.returncode != 0:
-            tail = (res.stderr or res.stdout).strip().splitlines()[-3:]
-            raise RemotionError("Remotion lỗi: " + " | ".join(tail))
+            raise RemotionError("Remotion lỗi: " + remotion_error_line(res.stderr or res.stdout))
+
+    @staticmethod
+    def inline_audio(props: dict, public_dir: Path) -> dict:
+        """Nhúng giọng đọc dạng data URL.
+
+        Máy chủ tài nguyên của Remotion nghe trên 0.0.0.0 nhưng lại tải qua `localhost` (::1)
+        trên Windows có IPv6 loopback -> ECONNREFUSED. Nhúng thẳng thì không cần máy chủ đó.
+        """
+        scenes = []
+        for sc in props.get("scenes", []):
+            audio = sc.get("audio")
+            if audio and not audio.startswith(("data:", "http")):
+                data = base64.b64encode((public_dir / audio).read_bytes()).decode()
+                sc = {**sc, "audio": f"data:audio/wav;base64,{data}"}
+            scenes.append(sc)
+        return {**props, "scenes": scenes}
 
     def still(self, props: dict, out_path: Path, public_dir: Path, frame: int) -> Path:
         out_path.parent.mkdir(parents=True, exist_ok=True)
+        # Ảnh tĩnh không cần âm thanh
+        props = {**props, "scenes": [{**sc, "audio": None} for sc in props.get("scenes", [])]}
         self._run(
             [
                 "still",
@@ -146,7 +175,7 @@ class RemotionCli:
                 str(out_path),
                 f"--public-dir={public_dir}",
             ],
-            props,
+            self.inline_audio(props, public_dir),
         )
         return out_path
 
@@ -190,6 +219,10 @@ class PipelineDeps:
     _tts: TTSEngine | None = field(default=None, init=False, repr=False)
     _transcriber: Transcriber | None = field(default=None, init=False, repr=False)
     _transcriber_loaded: bool = field(default=False, init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        # Remotion chạy với cwd=video/, nên đường dẫn tương đối sẽ trỏ sai chỗ
+        self.media_root = Path(self.media_root).resolve()
 
     def tts(self) -> TTSEngine:
         if self._tts is None:  # VieNeu nạp mô hình lâu -> chỉ nạp một lần
@@ -378,6 +411,7 @@ SCENE_JOB, ASSEMBLE_JOB = "scene", "assemble"
 def queue_scene(session: Session, scene: Scene) -> None:
     transition(scene, SceneStatus.QUEUED)
     scene.error = None
+    scene.started_at = scene.finished_at = None  # thời gian chạy tính lại từ lần này
     session.add(scene)
     session.commit()
     JobQueue(session).enqueue(SCENE_JOB, {"scene_id": scene.id}, max_attempts=1)

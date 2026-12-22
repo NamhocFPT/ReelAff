@@ -63,11 +63,13 @@ Shopee Open API: `docs/SHOPEE_OPEN_API.md`.
 ```
 backend/src/reelaff/
   config.py            # đọc .env
-  models.py            # User, AuthSession, Integration, Product, Idea, Video, Job, Conversion
+  models.py            # User, AuthSession, Integration, Product, Idea, Video, Scene, Job, Conversion
   db.py                # engine/session
   main.py              # tạo FastAPI app, gắn router
   security.py          # băm mật khẩu, token phiên, mã hoá khoá API (Fernet), che secret
-  api/                 # router: auth, integrations, shopee (sản phẩm), content (ý tưởng/video), reports (+dashboard)
+  api/                 # router: auth, integrations, shopee (sản phẩm), content (ý tưởng/video), storyboard (phân cảnh), reports (+dashboard)
+  storyboard/split.py  # kịch bản -> 4–8 cảnh (Claude, lỗi thì chia bằng luật) + luật cứng (không link, không logo Shopee, CTA bình luận)
+  storyboard/pipeline.py # từng cảnh: giọng -> mốc chữ -> ảnh xem trước; ghép video cuối; worker chạy nền
   products/shopee.py   # Shopee Affiliate Open API client (offers, short link, báo cáo scrollId)
   products/subids.py   # quy ước 5 Sub ID
   ideas/claude.py      # sinh kịch bản bằng Claude (structured output)
@@ -82,11 +84,11 @@ frontend/src/
   app/(app)/           # các trang cần đăng nhập: / products ideas videos review schedule reports settings
   proxy.ts             # chặn trang khi chưa đăng nhập (Next 16: proxy thay middleware)
   components/          # layout (Sidebar, Topbar), ui (Card, KpiCard, DataTable...), charts
-  features/            # auth, dashboard, products, reports, review, settings (logic theo màn hình)
+  features/            # auth, dashboard, products, reports, review, settings, storyboard (logic theo màn hình)
   lib/api.ts           # lớp API client (gọi /api/* cùng origin) · lib/useApi.ts: hook tải dữ liệu
   test/fixtures.ts     # dữ liệu giả CHỈ dùng trong test
   styles/tokens.ts     # DESIGN TOKENS — nguồn duy nhất cho màu/spacing/chữ
-video/src/templates/ReviewNhanh/  # template 9:16 + schema props
+video/src/templates/ReviewNhanh/  # template 9:16/1:1/16:9, props `scenes` (hoặc `lines` kiểu cũ) + schema
 docs/                  # PROJECT_CONTEXT, ARCHITECTURE, ROADMAP, DESIGN, sessions/, decisions/
 ```
 
