@@ -39,13 +39,15 @@ class PublishingService:
             raise LookupError(f"Không tìm thấy video {video_id}")
         self.policy.check(video.status, self.published_today())
 
-        product = self.session.get(Product, video.product_id)
-        comment = build_first_comment(product.aff_link if product else None)
+        product = self.session.get(Product, video.product_id) if video.product_id else None
+        # Video nội dung tự do: không có link tiếp thị -> không bình luận link
+        comment = build_first_comment(product.aff_link) if product else None
         if not video.render_path:
             raise PublishRefusedError("Video chưa có file render.")
 
         fb_id = self.publisher.publish_reel(Path(video.render_path), video.caption)
-        self.publisher.comment(fb_id, comment)
+        if comment:
+            self.publisher.comment(fb_id, comment)
 
         video.fb_video_id = fb_id
         video.status = VideoStatus.PUBLISHED

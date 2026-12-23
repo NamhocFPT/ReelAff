@@ -40,6 +40,7 @@ class SceneDraft:
     template: SceneTemplate | None = None  # None -> tự chọn theo nội dung
     pose: MascotPose | None = None
     bullets: tuple[str, ...] = ()
+    speaker: str = "mascot"  # mascot | friend (cảnh thoại của video tự do)
 
 
 # ---------- Tiện ích ----------
@@ -123,6 +124,12 @@ DEFAULT_POSE: dict[SceneTemplate, MascotPose] = {
     SceneTemplate.SO_SANH: MascotPose.POINT_RIGHT,
     SceneTemplate.DIEM_NOI_BAT: MascotPose.WING_UP,
     SceneTemplate.CTA: MascotPose.POINT_DOWN,
+    SceneTemplate.TALK: MascotPose.WAVE,
+    SceneTemplate.DIALOGUE: MascotPose.IDLE,
+    SceneTemplate.LIST_TIPS: MascotPose.WING_UP,
+    SceneTemplate.FACT_CARD: MascotPose.POINT_LEFT,
+    SceneTemplate.QANDA: MascotPose.THINKING,
+    SceneTemplate.STORY: MascotPose.IDLE,
 }
 MAX_BULLETS, MAX_BULLET_CHARS = 3, 80
 _COMPARE = re.compile(

@@ -10,6 +10,14 @@ from pydantic import BaseModel, Field, field_validator
 from sqlmodel import Session, select
 
 from reelaff.api.deps import AppContext, claude_client, ctx, current_user, get_session
+from reelaff.freeform import (
+    FREE_TEMPLATES,
+    PRODUCT_ONLY,
+    SETTINGS,
+    free_template,
+    has_affiliate,
+    split_free,
+)
 from reelaff.ideas.content import SLOT
 from reelaff.jobs.queue import JobQueue
 from reelaff.models import (
@@ -64,7 +72,11 @@ ALLOWED_RANGE = (15, 45)
 
 
 class CreateVideoIn(BaseModel):
-    product_id: int
+    product_id: int | None = None  # None = video nội dung tự do (không cần sản phẩm)
+    topic: str = Field(default="", max_length=120)
+    setting: str = "studio"
+    use_friend: bool = False
+    friend_voice: str | None = None
     script: str = Field(min_length=20, max_length=4000)
     voice: str | None = None
     aspect: str = "9:16"
@@ -89,6 +101,13 @@ class CreateVideoIn(BaseModel):
             raise ValueError("Tỉ lệ khung hình chỉ nhận 9:16, 1:1 hoặc 16:9")
         return v
 
+    @field_validator("setting")
+    @classmethod
+    def _setting(cls, v: str) -> str:
+        if v not in SETTINGS:
+            raise ValueError("Bối cảnh không hợp lệ")
+        return v
+
 
 class ResplitIn(BaseModel):
     script: str = Field(min_length=20, max_length=4000)
@@ -105,6 +124,7 @@ class SceneIn(BaseModel):
     template: SceneTemplate | None = None
     pose: MascotPose | None = None
     bullets: list[str] | None = Field(default=None, max_length=3)
+    speaker: str | None = Field(default=None, pattern="^(mascot|friend)$")
     approved: bool | None = None
 
     @field_validator("bullets")
@@ -136,15 +156,22 @@ class ReorderIn(BaseModel):
 class VideoSettingsIn(BaseModel):
     voice: str | None = None
     aspect: str | None = None
+    setting: str | None = None
+    use_friend: bool | None = None
+    friend_voice: str | None = None
+    product_id: int | None = None  # gắn sản phẩm -> dòng công khai + lời mời xem link quay lại
+    detach_product: bool = False  # bỏ sản phẩm -> thành video nội dung tự do
 
 
 # ---------- Truy cập ----------
 
 
-def owned_video(session: Session, user: User, video_id: int) -> tuple[Video, Product]:
+def owned_video(session: Session, user: User, video_id: int) -> tuple[Video, Product | None]:
+    """Video của tài khoản: qua chủ sản phẩm, hoặc user_id (video nội dung tự do)."""
     video = session.get(Video, video_id)
-    product = session.get(Product, video.product_id) if video else None
-    if video is None or product is None or product.user_id != user.id:
+    product = session.get(Product, video.product_id) if video and video.product_id else None
+    owner = product.user_id if product else (video.user_id if video else None)
+    if video is None or owner != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy video")
     return video, product
 
@@ -224,6 +251,7 @@ def _scene_from_draft(video_id: int, i: int, d: SceneDraft) -> Scene:
         # Tư thế trùng mặc định của mẫu -> để trống, đổi mẫu sau này tự đổi tư thế theo
         pose=d.pose if d.pose != DEFAULT_POSE[d.template or SceneTemplate.SAN_PHAM] else None,
         bullets_json=json.dumps(list(d.bullets), ensure_ascii=False),
+        speaker=d.speaker,
     )
 
 
@@ -283,6 +311,7 @@ def scene_out(s: Scene, session: Session | None = None) -> dict:
         "pose": s.pose or DEFAULT_POSE[s.template],
         "pose_is_default": s.pose is None,
         "bullets": scene_bullets(s),
+        "speaker": s.speaker,
         "background": background_out(session, s),
         "effective_duration": effective_duration(s),
         "approved": s.approved,
@@ -328,18 +357,38 @@ def summarize(scenes: list[Scene]) -> dict:
     }
 
 
-def storyboard_out(session: Session, video: Video, product: Product) -> dict:
+def allowed_templates(affiliate: bool) -> list[str]:
+    """Video tự do không dùng mẫu Sản phẩm / Kêu gọi xem link."""
+    return [
+        t.value
+        for t in SceneTemplate
+        if t != SceneTemplate.CLASSIC and (affiliate or t not in PRODUCT_ONLY)
+    ]
+
+
+def storyboard_out(session: Session, video: Video, product: Product | None) -> dict:
     scenes = ordered_scenes(session, video.id)
+    affiliate = has_affiliate(video, product)
+    kit = session.exec(select(BrandKit).where(BrandKit.user_id == video.user_id)).first()
     return {
         "video": {
             "id": video.id,
             "title": video.title,
-            "product_id": product.id,
-            "product_name": product.name,
-            "product_image": product.image_url,
+            "kind": "product" if product else "free",
+            "affiliate": affiliate,
+            "topic": video.topic,
+            "setting": video.setting,
+            "use_friend": video.use_friend,
+            "friend_voice": video.friend_voice,
+            "friend_name": kit.friend_name if kit else "Mây",
+            "product_id": product.id if product else None,
+            "product_name": product.name if product else "",
+            "product_image": product.image_url if product else None,
             "product_images": [
                 {"name": n, "url": image_url(product.id, n)} for n in images_of(product)
-            ],
+            ]
+            if product
+            else [],
             "voice": video.voice,
             "aspect": video.aspect,
             "template": video.template,
@@ -353,11 +402,22 @@ def storyboard_out(session: Session, video: Video, product: Product) -> dict:
         "scenes": [scene_out(s, session) for s in scenes],
         "summary": summarize(scenes),
         "voices": list(PRESET_VOICES),
+        "settings": [{"id": k, "label": v} for k, v in SETTINGS.items()],
+        "templates": allowed_templates(affiliate),
     }
 
 
 def _splitter(c: AppContext, session: Session, user: User):
     return c.splitter_factory(claude_client(session, c, user)) if c.splitter_factory else None
+
+
+def _split_for(session, c, user, video: Video, product: Product | None, script: str):
+    if product is not None:
+        return split_script(script, product.name, _splitter(c, session, user))
+    kit = session.exec(select(BrandKit).where(BrandKit.user_id == user.id)).first()
+    friend = (kit.friend_name if kit else "") or "Mây"
+    page = (kit.page_name if kit else "") or "Vẹt Biết Hết"
+    return split_free(script, friend, video.use_friend, page), "rules"
 
 
 # ---------- Tạo / chia lại ----------
@@ -370,22 +430,45 @@ def create_video(
     session: Session = Depends(get_session),
     c: AppContext = Depends(ctx),
 ) -> dict:
-    product = session.get(Product, body.product_id)
-    if product is None or product.user_id != user.id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy sản phẩm đã lưu")
+    product = None
+    if body.product_id is not None:
+        product = session.get(Product, body.product_id)
+        if product is None or product.user_id != user.id:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy sản phẩm đã lưu")
     idea = session.get(Idea, body.idea_id) if body.idea_id else None
-    if body.idea_id and (idea is None or idea.product_id != product.id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy ý tưởng của sản phẩm này")
+    if body.idea_id:
+        owner = (
+            product.user_id
+            if product and idea and idea.product_id == product.id
+            else idea.user_id
+            if idea and idea.product_id is None and product is None
+            else None
+        )
+        if owner != user.id:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy ý tưởng này")
     kit = session.exec(select(BrandKit).where(BrandKit.user_id == user.id)).first()
     voice = body.voice or (kit.default_voice if kit else "") or c.settings.default_voice
-    if voice not in PRESET_VOICES:
+    if voice not in PRESET_VOICES or (body.friend_voice and body.friend_voice not in PRESET_VOICES):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Chỉ dùng giọng preset VieNeu")
-    drafts, source = split_script(body.script, product.name, _splitter(c, session, user))
+    friend_name = (kit.friend_name if kit else "") or "Mây"
+    if product is not None:
+        drafts, source = split_script(body.script, product.name, _splitter(c, session, user))
+        title = body.title or f"Review {product.name}"
+    else:
+        page = (kit.page_name if kit else "") or "Vẹt Biết Hết"
+        drafts, source = split_free(body.script, friend_name, body.use_friend, page), "rules"
+        title = body.title or body.topic.strip() or "Video nội dung tự do"
     if not drafts:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Kịch bản chưa có câu nào")
     video = Video(
-        product_id=product.id,
-        title=body.title or f"Review {product.name}"[:120],
+        product_id=product.id if product else None,
+        user_id=user.id,
+        kind="product" if product else "free",
+        topic=body.topic.strip(),
+        setting=body.setting,
+        use_friend=body.use_friend and product is None,
+        friend_voice=body.friend_voice or None,
+        title=title[:120],
         voice=voice,
         aspect=body.aspect,
         script_text=body.script,
@@ -401,11 +484,11 @@ def create_video(
         )
         session.add(idea)
     session.add(video)
-    session.commit()
-    session.refresh(video)
+    session.flush()  # lấy id, video và cảnh lưu cùng một lần: lỗi giữa chừng không để video rỗng
     for i, d in enumerate(drafts):
         session.add(_scene_from_draft(video.id, i, d))
     session.commit()
+    session.refresh(video)
     return storyboard_out(session, video, product)
 
 
@@ -420,7 +503,7 @@ def resplit(
     video, product = owned_video(session, user, video_id)
     for s in ensure_editable(session, video):
         session.delete(s)
-    drafts, source = split_script(body.script, product.name, _splitter(c, session, user))
+    drafts, source = _split_for(session, c, user, video, product, body.script)
     for i, d in enumerate(drafts):
         session.add(_scene_from_draft(video.id, i, d))
     video.script_text, video.split_source = body.script, source
@@ -447,6 +530,40 @@ def update_video(
 ) -> dict:
     video, product = owned_video(session, user, video_id)
     scenes = ensure_editable(session, video)
+    if body.setting is not None:
+        if body.setting not in SETTINGS:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Bối cảnh không hợp lệ")
+        if body.setting != video.setting:
+            video.setting = body.setting
+            for s in scenes:
+                _reset_preview(s)
+                session.add(s)
+    if body.use_friend is not None:
+        video.use_friend = body.use_friend
+    if body.friend_voice is not None:
+        if body.friend_voice and body.friend_voice not in PRESET_VOICES:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "Chỉ dùng giọng preset VieNeu"
+            )
+        if (body.friend_voice or None) != video.friend_voice:
+            video.friend_voice = body.friend_voice or None
+            for s in scenes:
+                if s.speaker == "friend":
+                    _reset_outputs(s)
+                    session.add(s)
+    if body.product_id is not None:
+        attached = session.get(Product, body.product_id)
+        if attached is None or attached.user_id != user.id:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy sản phẩm đã lưu")
+        video.product_id, video.kind, product = attached.id, "product", attached
+    elif body.detach_product and product is not None:
+        video.product_id, video.kind, product = None, "free", None
+        for s in scenes:  # mẫu cần sản phẩm -> mẫu tự do; ảnh sản phẩm riêng bỏ đi
+            new = free_template(s.template)
+            if new != s.template or s.image:
+                s.template, s.image, s.pose = new, None, None
+                _reset_preview(s)
+                session.add(s)
     if body.aspect is not None:
         if body.aspect not in ASPECTS:
             raise HTTPException(
@@ -483,10 +600,18 @@ def update_scene(
     scene, video = owned_scene(session, user, scene_id)
     ensure_editable(session, video)
     changes = body.model_dump(exclude_unset=True)
+    product = owned_video(session, user, video.id)[1]
+    if changes.get("template") in PRODUCT_ONLY and product is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Mẫu này cần sản phẩm. Video nội dung tự do dùng các mẫu: "
+            + ", ".join(t.value for t in FREE_TEMPLATES),
+        )
+    if changes.get("speaker") is None:
+        changes.pop("speaker", None)
     if "image" in changes:
         changes["image"] = changes["image"] or None
-        product = owned_video(session, user, video.id)[1]
-        if changes["image"] and changes["image"] not in images_of(product):
+        if changes["image"] and (product is None or changes["image"] not in images_of(product)):
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT, "Ảnh không thuộc sản phẩm này"
             )
@@ -505,7 +630,7 @@ def update_scene(
         "bullets_json",
     }
     changed = {k for k in changes if k != "approved" and changes[k] != getattr(scene, k)}
-    if "narration" in changed:
+    if "narration" in changed or "speaker" in changed:  # lời / người nói đổi -> đọc lại
         _reset_outputs(scene)
     elif changed & visual_fields:
         _reset_preview(scene)
@@ -540,9 +665,10 @@ def add_scene(
         role=SceneRole.PRODUCT,
         narration=body.narration.strip(),
         caption="",
-        visual="Ảnh sản phẩm",
+        visual="Ảnh sản phẩm" if product else "",
+        asset=SceneAsset.PRODUCT if product else SceneAsset.MASCOT,
         duration=estimate_duration(body.narration),
-        template=SceneTemplate.SAN_PHAM,
+        template=SceneTemplate.SAN_PHAM if product else SceneTemplate.STORY,
     )
     scenes.insert(index, new)
     _renumber(session, scenes)
@@ -786,5 +912,5 @@ def download(
     if path is None or not path.is_file():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Video chưa được dựng")
     stamp = (video.created_at or utcnow()).strftime("%Y%m%d")
-    filename = f"{ascii_slug(product.name)}-{stamp}-v{video.id}.mp4"
+    filename = f"{ascii_slug(product.name if product else video.title)}-{stamp}-v{video.id}.mp4"
     return FileResponse(path, media_type="video/mp4", filename=filename)

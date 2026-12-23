@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
-from sqlmodel import Session, select
+from sqlmodel import Session, or_, select
 
 from reelaff.api.deps import current_user, get_session
 from reelaff.models import Product, User, Video, VideoStatus
@@ -23,8 +23,8 @@ def _product_names(session: Session, user: User) -> dict[int, str]:
 def user_videos(session: Session, user: User) -> list[Video]:
     stmt = (
         select(Video)
-        .join(Product, Product.id == Video.product_id)
-        .where(Product.user_id == user.id)
+        .outerjoin(Product, Product.id == Video.product_id)
+        .where(or_(Video.user_id == user.id, Product.user_id == user.id))
         .order_by(Video.id.desc())
     )
     return list(session.exec(stmt).all())
@@ -39,7 +39,7 @@ def _video_out(v: Video, names: dict[int, str]) -> dict:
     has_file = bool(v.render_path)
     return {
         **v.model_dump(),
-        "product_name": names.get(v.product_id, ""),
+        "product_name": names.get(v.product_id, "") if v.product_id else "",
         "render_url": f"/api/videos/{v.id}/media/{v.render_path}" if has_file else None,
         "download_url": f"/api/videos/{v.id}/download" if has_file else None,
     }
@@ -62,8 +62,9 @@ def _review(
     video_id: int, session: Session, user: User, new_status: VideoStatus, note: str | None
 ) -> dict:
     video = session.get(Video, video_id)
-    product = session.get(Product, video.product_id) if video else None
-    if video is None or product is None or product.user_id != user.id:
+    product = session.get(Product, video.product_id) if video and video.product_id else None
+    owner = product.user_id if product else (video.user_id if video else None)
+    if video is None or owner != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy video")
     if video.status != VideoStatus.PENDING_REVIEW:
         raise HTTPException(
@@ -74,7 +75,7 @@ def _review(
     session.add(video)
     session.commit()
     session.refresh(video)
-    return _video_out(video, {product.id: product.name})
+    return _video_out(video, {product.id: product.name} if product else {})
 
 
 @router.post("/videos/{video_id}/approve")

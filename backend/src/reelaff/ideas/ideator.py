@@ -9,10 +9,9 @@ from pydantic import BaseModel, Field
 from reelaff.ideas.content import SLOT_LABEL, finalize_lines, hashtag, scrub
 from reelaff.ideas.persona import Persona
 from reelaff.ideas.templates import IdeaDraft, ScriptVariant
-from reelaff.models import SceneTemplate
 from reelaff.storyboard.split import DISCLOSURE
 
-TEMPLATE_IDS = [t.value for t in SceneTemplate if t != SceneTemplate.CLASSIC]
+TEMPLATE_IDS = ["hook", "van_de", "san_pham", "so_sanh", "diem_noi_bat", "cta"]
 
 GUARDRAILS = f"""Luật bắt buộc:
 - CHỈ dùng thông tin có trong dữ liệu sản phẩm. Không bịa thông số, công dụng, chứng nhận,

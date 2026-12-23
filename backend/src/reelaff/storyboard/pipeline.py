@@ -17,6 +17,7 @@ from typing import Protocol
 
 from sqlmodel import Session, select
 
+from reelaff.freeform import free_template, has_affiliate
 from reelaff.jobs.queue import JobQueue
 from reelaff.models import (
     BrandKit,
@@ -310,11 +311,15 @@ def background_props(session: Session | None, scene: Scene, media_root: Path | N
     return {"src": src, "kind": asset.kind, "duration": asset.duration}
 
 
-def brand_props(session: Session | None, user_id: int | None) -> dict:
+def _kit(session: Session | None, user_id: int | None) -> BrandKit:
     kit = None
     if session is not None and user_id is not None:
         kit = session.exec(select(BrandKit).where(BrandKit.user_id == user_id)).first()
-    kit = kit or BrandKit(user_id=user_id or 0)
+    return kit or BrandKit(user_id=user_id or 0)
+
+
+def brand_props(session: Session | None, user_id: int | None) -> dict:
+    kit = _kit(session, user_id)
     return {
         "name": kit.mascot_name,
         "color": kit.color,
@@ -336,11 +341,14 @@ def scene_props(
     product: Product | None = None,
     media_root: Path | None = None,
     session: Session | None = None,
+    affiliate: bool = True,
 ) -> dict:
+    template = scene.template if affiliate else free_template(scene.template)
     return {
-        "template": scene.template.value,
-        "pose": (scene.pose or DEFAULT_POSE[scene.template]).value,
+        "template": template.value,
+        "pose": (scene.pose or DEFAULT_POSE[template]).value,
         "bullets": scene_bullets(scene) or None,
+        "speaker": scene.speaker or "mascot",
         "background": background_props(session, scene, media_root),
         "caption": scene.caption,
         "narration": scene.narration,
@@ -364,15 +372,21 @@ def video_props(
     session: Session | None = None,
 ) -> dict:
     main_image = _image_src(media_root, product, product.image_url if product else None)
+    owner = product.user_id if product else video.user_id
+    kit = _kit(session, owner)
+    affiliate = has_affiliate(video, product)
     return {
         "productName": (product.name if product else video.title)[:80],
-        "productImage": main_image or PLACEHOLDER_IMAGE,
+        "productImage": main_image or (PLACEHOLDER_IMAGE if product else ""),
         "price": product.price if product and product.price > 0 else None,
-        "mascot": brand_props(session, product.user_id if product else None),
+        "mascot": brand_props(session, owner),
         "aspect": video.aspect,
-        "disclosure": DISCLOSURE,
-        "ctaText": CTA_CAPTION,
-        "scenes": [scene_props(s, product, media_root, session) for s in scenes],
+        "setting": video.setting or "studio",
+        "friend": {"name": kit.friend_name, "color": kit.friend_color, "show": video.use_friend},
+        # Không có sản phẩm -> không công khai tiếp thị, không mời xem link ở bình luận
+        "disclosure": DISCLOSURE if affiliate else "",
+        "ctaText": CTA_CAPTION if affiliate else "",
+        "scenes": [scene_props(s, product, media_root, session, affiliate) for s in scenes],
     }
 
 
@@ -402,7 +416,7 @@ def _owner_video(session: Session, scene: Scene) -> tuple[Video, Product | None]
     video = session.get(Video, scene.video_id)
     if video is None:
         raise LookupError("Không tìm thấy video của cảnh")
-    return video, session.get(Product, video.product_id)
+    return video, session.get(Product, video.product_id) if video.product_id else None
 
 
 def run_scene(session: Session, scene: Scene, deps: PipelineDeps) -> Scene:
@@ -428,7 +442,8 @@ def run_scene(session: Session, scene: Scene, deps: PipelineDeps) -> Scene:
         if not reuse:
             enter(SceneStatus.GENERATING_VOICE)
             audio_name = f"scene{scene.id}-v{scene.attempts}.wav"
-            deps.tts().synthesize(scene.narration, video.voice or "", folder / audio_name)
+            voice = (video.friend_voice if scene.speaker == "friend" else None) or video.voice
+            deps.tts().synthesize(scene.narration, voice or "", folder / audio_name)
             scene.audio_path = audio_name
             scene.audio_duration = round(audio_seconds(folder / audio_name), 3)
 
@@ -479,7 +494,11 @@ def run_assemble(session: Session, video: Video, deps: PipelineDeps) -> Video:
         out = folder / f"final-v{version}.mp4"
         deps.renderer.render(
             video_props(
-                video, session.get(Product, video.product_id), scenes, deps.media_root, session
+                video,
+                session.get(Product, video.product_id) if video.product_id else None,
+                scenes,
+                deps.media_root,
+                session,
             ),
             out,
             folder,

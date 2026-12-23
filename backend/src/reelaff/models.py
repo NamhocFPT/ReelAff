@@ -58,6 +58,13 @@ class SceneTemplate(StrEnum):
     SO_SANH = "so_sanh"  # So sánh: Trước / Sau
     DIEM_NOI_BAT = "diem_noi_bat"  # Điểm nổi bật: 3 gạch đầu dòng
     CTA = "cta"  # Kêu gọi: link ở bình luận đầu tiên
+    # Mẫu dùng được khi KHÔNG có sản phẩm (video nội dung tự do)
+    TALK = "talk"  # Vẹt nói với người xem + chữ to
+    DIALOGUE = "dialogue"  # 2 nhân vật thoại qua lại, bong bóng lời
+    LIST_TIPS = "list_tips"  # mẹo đánh số
+    FACT_CARD = "fact_card"  # một con số / sự thật thật to
+    QANDA = "qanda"  # hỏi – đáp
+    STORY = "story"  # kể chuyện trên bối cảnh
 
 
 class MascotPose(StrEnum):
@@ -103,7 +110,10 @@ class Product(SQLModel, table=True):
 
 class Idea(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
-    product_id: int = Field(foreign_key="product.id", index=True)
+    # None = ý tưởng nội dung tự do (theo chủ đề, không gắn sản phẩm)
+    product_id: int | None = Field(default=None, foreign_key="product.id", index=True)
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
+    topic: str = ""
     hook: str
     angle: str
     script_json: str  # JSON: list[str] các câu thoại
@@ -121,7 +131,14 @@ class Idea(SQLModel, table=True):
 
 class Video(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
-    product_id: int = Field(foreign_key="product.id", index=True)
+    # None = video nội dung tự do: không công khai tiếp thị, không kêu gọi xem link
+    product_id: int | None = Field(default=None, foreign_key="product.id", index=True)
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
+    kind: str = Field(default="product", index=True)  # product | free
+    topic: str = ""
+    setting: str = "studio"  # bối cảnh vẽ sẵn (reelaff.freeform.SETTINGS)
+    use_friend: bool = False  # có bạn diễn thứ hai (cảnh thoại)
+    friend_voice: str | None = None
     idea_id: int | None = Field(default=None, foreign_key="idea.id")
     title: str
     caption: str = ""
@@ -160,6 +177,7 @@ class Scene(SQLModel, table=True):
     duration: float = 4.0  # thời lượng dự kiến (giây)
     template: SceneTemplate = SceneTemplate.CLASSIC
     pose: MascotPose | None = None  # None = tư thế mặc định của mẫu cảnh
+    speaker: str = "mascot"  # mascot | friend (ai đang nói trong cảnh)
     bullets_json: str = "[]"  # gạch đầu dòng (Điểm nổi bật) / 2 vế (So sánh)
     background_id: int | None = Field(default=None, foreign_key="stockasset.id")
     approved: bool = False
@@ -282,6 +300,9 @@ class BrandKit(SQLModel, table=True):
     )
     default_voice: str = ""  # trống = giọng mặc định của hệ thống
     target_seconds: int = 18
+    # Bạn diễn thứ hai (nhân vật tròn tự vẽ) cho cảnh thoại của video nội dung tự do
+    friend_name: str = "Mây"
+    friend_color: str = "#7CC6FE"
     updated_at: datetime = Field(default_factory=utcnow)
 
 

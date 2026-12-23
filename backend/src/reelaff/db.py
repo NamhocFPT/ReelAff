@@ -21,6 +21,8 @@ def make_engine(url: str):
 def init_db(engine) -> None:
     SQLModel.metadata.create_all(engine)
     add_missing_columns(engine)
+    relax_not_null(engine)
+    backfill_owners(engine)
 
 
 def _default_literal(col) -> str | None:
@@ -68,6 +70,81 @@ def add_missing_columns(engine) -> list[str]:
                 conn.exec_driver_sql(ddl)
                 added.append(f"{table.name}.{col.name}")
     return added
+
+
+# Cột trước đây NOT NULL, nay cho phép NULL (video / ý tưởng không cần sản phẩm)
+RELAXED: dict[str, tuple[str, ...]] = {"video": ("product_id",), "idea": ("product_id",)}
+
+
+def rebuild_table(conn, table) -> None:
+    """Dựng lại một bảng SQLite theo model, giữ dữ liệu (quy trình 12 bước của SQLite).
+
+    Tạo bảng mới tên tạm -> chép dữ liệu -> xoá bảng cũ -> đổi tên bảng mới. KHÔNG đổi tên bảng
+    cũ, để khoá ngoại của bảng khác (vd. scene.video_id -> video) vẫn trỏ đúng tên "video".
+    """
+    import re
+
+    from sqlalchemy.schema import CreateTable
+
+    name = table.name
+    tmp = f"_new_{name}"
+    existing = {row[1] for row in conn.exec_driver_sql(f'PRAGMA table_info("{name}")')}
+    conn.exec_driver_sql(f'DROP TABLE IF EXISTS "{tmp}"')
+    ddl = str(CreateTable(table).compile(dialect=conn.dialect))
+    ddl = re.sub(
+        r"CREATE TABLE\s+\"?" + re.escape(name) + r"\"?", f'CREATE TABLE "{tmp}"', ddl, count=1
+    )
+    conn.exec_driver_sql(ddl)
+    cols = ", ".join(f'"{c.name}"' for c in table.columns if c.name in existing)
+    conn.exec_driver_sql(f'INSERT INTO "{tmp}" ({cols}) SELECT {cols} FROM "{name}"')
+    conn.exec_driver_sql(f'DROP TABLE "{name}"')
+    conn.exec_driver_sql(f'ALTER TABLE "{tmp}" RENAME TO "{name}"')
+    for idx in table.indexes:
+        conn.exec_driver_sql(f'DROP INDEX IF EXISTS "{idx.name}"')
+        idx.create(conn)
+
+
+def relax_not_null(engine) -> list[str]:
+    """SQLite không đổi được NOT NULL -> NULL tại chỗ: dựng lại bảng, giữ nguyên dữ liệu.
+
+    Chỉ chạy cho các cột trong RELAXED khi bảng cũ còn NOT NULL. Cũng sửa bảng có khoá ngoại
+    lỡ trỏ tới bảng tạm "_old_*" (do bản migration đầu đổi tên bảng cũ).
+    """
+    if engine.dialect.name != "sqlite":
+        return []
+    rebuilt: list[str] = []
+    with engine.begin() as conn:
+        conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        broken = {
+            row[0]
+            for row in conn.exec_driver_sql(
+                "SELECT name FROM sqlite_master WHERE type='table' AND sql LIKE '%\"_old_%'"
+                " OR (type='table' AND sql LIKE '%REFERENCES _old_%')"
+            )
+        }
+        for table in SQLModel.metadata.sorted_tables:
+            info = list(conn.exec_driver_sql(f'PRAGMA table_info("{table.name}")'))
+            if not info:
+                continue
+            strict = {row[1] for row in info if row[3] and not row[5]}  # notnull, không phải pk
+            wanted = RELAXED.get(table.name, ())
+            needs = any(c.nullable and c.name in strict and c.name in wanted for c in table.columns)
+            if needs or table.name in broken:
+                rebuild_table(conn, table)
+                rebuilt.append(table.name)
+        conn.exec_driver_sql("PRAGMA foreign_keys=ON")
+    return rebuilt
+
+
+def backfill_owners(engine) -> None:
+    """Video / ý tưởng cũ chỉ có product_id: điền user_id theo chủ sản phẩm."""
+    with engine.begin() as conn:
+        for t in ("video", "idea"):
+            conn.exec_driver_sql(
+                f"UPDATE {t} SET user_id = (SELECT user_id FROM product "
+                f"WHERE product.id = {t}.product_id) "
+                "WHERE user_id IS NULL AND product_id IS NOT NULL"
+            )
 
 
 def session_iter(engine) -> Iterator[Session]:

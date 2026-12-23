@@ -17,6 +17,7 @@ from reelaff.api.brand import get_kit
 from reelaff.api.deps import AppContext, claude_client, ctx, current_user, get_session
 from reelaff.api.stock import _CREDIT_BLOCK, CREDIT_PREFIX
 from reelaff.api.storyboard import owned_video
+from reelaff.freeform import FREE_PILLARS, SETTINGS, has_affiliate, soft_cta
 from reelaff.ideas.content import find_slots
 from reelaff.ideas.ideator import IdeationError
 from reelaff.ideas.persona import Persona, persona_of
@@ -26,6 +27,13 @@ from reelaff.ideas.templates import (
     fallback_ideas,
     fallback_scripts,
     idea_for,
+)
+from reelaff.ideas.topics import (
+    claude_topic_ideas,
+    claude_topic_scripts,
+    fallback_topic_ideas,
+    fallback_topic_scripts,
+    topic_idea_for,
 )
 from reelaff.models import Idea, Product, User, utcnow
 from reelaff.storyboard.split import DISCLOSURE
@@ -49,6 +57,22 @@ class SuggestIn(BaseModel):
     pillar: str = Field(min_length=1, max_length=40)
 
 
+class TopicIdeasIn(BaseModel):
+    topic: str = Field(default="", max_length=120)
+    count: int = Field(default=5, ge=3, le=5)
+    use_friend: bool = False
+
+
+class TopicSuggestIn(BaseModel):
+    topic: str = Field(default="", max_length=120)
+    pillar: str = Field(min_length=1, max_length=40)
+    use_friend: bool = False
+
+
+class ScriptsIn(BaseModel):
+    use_friend: bool = False
+
+
 def owned_product(session: Session, user: User, product_id: int) -> Product:
     product = session.get(Product, product_id)
     if product is None or product.user_id != user.id:
@@ -56,10 +80,12 @@ def owned_product(session: Session, user: User, product_id: int) -> Product:
     return product
 
 
-def owned_idea(session: Session, user: User, idea_id: int) -> tuple[Idea, Product]:
+def owned_idea(session: Session, user: User, idea_id: int) -> tuple[Idea, Product | None]:
+    """Ý tưởng sản phẩm (qua chủ sản phẩm) hoặc ý tưởng tự do (qua user_id)."""
     idea = session.get(Idea, idea_id)
-    product = session.get(Product, idea.product_id) if idea else None
-    if idea is None or product is None or product.user_id != user.id:
+    product = session.get(Product, idea.product_id) if idea and idea.product_id else None
+    owner = product.user_id if product else (idea.user_id if idea else None)
+    if idea is None or owner != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy ý tưởng")
     return idea, product
 
@@ -69,6 +95,8 @@ def idea_out(i: Idea, product_name: str = "") -> dict:
         "id": i.id,
         "product_id": i.product_id,
         "product_name": product_name,
+        "topic": i.topic,
+        "kind": "product" if i.product_id else "free",
         "pillar": i.pillar,
         "hook": i.hook,
         "angle": i.angle,
@@ -138,12 +166,19 @@ def _persona(session: Session, user: User) -> Persona:
 def list_ideas(
     product_id: int | None = None,
     status_: IdeaStatus | None = Query(default=None, alias="status"),
+    kind: Literal["product", "free"] | None = None,
     user: User = Depends(current_user),
     session: Session = Depends(get_session),
 ) -> list[dict]:
     rows = session.exec(select(Product).where(Product.user_id == user.id)).all()
     names = {p.id: p.name for p in rows}
-    stmt = select(Idea).where(Idea.product_id.in_(list(names) or [-1]))
+    mine_free = (Idea.product_id.is_(None)) & (Idea.user_id == user.id)
+    if kind == "free":
+        stmt = select(Idea).where(mine_free)
+    elif kind == "product":
+        stmt = select(Idea).where(Idea.product_id.in_(list(names) or [-1]))
+    else:
+        stmt = select(Idea).where(Idea.product_id.in_(list(names) or [-1]) | mine_free)
     if product_id is not None:
         stmt = stmt.where(Idea.product_id == product_id)
     if status_ is not None:
@@ -187,6 +222,7 @@ def generate_ideas(
     for d in drafts:
         idea = Idea(
             product_id=product.id,
+            user_id=user.id,
             pillar=d.pillar,
             hook=d.hook,
             angle=d.angle,
@@ -222,7 +258,7 @@ def set_status(
     session.add(idea)
     session.commit()
     session.refresh(idea)
-    return idea_out(idea, product.name)
+    return idea_out(idea, product.name if product else "")
 
 
 def _scripts(session, c, user, product, persona: Persona, claude_idea, rules_idea) -> dict:
@@ -246,15 +282,121 @@ def _scripts(session, c, user, product, persona: Persona, claude_idea, rules_ide
 @router.post("/ideas/{idea_id}/scripts")
 def write_scripts(
     idea_id: int,
+    body: ScriptsIn | None = None,
     user: User = Depends(current_user),
     session: Session = Depends(get_session),
     c: AppContext = Depends(ctx),
 ) -> dict:
     idea, product = owned_idea(session, user, idea_id)
     draft = draft_of(idea)
-    out = _scripts(session, c, user, product, _persona(session, user), draft, draft)
+    if product is None:  # ý tưởng nội dung tự do
+        out = _topic_scripts(session, c, user, idea.topic, draft, (body or ScriptsIn()).use_friend)
+    else:
+        out = _scripts(session, c, user, product, _persona(session, user), draft, draft)
     out["idea_id"] = idea.id
     return out
+
+
+# ---------- Nội dung tự do (không cần sản phẩm) ----------
+
+
+def _friend(session: Session, user: User, use_friend: bool) -> str:
+    return (get_kit(session, user).friend_name or "Mây") if use_friend else ""
+
+
+def _topic_scripts(session, c, user, topic: str, idea: IdeaDraft, use_friend: bool) -> dict:
+    persona = _persona(session, user)
+    friend = _friend(session, user, use_friend)
+    ideator, source, ai_error = _ideator(session, c, user), "rules", None
+    variants: list[ScriptVariant] = []
+    if ideator is not None:
+        try:
+            variants = claude_topic_scripts(ideator, topic, persona, idea, friend)
+            source = "claude"
+        except Exception as e:  # noqa: BLE001
+            ai_error = _ai_failed(e)
+    if not variants:
+        variants = fallback_topic_scripts(idea, topic, persona, friend)
+    return {
+        "variants": [variant_out(v) for v in variants],
+        "source": source,
+        "source_label": RULES_LABEL if source == "rules" else "Claude",
+        "ai_error": ai_error,
+    }
+
+
+@router.get("/freeform/options")
+def freeform_options(
+    user: User = Depends(current_user), session: Session = Depends(get_session)
+) -> dict:
+    kit = get_kit(session, user)
+    return {
+        "settings": [{"id": k, "label": v} for k, v in SETTINGS.items()],
+        "pillars": list(FREE_PILLARS),
+        "friend": {"name": kit.friend_name, "color": kit.friend_color},
+        "mascot": {"name": kit.mascot_name, "color": kit.color, "accent": kit.accent},
+        "soft_cta": soft_cta(kit.page_name),
+    }
+
+
+@router.post("/topics/ideas", status_code=status.HTTP_201_CREATED)
+def generate_topic_ideas(
+    body: TopicIdeasIn,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+    c: AppContext = Depends(ctx),
+) -> dict:
+    persona = _persona(session, user)
+    pillars = list(FREE_PILLARS)[: body.count]
+    friend = _friend(session, user, body.use_friend)
+    ideator, source, ai_error = _ideator(session, c, user), "rules", None
+    drafts: list[IdeaDraft] = []
+    if ideator is not None:
+        try:
+            drafts = claude_topic_ideas(ideator, body.topic, persona, pillars, friend)
+            source = "claude"
+        except Exception as e:  # noqa: BLE001
+            ai_error = _ai_failed(e)
+    if not drafts:
+        drafts = fallback_topic_ideas(body.topic, pillars)
+    saved = []
+    for d in drafts:
+        idea = Idea(
+            product_id=None,
+            user_id=user.id,
+            topic=body.topic.strip(),
+            pillar=d.pillar,
+            hook=d.hook,
+            angle=d.angle,
+            why=d.why,
+            templates_json=json.dumps(d.templates),
+            slots_json=json.dumps(d.slots, ensure_ascii=False),
+            script_json="[]",
+            source=source,
+        )
+        session.add(idea)
+        saved.append(idea)
+    session.commit()
+    for i in saved:
+        session.refresh(i)
+    return {
+        "ideas": [idea_out(i) for i in saved],
+        "source": source,
+        "source_label": RULES_LABEL if source == "rules" else "Claude",
+        "ai_error": ai_error,
+        "skipped_pillars": [],
+    }
+
+
+@router.post("/topics/script-suggestions")
+def suggest_topic_scripts(
+    body: TopicSuggestIn,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+    c: AppContext = Depends(ctx),
+) -> dict:
+    idea = topic_idea_for(body.pillar.strip(), body.topic)
+    return _topic_scripts(session, c, user, body.topic, idea, body.use_friend)
 
 
 @router.post("/products/{product_id}/script-suggestions")
@@ -291,6 +433,22 @@ def post_draft(
     raw = video.caption or ""
     credit = _CREDIT_BLOCK.search(raw)
     body = _CREDIT_BLOCK.sub("", raw).strip()
+    if not has_affiliate(video, product):
+        # Nội dung tự do: không công khai tiếp thị, không bình luận chứa link
+        if not body:
+            body = f"{persona.opening} {video.topic or video.title} 👇".strip()
+        parts = [body, soft_cta(persona.page_name)]
+        if credit:
+            parts.append(credit.group(0).strip())
+        return {
+            "caption": "\n\n".join(parts),
+            "first_comment": "",
+            "has_link": False,
+            "affiliate": False,
+            "credits": credit.group(0).strip().removeprefix(CREDIT_PREFIX) if credit else "",
+            "disclosure": "",
+            "page_name": persona.page_name,
+        }
     if not body:
         body = f"{persona.opening} {persona.mascot_name} review nhanh {product.name} 👇".strip()
     link = product.aff_link
@@ -305,6 +463,7 @@ def post_draft(
         "caption": "\n\n".join(parts),
         "first_comment": f"{first_comment}\n{DISCLOSURE}",
         "has_link": bool(link),
+        "affiliate": True,
         "credits": credit.group(0).strip().removeprefix(CREDIT_PREFIX) if credit else "",
         "disclosure": DISCLOSURE,
         "page_name": persona.page_name,

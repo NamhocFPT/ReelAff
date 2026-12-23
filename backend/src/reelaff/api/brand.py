@@ -49,8 +49,13 @@ class ChannelIn(BaseModel):
     pillars: list[str] = Field(min_length=1, max_length=8)
     default_voice: str = ""
     target_seconds: int = Field(default=18, ge=15, le=45)
+    # bạn diễn thứ hai trong cảnh thoại (video nội dung tự do)
+    friend_name: str = Field(default="Mây", min_length=1, max_length=20)
+    friend_color: str = Field(default="#7CC6FE", pattern=r"^#[0-9a-fA-F]{6}$")
 
-    @field_validator("page_name", "mascot_name", "tone", "audience", "opening", "closing")
+    @field_validator(
+        "page_name", "mascot_name", "tone", "audience", "opening", "closing", "friend_name"
+    )
     @classmethod
     def _strip(cls, v: str) -> str:
         return v.strip()
@@ -129,6 +134,8 @@ def channel_out(kit: BrandKit) -> dict:
         "pillars": pillars_of(kit),
         "default_voice": kit.default_voice,
         "target_seconds": kit.target_seconds,
+        "friend_name": kit.friend_name,
+        "friend_color": kit.friend_color,
         "saved": kit.id is not None,
     }
 
@@ -172,6 +179,8 @@ def save_channel(
         "avoid_words",
         "default_voice",
         "target_seconds",
+        "friend_name",
+        "friend_color",
     ):
         setattr(kit, name, getattr(body, name))
     kit.pillars_json = json.dumps(body.pillars, ensure_ascii=False)
