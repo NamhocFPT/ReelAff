@@ -1,13 +1,11 @@
 """Ý tưởng, video, hàng chờ duyệt — chỉ dữ liệu thuộc tài khoản đang đăng nhập."""
 
-import json
-
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from reelaff.api.deps import current_user, get_session
-from reelaff.models import Idea, Product, User, Video, VideoStatus
+from reelaff.models import Product, User, Video, VideoStatus
 from reelaff.tts.engine import PRESET_VOICES
 
 router = APIRouter(prefix="/api", tags=["content"])
@@ -35,27 +33,6 @@ def user_videos(session: Session, user: User) -> list[Video]:
 @router.get("/voices")
 def voices() -> list[str]:
     return list(PRESET_VOICES)
-
-
-@router.get("/ideas")
-def list_ideas(
-    user: User = Depends(current_user), session: Session = Depends(get_session)
-) -> list[dict]:
-    names = _product_names(session, user)
-    stmt = select(Idea).where(Idea.product_id.in_(list(names) or [-1])).order_by(Idea.id.desc())
-    return [
-        {
-            "id": i.id,
-            "product_id": i.product_id,
-            "product_name": names.get(i.product_id, ""),
-            "hook": i.hook,
-            "angle": i.angle,
-            "lines": json.loads(i.script_json or "[]"),
-            "caption": i.caption,
-            "created_at": i.created_at,
-        }
-        for i in session.exec(stmt).all()
-    ]
 
 
 def _video_out(v: Video, names: dict[int, str]) -> dict:

@@ -108,6 +108,14 @@ class Idea(SQLModel, table=True):
     angle: str
     script_json: str  # JSON: list[str] các câu thoại
     caption: str = ""
+    # Ý tưởng do "Vẹt lên ý tưởng" tạo: chủ đề (pillar) của kênh, vì sao có thể bán được,
+    # chuỗi mẫu cảnh gợi ý, các chỗ người dùng PHẢI điền trải nghiệm thật.
+    pillar: str = Field(default="", index=True)
+    why: str = ""
+    templates_json: str = "[]"
+    slots_json: str = "[]"
+    status: str = Field(default="new", index=True)  # new | used | skipped
+    source: str = "claude"  # claude | rules (mẫu có sẵn, chưa dùng AI)
     created_at: datetime = Field(default_factory=utcnow)
 
 
@@ -201,6 +209,7 @@ class IntegrationProvider(StrEnum):
     SHOPEE = "shopee"
     PEXELS = "pexels"  # kho video/ảnh miễn phí (chỉ cần API key)
     PIXABAY = "pixabay"
+    ANTHROPIC = "anthropic"  # khoá Claude để Vẹt lên ý tưởng / viết kịch bản (chỉ cần API key)
 
 
 class Integration(SQLModel, table=True):
@@ -253,14 +262,26 @@ class Conversion(SQLModel, table=True):
 
 
 class BrandKit(SQLModel, table=True):
-    """Bộ nhận diện theo tài khoản: tên + màu linh vật vẹt dùng trong mọi video."""
+    """Bộ nhận diện + hồ sơ kênh theo tài khoản: linh vật vẹt và giọng văn của Fanpage."""
 
     id: int | None = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="user.id", unique=True, index=True)
-    mascot_name: str = "Vẹt Vàng"
+    mascot_name: str = "Vẹt"
     color: str = "#FAD85D"
     accent: str = "#2BB673"
     show_mascot: bool = True
+    # Hồ sơ kênh (Fanpage): AI viết ý tưởng / kịch bản theo các thông tin này
+    page_name: str = "Vẹt Biết Hết"
+    tone: str = "Hóm hỉnh, nói thẳng, câu ngắn; ra vẻ “biết hết” nhưng luôn trung thực"
+    audience: str = "Người trẻ 18–35 mua sắm online, thích đồ tiện, giá hợp lý"
+    opening: str = "Vẹt biết hết nè!"
+    closing: str = "Link Vẹt để ở bình luận đầu tiên nha!"
+    avoid_words: str = "rẻ nhất, tốt nhất, cam kết, 100%, chữa khỏi"
+    pillars_json: str = (
+        '["Vẹt soi giá", "Vẹt so sánh", "Vẹt mách mẹo", "Top 3 Vẹt chọn", "Đừng mua nếu…"]'
+    )
+    default_voice: str = ""  # trống = giọng mặc định của hệ thống
+    target_seconds: int = 18
     updated_at: datetime = Field(default_factory=utcnow)
 
 

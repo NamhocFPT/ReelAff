@@ -1,4 +1,4 @@
-"""Gắn khoá API theo tài khoản: Facebook Fanpage, Shopee Affiliate, Pexels, Pixabay.
+"""Gắn khoá API theo tài khoản: Facebook Fanpage, Shopee Affiliate, Pexels, Pixabay, Claude.
 
 Secret/token được mã hoá (Fernet) trước khi lưu và KHÔNG BAO GIỜ trả về giao diện —
 chỉ trả giá trị đã che (••••1234) và kết quả kiểm tra kết nối gần nhất.
@@ -13,14 +13,21 @@ from pydantic import BaseModel, Field, field_validator
 from sqlmodel import Session, select
 
 from reelaff.api.deps import AppContext, ctx, current_user, get_session, load_credentials
-from reelaff.integrations_check import CheckResult, check_facebook, check_shopee, check_stock
+from reelaff.integrations_check import (
+    CheckResult,
+    check_anthropic,
+    check_facebook,
+    check_shopee,
+    check_stock,
+)
 from reelaff.models import Integration, IntegrationProvider, User, utcnow
 from reelaff.security import mask
 
 router = APIRouter(prefix="/api/integrations", tags=["integrations"])
 
 
-KEY_ONLY = (IntegrationProvider.PEXELS, IntegrationProvider.PIXABAY)  # chỉ cần API key
+# chỉ cần API key (không có ID)
+KEY_ONLY = (IntegrationProvider.PEXELS, IntegrationProvider.PIXABAY, IntegrationProvider.ANTHROPIC)
 
 
 class CredentialsIn(BaseModel):
@@ -153,6 +160,8 @@ def run_check(
     c: AppContext, provider: IntegrationProvider, public_id: str, secret: str
 ) -> CheckResult:
     """Gọi API thật một lần (nhẹ nhất có thể)."""
+    if provider == IntegrationProvider.ANTHROPIC:
+        return check_anthropic(c.claude_factory(secret))
     http = c.http_factory()
     if provider in KEY_ONLY:
         return check_stock(http, provider.value, secret)

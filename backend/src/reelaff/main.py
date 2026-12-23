@@ -18,6 +18,7 @@ from reelaff.api import (
     brand,
     catalog,
     content,
+    ideas,
     integrations,
     reports,
     shopee,
@@ -51,28 +52,57 @@ def default_http_client() -> httpx.Client:
     return httpx.Client(timeout=30, verify=ctx)
 
 
-def default_splitter_factory(settings: Settings):
-    """Claude chia cảnh khi có ANTHROPIC_API_KEY; không có thì trả None (chia bằng luật)."""
+def default_claude_factory():
+    """Client Claude (SDK chính thức) dùng kho chứng chỉ của hệ điều hành (như httpx ở trên).
 
-    def make():
-        if not settings.anthropic_api_key:
+    SDK `anthropic` 2.x chạy trên `httpx2`, nên client HTTP truyền vào phải là `httpx2.Client`.
+    """
+
+    def make(api_key: str):
+        import anthropic
+        import httpx2
+
+        ctx = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        return anthropic.Anthropic(
+            api_key=api_key,
+            http_client=httpx2.Client(verify=ctx, timeout=600),
+            max_retries=2,
+        )
+
+    return make
+
+
+def default_splitter_factory(settings: Settings):
+    """Claude chia cảnh khi tài khoản có khoá Claude; không có thì None (chia bằng luật)."""
+
+    def make(client=None):
+        if client is None:
             return None
         from reelaff.storyboard.split import ClaudeSceneSplitter
 
-        return ClaudeSceneSplitter(api_key=settings.anthropic_api_key, model=settings.claude_model)
+        return ClaudeSceneSplitter(client=client, model=settings.claude_model)
 
     return make
 
 
 def default_keyword_factory(settings: Settings):
-    def make():
-        if not settings.anthropic_api_key:
+    def make(client=None):
+        if client is None:
             return None
         from reelaff.stock.keywords import ClaudeKeywordSuggester
 
-        return ClaudeKeywordSuggester(
-            api_key=settings.anthropic_api_key, model=settings.claude_model
-        )
+        return ClaudeKeywordSuggester(client=client, model=settings.claude_model)
+
+    return make
+
+
+def default_ideator_factory(settings: Settings):
+    def make(client=None):
+        if client is None:
+            return None
+        from reelaff.ideas.ideator import ClaudeIdeator
+
+        return ClaudeIdeator(client=client, model=settings.claude_model)
 
     return make
 
@@ -96,6 +126,8 @@ def create_app(
     splitter_factory=None,
     run_worker: bool | None = None,
     keyword_suggester_factory=None,
+    claude_factory=None,
+    ideator_factory=None,
 ) -> FastAPI:
     settings = settings or get_settings()
     engine = make_engine(settings.database_url)
@@ -141,6 +173,8 @@ def create_app(
         box=SecretBox(key),
         limiter=LoginRateLimiter(),
         http_factory=http_factory or default_http_client,
+        claude_factory=claude_factory or default_claude_factory(),
+        ideator_factory=ideator_factory or default_ideator_factory(settings),
         splitter_factory=splitter_factory or default_splitter_factory(settings),
         pipeline=pipeline,
         keyword_suggester_factory=keyword_suggester_factory or default_keyword_factory(settings),
@@ -150,7 +184,18 @@ def create_app(
     def health() -> dict:
         return {"status": "ok", "version": __version__}
 
-    for module in (auth, integrations, brand, catalog, shopee, content, reports, storyboard, stock):
+    for module in (
+        auth,
+        integrations,
+        brand,
+        catalog,
+        shopee,
+        content,
+        ideas,
+        reports,
+        storyboard,
+        stock,
+    ):
         app.include_router(module.router)
     return app
 

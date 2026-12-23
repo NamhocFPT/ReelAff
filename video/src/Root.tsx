@@ -15,7 +15,7 @@ export const sampleProps: ReviewNhanhProps = {
   productName: "Bình giữ nhiệt 500ml",
   productImage: "https://placehold.co/1080x1080/png?text=San+pham",
   price: 159000,
-  mascot: { name: "Vẹt Vàng", color: "#FAD85D", accent: "#2BB673", show: true },
+  mascot: { name: "Vẹt", color: "#FAD85D", accent: "#2BB673", show: true },
   scenes: [
     { template: "hook", caption: "Đá còn sau 24 giờ?", narration: "Đá vẫn còn sau hai mươi bốn giờ?", duration: 3 },
     { template: "van_de", caption: "Nước nóng hết", narration: "Mang nước đi làm, tới nơi đã nóng hết.", icon: "😩", duration: 3.5 },

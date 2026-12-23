@@ -8,7 +8,14 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
-from reelaff.api.deps import AppContext, ctx, current_user, get_session, load_credentials
+from reelaff.api.deps import (
+    AppContext,
+    claude_client,
+    ctx,
+    current_user,
+    get_session,
+    load_credentials,
+)
 from reelaff.api.storyboard import (
     _back_to_draft,
     _reset_preview,
@@ -107,7 +114,11 @@ def scene_keywords(
 ) -> dict:
     scene, video = owned_scene(session, user, scene_id)
     product = owned_video(session, user, video.id)[1]
-    suggester = c.keyword_suggester_factory() if c.keyword_suggester_factory else None
+    suggester = (
+        c.keyword_suggester_factory(claude_client(session, c, user))
+        if c.keyword_suggester_factory
+        else None
+    )
     words, source = suggest_keywords(scene.visual, scene.narration, product.name, suggester)
     return {"keywords": words, "source": source}
 

@@ -267,3 +267,69 @@ def check_stock(http: httpx.Client, provider: str, api_key: str) -> CheckResult:
             {"label": "Thời gian phản hồi", "value": f"{ms} ms"},
         ],
     )
+
+
+def check_anthropic(client) -> CheckResult:
+    """Thử khoá Claude bằng một lệnh miễn phí (liệt kê model) qua SDK chính thức."""
+    import anthropic
+
+    start = time.perf_counter()
+    try:
+        page = client.models.list(limit=1)
+        first = next(iter(page.data), None)
+    except anthropic.AuthenticationError as e:
+        return CheckResult(
+            False,
+            "error",
+            "Claude từ chối khoá API",
+            "Kiểm tra lại khoá (bắt đầu bằng sk-ant-, không thừa dấu cách). "
+            "Tạo khoá ở platform.claude.com → API keys.",
+            "invalid_key",
+            str(e),
+            _ms(start),
+        )
+    except anthropic.PermissionDeniedError as e:
+        return CheckResult(
+            False,
+            "error",
+            "Khoá Claude không có quyền dùng API",
+            "Kiểm tra workspace của khoá trong Claude Console.",
+            "permission_denied",
+            str(e),
+            _ms(start),
+        )
+    except anthropic.RateLimitError as e:
+        return CheckResult(
+            True,
+            "warning",
+            "Khoá Claude hợp lệ nhưng đang bị giới hạn tốc độ",
+            "Thử lại sau ít phút.",
+            "rate_limited",
+            str(e),
+            _ms(start),
+        )
+    except anthropic.APIConnectionError as e:
+        return CheckResult(
+            False,
+            "error",
+            "Không kết nối được tới Claude",
+            "Kiểm tra mạng / tường lửa, rồi thử lại.",
+            "network",
+            str(e),
+            _ms(start),
+        )
+    except anthropic.APIStatusError as e:
+        return CheckResult(
+            False,
+            "error",
+            f"Claude báo lỗi {e.status_code}",
+            "Thử lại sau ít phút.",
+            "api_error",
+            str(e),
+            _ms(start),
+        )
+    ms = _ms(start)
+    details = [{"label": "Thời gian phản hồi", "value": f"{ms} ms"}]
+    if first is not None:
+        details.insert(0, {"label": "Model khả dụng", "value": getattr(first, "id", "")})
+    return CheckResult(True, "ok", "Kết nối Claude thành công", latency_ms=ms, details=details)

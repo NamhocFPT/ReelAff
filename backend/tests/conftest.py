@@ -110,13 +110,34 @@ def splitter_box():
     return {"splitter": None}
 
 
+def claude_factory_for(upstream):
+    """Client Claude thật (SDK) nhưng mọi request đi vào FakeUpstream (SDK dùng httpx2)."""
+    import anthropic
+    import httpx2
+
+    def bridge(req: "httpx2.Request") -> "httpx2.Response":
+        res = upstream.handle(
+            httpx.Request(req.method, str(req.url), headers=dict(req.headers), content=req.read())
+        )
+        return httpx2.Response(res.status_code, headers=dict(res.headers), content=res.content)
+
+    def make(api_key: str):
+        transport = httpx2.MockTransport(bridge)
+        return anthropic.Anthropic(
+            api_key=api_key, http_client=httpx2.Client(transport=transport), max_retries=0
+        )
+
+    return make
+
+
 @pytest.fixture
 def client(settings, upstream, pipeline, splitter_box):
     app = create_app(
         settings,
         http_factory=lambda: httpx.Client(transport=httpx.MockTransport(upstream.handle)),
+        claude_factory=claude_factory_for(upstream),
         pipeline=pipeline,
-        splitter_factory=lambda: splitter_box["splitter"],
+        splitter_factory=lambda client=None: splitter_box["splitter"],
         run_worker=False,
     )
     with TestClient(app) as c:

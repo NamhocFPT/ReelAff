@@ -30,6 +30,10 @@ class AppContext:
     pipeline: object | None = None
     # Gợi ý từ khoá cảnh nền bằng Claude (None -> bảng từ cố định)
     keyword_suggester_factory: Callable[[], object | None] | None = None
+    # Claude: tạo client từ khoá API của người dùng (test thay bằng client giả)
+    claude_factory: Callable[[str], object] | None = None
+    # Vẹt lên ý tưởng / viết kịch bản: nhận client Claude (hoặc None) -> ideator hoặc None
+    ideator_factory: Callable[[object | None], object | None] | None = None
 
 
 def ctx(request: Request) -> AppContext:
@@ -85,7 +89,17 @@ def load_credentials(
         return Credentials(s.shopee_app_id, s.shopee_secret, "env")
     if provider == IntegrationProvider.FACEBOOK and s.fb_page_id and s.fb_page_token:
         return Credentials(s.fb_page_id, s.fb_page_token, "env")
+    if provider == IntegrationProvider.ANTHROPIC and s.anthropic_api_key:
+        return Credentials("", s.anthropic_api_key, "env")
     return None
+
+
+def claude_client(session: Session, c: AppContext, user: User):
+    """Client Claude dùng khoá của tài khoản (hoặc .env khi dev). None khi chưa có khoá."""
+    creds = load_credentials(session, c, user, IntegrationProvider.ANTHROPIC)
+    if not creds or not c.claude_factory:
+        return None
+    return c.claude_factory(creds.secret)
 
 
 NOT_CONNECTED = {
@@ -95,6 +109,7 @@ NOT_CONNECTED = {
     IntegrationProvider.FACEBOOK: "Chưa kết nối Fanpage. Vào Cài đặt để nhập Page ID và token.",
     IntegrationProvider.PEXELS: "Chưa có API key Pexels. Vào Cài đặt → Kho cảnh nền để nhập.",
     IntegrationProvider.PIXABAY: "Chưa có API key Pixabay. Vào Cài đặt → Kho cảnh nền để nhập.",
+    IntegrationProvider.ANTHROPIC: "Chưa có khoá Claude. Vào Cài đặt → AI viết nội dung để nhập.",
 }
 
 

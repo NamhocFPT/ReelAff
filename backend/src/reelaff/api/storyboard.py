@@ -7,11 +7,14 @@ import unicodedata
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
-from sqlmodel import Session
+from sqlmodel import Session, select
 
-from reelaff.api.deps import AppContext, ctx, current_user, get_session
+from reelaff.api.deps import AppContext, claude_client, ctx, current_user, get_session
+from reelaff.ideas.content import SLOT
 from reelaff.jobs.queue import JobQueue
 from reelaff.models import (
+    BrandKit,
+    Idea,
     MascotPose,
     Product,
     Scene,
@@ -46,6 +49,7 @@ from reelaff.storyboard.split import (
     clean_bullets,
     estimate_duration,
     split_script,
+    strip_links,
 )
 from reelaff.tts.engine import PRESET_VOICES
 
@@ -65,6 +69,18 @@ class CreateVideoIn(BaseModel):
     voice: str | None = None
     aspect: str = "9:16"
     title: str | None = Field(default=None, max_length=120)
+    idea_id: int | None = None  # tạo từ ý tưởng "Vẹt lên ý tưởng"
+    caption: str | None = Field(default=None, max_length=1000)  # caption nháp (không link)
+
+    @field_validator("script")
+    @classmethod
+    def _no_slots(cls, v: str) -> str:
+        if SLOT.search(v):
+            raise ValueError(
+                "Kịch bản còn chỗ [trong ngoặc vuông]: điền trải nghiệm thật của bạn "
+                "hoặc bỏ các chỗ đó trước khi chia cảnh"
+            )
+        return v
 
     @field_validator("aspect")
     @classmethod
@@ -340,8 +356,8 @@ def storyboard_out(session: Session, video: Video, product: Product) -> dict:
     }
 
 
-def _splitter(c: AppContext):
-    return c.splitter_factory() if c.splitter_factory else None
+def _splitter(c: AppContext, session: Session, user: User):
+    return c.splitter_factory(claude_client(session, c, user)) if c.splitter_factory else None
 
 
 # ---------- Tạo / chia lại ----------
@@ -357,10 +373,14 @@ def create_video(
     product = session.get(Product, body.product_id)
     if product is None or product.user_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy sản phẩm đã lưu")
-    voice = body.voice or c.settings.default_voice
+    idea = session.get(Idea, body.idea_id) if body.idea_id else None
+    if body.idea_id and (idea is None or idea.product_id != product.id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy ý tưởng của sản phẩm này")
+    kit = session.exec(select(BrandKit).where(BrandKit.user_id == user.id)).first()
+    voice = body.voice or (kit.default_voice if kit else "") or c.settings.default_voice
     if voice not in PRESET_VOICES:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Chỉ dùng giọng preset VieNeu")
-    drafts, source = split_script(body.script, product.name, _splitter(c))
+    drafts, source = split_script(body.script, product.name, _splitter(c, session, user))
     if not drafts:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Kịch bản chưa có câu nào")
     video = Video(
@@ -370,7 +390,16 @@ def create_video(
         aspect=body.aspect,
         script_text=body.script,
         split_source=source,
+        idea_id=idea.id if idea else None,
+        # bỏ link từng dòng nhưng giữ xuống dòng (caption + hashtag)
+        caption="\n".join(strip_links(x) for x in (body.caption or "").split("\n")).strip(),
     )
+    if idea:
+        idea.status = "used"
+        idea.script_json = json.dumps(
+            [x for x in body.script.splitlines() if x.strip()], ensure_ascii=False
+        )
+        session.add(idea)
     session.add(video)
     session.commit()
     session.refresh(video)
@@ -391,7 +420,7 @@ def resplit(
     video, product = owned_video(session, user, video_id)
     for s in ensure_editable(session, video):
         session.delete(s)
-    drafts, source = split_script(body.script, product.name, _splitter(c))
+    drafts, source = split_script(body.script, product.name, _splitter(c, session, user))
     for i, d in enumerate(drafts):
         session.add(_scene_from_draft(video.id, i, d))
     video.script_text, video.split_source = body.script, source

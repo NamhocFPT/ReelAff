@@ -200,7 +200,7 @@ def test_brand_kit_per_user_and_used_in_render(auth_client, product_id, renderer
     from tests.conftest import register
 
     assert auth_client.get("/api/brand").json() == {
-        "mascot_name": "Vẹt Vàng",
+        "mascot_name": "Vẹt",
         "color": "#FAD85D",
         "accent": "#2BB673",
         "show_mascot": True,
@@ -229,7 +229,7 @@ def test_brand_kit_per_user_and_used_in_render(auth_client, product_id, renderer
     assert renderer.stills[-1]["price"] == 159000
     auth_client.post("/api/auth/logout")
     register(auth_client, email="binh@example.com", name="Bình")
-    assert auth_client.get("/api/brand").json()["mascot_name"] == "Vẹt Vàng"
+    assert auth_client.get("/api/brand").json()["mascot_name"] == "Vẹt"
 
 
 # ---------- Khoá Pexels / Pixabay ----------

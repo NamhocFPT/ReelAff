@@ -37,7 +37,7 @@ export const backgroundSchema = z.object({
 });
 
 export const mascotSchema = z.object({
-  name: z.string().max(40).default("Vẹt Vàng"),
+  name: z.string().max(40).default("Vẹt"),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#FAD85D"),
   accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#2BB673"),
   show: z.boolean().default(true),
