@@ -132,13 +132,20 @@ def onboarding(
 
     has_video = bool(user_videos(session, user))
     items = [
-        ("account", "Tạo tài khoản", True, False, "/settings", "Bạn đã đăng nhập."),
+        (
+            "account",
+            "Tạo tài khoản",
+            True,
+            False,
+            "/settings?tab=account#profile",
+            "Bạn đã đăng nhập.",
+        ),
         (
             "channel",
             "Hồ sơ kênh",
             kit is not None,
             False,
-            "/settings#channel",
+            "/settings?tab=brand#channel",
             "Tên Fanpage, giọng văn, câu mở đầu / kết, chủ đề: AI viết theo các thông tin này.",
         ),
         (
@@ -146,7 +153,7 @@ def onboarding(
             "Bộ nhận diện",
             kit is not None,
             False,
-            "/settings#brand",
+            "/settings?tab=brand#brand-kit",
             "Màu và linh vật Vẹt dùng trong video.",
         ),
         (
@@ -154,7 +161,7 @@ def onboarding(
             "Kết nối Fanpage",
             connected(IntegrationProvider.FACEBOOK),
             False,
-            "/settings#facebook",
+            "/settings?tab=connections#facebook",
             "Bắt buộc để tự đăng Reels. Chưa kết nối thì video chỉ nằm trong hàng đợi, không đăng.",
         ),
         (
@@ -162,7 +169,7 @@ def onboarding(
             "Kết nối Shopee",
             connected(IntegrationProvider.SHOPEE),
             True,
-            "/settings#shopee",
+            "/settings?tab=connections#shopee",
             "Tuỳ chọn: tìm sản phẩm, tạo link tiếp thị, báo cáo hoa hồng.",
         ),
         (
@@ -170,7 +177,7 @@ def onboarding(
             "Khoá Claude",
             connected(IntegrationProvider.ANTHROPIC),
             True,
-            "/settings#anthropic",
+            "/settings?tab=connections#anthropic",
             "Tuỳ chọn: Vẹt viết ý tưởng / kịch bản bằng AI. Chưa có thì dùng mẫu có sẵn.",
         ),
         (
@@ -178,7 +185,7 @@ def onboarding(
             "Khoá Pexels / Pixabay",
             connected(IntegrationProvider.PEXELS) or connected(IntegrationProvider.PIXABAY),
             True,
-            "/settings#stock",
+            "/settings?tab=video#pexels",
             "Tuỳ chọn: video/ảnh nền miễn phí cho từng cảnh.",
         ),
         (

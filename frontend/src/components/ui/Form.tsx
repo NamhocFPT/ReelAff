@@ -3,10 +3,10 @@
 import { Eye, EyeOff } from "lucide-react";
 import { useId, useState, type InputHTMLAttributes, type ReactNode } from "react";
 
-type InputProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode };
+type InputProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode; error?: string | null };
 
 /** Ô nhập có nhãn. Với type="password" có nút con mắt để hiện/ẩn nội dung đã gõ. */
-export function TextField({ label, hint, className = "", type, ...props }: InputProps) {
+export function TextField({ label, hint, error, className = "", type, ...props }: InputProps) {
   const id = useId();
   const isPassword = type === "password";
   const [visible, setVisible] = useState(false);
@@ -19,8 +19,10 @@ export function TextField({ label, hint, className = "", type, ...props }: Input
         <input
           id={id}
           type={isPassword && visible ? "text" : type}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-err` : hint ? `${id}-hint` : undefined}
           {...props}
-          className={`w-full rounded-2xl border border-transparent bg-surface-2 px-4 py-3 text-sm text-text outline-none transition placeholder:text-muted/70 focus:border-primary/60 ${
+          className={`w-full rounded-2xl border ${error ? "border-danger/70" : "border-transparent"} bg-surface-2 px-4 py-3 text-sm text-text outline-none transition placeholder:text-muted/70 focus:border-primary/60 ${
             isPassword ? "pr-12" : ""
           }`}
         />
@@ -38,7 +40,16 @@ export function TextField({ label, hint, className = "", type, ...props }: Input
           </button>
         )}
       </div>
-      {hint && <p className="mt-1.5 text-xs text-muted">{hint}</p>}
+      {error && (
+        <p id={`${id}-err`} className="mt-1.5 text-xs text-danger">
+          {error}
+        </p>
+      )}
+      {hint && (
+        <p id={`${id}-hint`} className="mt-1.5 text-xs text-muted">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }

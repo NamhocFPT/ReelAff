@@ -166,7 +166,7 @@ describe("ConnectionBanner", () => {
       </ConnectionsProvider>,
     );
     expect(await screen.findByText(/đang lỗi kết nối/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Mở Cài đặt" })).toHaveAttribute("href", "/settings");
+    expect(screen.getByRole("link", { name: "Mở Cài đặt" })).toHaveAttribute("href", "/settings?tab=connections");
   });
 });
 

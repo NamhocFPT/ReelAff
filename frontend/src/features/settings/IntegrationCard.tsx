@@ -15,13 +15,14 @@ import type { CheckResult, Integration, Provider } from "@/lib/types";
 
 export const PROVIDER_COPY: Record<
   Provider,
-  { title: string; subtitle: string; idLabel: string; secretLabel: string; help: string; keyOnly?: boolean }
+  { title: string; subtitle: string; idLabel: string; secretLabel: string; help: string; helpUrl: string; keyOnly?: boolean }
 > = {
   shopee: {
     title: "Shopee Affiliate",
     subtitle: "Tìm sản phẩm, tạo link aff kèm Sub ID và lấy báo cáo hoa hồng.",
     idLabel: "App ID",
     secretLabel: "Secret",
+    helpUrl: "https://affiliate.shopee.vn",
     help: "Lấy ở affiliate.shopee.vn → Open API sau khi tài khoản được duyệt.",
   },
   facebook: {
@@ -29,6 +30,7 @@ export const PROVIDER_COPY: Record<
     subtitle: "Đăng Reels lên Fanpage qua Graph API, chỉ sau khi video được duyệt.",
     idLabel: "Page ID",
     secretLabel: "Page access token",
+    helpUrl: "https://developers.facebook.com/tools/explorer/",
     help: "Token cần quyền pages_manage_posts, pages_read_engagement, pages_show_list.",
   },
   pexels: {
@@ -36,6 +38,7 @@ export const PROVIDER_COPY: Record<
     subtitle: "Kho video/ảnh miễn phí làm cảnh nền phía sau mẫu cảnh.",
     idLabel: "",
     secretLabel: "API key",
+    helpUrl: "https://www.pexels.com/api/",
     help: "Lấy miễn phí ở pexels.com/api → đăng nhập → Your API Key.",
     keyOnly: true,
   },
@@ -44,6 +47,7 @@ export const PROVIDER_COPY: Record<
     subtitle: "Kho video/ảnh miễn phí thứ hai, dùng khi Pexels không có cảnh hợp.",
     idLabel: "",
     secretLabel: "API key",
+    helpUrl: "https://pixabay.com/api/docs/",
     help: "Lấy miễn phí ở pixabay.com/api/docs (đăng nhập, key nằm ở mục Parameters).",
     keyOnly: true,
   },
@@ -52,6 +56,7 @@ export const PROVIDER_COPY: Record<
     subtitle: "Để Vẹt lên ý tưởng, viết kịch bản và chia cảnh bằng AI.",
     idLabel: "",
     secretLabel: "API key",
+    helpUrl: "https://platform.claude.com/settings/keys",
     help: "Tạo ở platform.claude.com → API keys (khoá bắt đầu bằng sk-ant-). Tính phí theo token trên tài khoản Anthropic của bạn.",
     keyOnly: true,
   },
@@ -273,7 +278,11 @@ export function IntegrationCard({
               autoComplete="new-password"
               hint={
                 <>
-                  {copy.help} <ShieldCheck size={12} className="inline text-green" /> Khoá được kiểm tra trước khi
+                  {copy.help}{" "}
+                  <a href={copy.helpUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                    Mở trang lấy khoá ↗
+                  </a>{" "}
+                  <ShieldCheck size={12} className="inline text-green" /> Khoá được kiểm tra trước khi
                   lưu, mã hoá trên máy và không hiển thị lại.
                 </>
               }

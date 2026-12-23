@@ -87,7 +87,7 @@ describe("Trang Ý tưởng", () => {
     expect(within(card).getByText("Bạn dùng nó vào việc gì?")).toBeInTheDocument();
     const banner = screen.getByRole("status");
     expect(banner).toHaveTextContent("Mẫu có sẵn (chưa dùng AI)");
-    expect(within(banner).getByRole("link", { name: /Thêm khoá Claude/ })).toHaveAttribute("href", "/settings#ai");
+    expect(within(banner).getByRole("link", { name: /Thêm khoá Claude/ })).toHaveAttribute("href", "/settings?tab=connections#anthropic");
     const body = JSON.parse(String(fetch.mock.calls.find(([u, i]) => String(u).endsWith("/api/products/1/ideas") && i?.method === "POST")![1]!.body));
     expect(body).toEqual({ count: 5 });
   });

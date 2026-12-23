@@ -32,7 +32,7 @@ function ConnectBanner({ connections }: { connections: DashboardData["connection
         ))}
       </div>
       <Link
-        href="/settings"
+        href="/settings?tab=connections"
         className="rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-accent transition hover:brightness-95"
       >
         Kết nối trong Cài đặt

@@ -114,7 +114,7 @@ describe("Cảnh nền", () => {
     );
     renderCard();
     await userEvent.click(screen.getByRole("button", { name: /Chọn cảnh nền/ }));
-    expect(await screen.findByRole("link", { name: /Kho cảnh nền/ })).toHaveAttribute("href", "/settings");
+    expect(await screen.findByRole("link", { name: /Cài đặt → Video/ })).toHaveAttribute("href", "/settings?tab=video#pexels");
   });
 
   it("tự tìm theo từ khoá gợi ý rồi chọn một video", async () => {

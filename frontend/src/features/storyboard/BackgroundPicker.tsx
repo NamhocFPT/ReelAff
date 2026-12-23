@@ -91,8 +91,8 @@ export function BackgroundPicker({
       {providers?.length === 0 && (
         <p role="status" className="rounded-xl bg-amber/10 px-3 py-2 text-sm">
           Chưa có API key Pexels hoặc Pixabay (miễn phí).{" "}
-          <Link href="/settings" className="font-semibold underline">
-            Vào Cài đặt → Kho cảnh nền
+          <Link href="/settings?tab=video#pexels" className="font-semibold underline">
+            Vào Cài đặt → Video
           </Link>{" "}
           để nhập.
         </p>

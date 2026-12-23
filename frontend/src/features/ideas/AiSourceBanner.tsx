@@ -17,7 +17,7 @@ export function AiSourceBanner({ source, error }: { source: ContentSource; error
       <p className="text-muted">
         {error ? `${error} ` : ""}
         Điền từ thông tin sản phẩm và hồ sơ kênh.{" "}
-        <Link href="/settings#ai" className="text-primary hover:underline">
+        <Link href="/settings?tab=connections#anthropic" className="text-primary hover:underline">
           Thêm khoá Claude trong Cài đặt
         </Link>{" "}
         để Vẹt tự viết ý tưởng sáng tạo hơn.

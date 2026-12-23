@@ -281,7 +281,7 @@ export function QueueView({ load = api.queue, focus }: { load?: () => Promise<Qu
           <p className="min-w-[220px] flex-1">
             <b>Chưa kết nối Fanpage.</b> Bạn vẫn duyệt và lên lịch được, nhưng tới giờ video sẽ ở trạng thái “Chờ kết nối Fanpage”, không có gì được đăng.
           </p>
-          <Link href="/settings#facebook" className={primary}>
+          <Link href="/settings?tab=connections#facebook" className={primary}>
             Kết nối Fanpage
           </Link>
         </div>

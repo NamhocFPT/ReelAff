@@ -9,12 +9,12 @@ import { HELP, STEP_ORDER, WHO } from "@/features/workflow/steps";
 import { StepHelpPanel } from "@/features/workflow/VideoStepper";
 
 const SETUP = [
-  { label: "Hồ sơ kênh", href: "/settings#channel", text: "Tên Fanpage, giọng văn, câu mở đầu và kết quen thuộc, các chủ đề chính. AI viết theo hồ sơ này." },
-  { label: "Bộ nhận diện", href: "/settings#brand", text: "Màu chủ đạo và linh vật Vẹt dùng trong mọi video." },
-  { label: "Kết nối Fanpage (bắt buộc để tự đăng)", href: "/settings#facebook", text: "Page ID + Page Access Token lấy từ developers.facebook.com. Chưa kết nối thì video chỉ nằm trong hàng đợi." },
-  { label: "Shopee (tuỳ chọn)", href: "/settings#shopee", text: "Khoá Shopee Affiliate Open API: tìm sản phẩm, tạo link tiếp thị, báo cáo hoa hồng." },
-  { label: "Claude (tuỳ chọn)", href: "/settings#anthropic", text: "Khoá Claude để Vẹt lên ý tưởng và viết kịch bản bằng AI. Không có thì dùng mẫu có sẵn." },
-  { label: "Pexels / Pixabay (tuỳ chọn)", href: "/settings#stock", text: "Video và ảnh nền miễn phí cho từng cảnh, tự ghi tên tác giả." },
+  { label: "Hồ sơ kênh", href: "/settings?tab=brand#channel", text: "Tên Fanpage, giọng văn, câu mở đầu và kết quen thuộc, các chủ đề chính. AI viết theo hồ sơ này." },
+  { label: "Bộ nhận diện", href: "/settings?tab=brand#brand-kit", text: "Màu chủ đạo và linh vật Vẹt dùng trong mọi video." },
+  { label: "Kết nối Fanpage (bắt buộc để tự đăng)", href: "/settings?tab=connections#facebook", text: "Page ID + Page Access Token lấy từ developers.facebook.com. Chưa kết nối thì video chỉ nằm trong hàng đợi." },
+  { label: "Shopee (tuỳ chọn)", href: "/settings?tab=connections#shopee", text: "Khoá Shopee Affiliate Open API: tìm sản phẩm, tạo link tiếp thị, báo cáo hoa hồng." },
+  { label: "Claude (tuỳ chọn)", href: "/settings?tab=connections#anthropic", text: "Khoá Claude để Vẹt lên ý tưởng và viết kịch bản bằng AI. Không có thì dùng mẫu có sẵn." },
+  { label: "Pexels / Pixabay (tuỳ chọn)", href: "/settings?tab=video#pexels", text: "Video và ảnh nền miễn phí cho từng cảnh, tự ghi tên tác giả." },
 ];
 
 const RULES = [

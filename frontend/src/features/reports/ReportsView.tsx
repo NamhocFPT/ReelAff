@@ -98,7 +98,7 @@ export function ReportsView() {
             icon={BarChart3}
             title="Chưa kết nối Shopee Affiliate"
             description="Nhập App ID và Secret trong Cài đặt để lấy báo cáo hoa hồng."
-            action={{ href: "/settings", label: "Mở Cài đặt" }}
+            action={{ href: "/settings?tab=connections#shopee", label: "Mở Cài đặt" }}
           />
         ) : (
           <div className="flex flex-wrap items-center gap-3">

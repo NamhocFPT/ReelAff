@@ -55,6 +55,7 @@
 - [x] Tiến trình 8 bước trên mỗi video (Bạn làm / Tự động / Tự động, bạn kiểm tra), hướng dẫn từng bước, trang Hướng dẫn sử dụng, danh sách "Bắt đầu" ở Tổng quan
 - [x] Kho video: tab theo trạng thái, lọc/tìm/sắp xếp, nhân bản, lưu trữ, xoá (video đã đăng chỉ lưu trữ)
 - [ ] Kéo thả để đổi giờ trên lịch (hiện đổi giờ ở chế độ Danh sách)
+- [x] Trang Cài đặt: 6 nhóm, mức độ sẵn sàng, link thẳng tới mục, lưu từng phần + báo chưa lưu, tìm kiếm
 - [ ] Alembic migration
 
 ## Phase 4 — Báo cáo & tối ưu

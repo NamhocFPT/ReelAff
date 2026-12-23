@@ -19,7 +19,7 @@ describe("DashboardView", () => {
     expect(screen.getByRole("heading", { name: /Xin chào, An/ })).toBeInTheDocument();
     expect(screen.getAllByTestId("kpi-card")).toHaveLength(3);
     expect(screen.getByText("Chưa kết nối đủ tài khoản")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Kết nối trong Cài đặt" })).toHaveAttribute("href", "/settings");
+    expect(screen.getByRole("link", { name: "Kết nối trong Cài đặt" })).toHaveAttribute("href", "/settings?tab=connections");
     expect(screen.getByText("Chưa có đơn hàng")).toBeInTheDocument();
     expect(screen.getByText("Tuần này chưa đăng Reel nào")).toBeInTheDocument();
     expect(screen.getByText(/Chưa có video nào/)).toBeInTheDocument();

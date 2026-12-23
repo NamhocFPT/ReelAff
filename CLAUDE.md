@@ -88,7 +88,7 @@ frontend/src/
   app/(app)/           # các trang cần đăng nhập: / products ideas videos (Kho video) queue (Hàng đợi đăng) guide reports settings; review + schedule chuyển hướng về queue
   proxy.ts             # chặn trang khi chưa đăng nhập (Next 16: proxy thay middleware)
   components/          # layout (Sidebar, Topbar), ui (Card, KpiCard, DataTable...), charts
-  features/            # auth, brand (+ Hồ sơ kênh), dashboard, freeform (Tạo video tự do), ideas (Ý tưởng, ScriptComposer), library (Thư viện cảnh), videos (Kho video), queue (Hàng đợi đăng), workflow (thanh tiến trình + nội dung hướng dẫn từng bước), onboarding, guide, products, reports, settings, storyboard
+  features/            # auth, brand (+ Hồ sơ kênh), dashboard, freeform (Tạo video tự do), ideas (Ý tưởng, ScriptComposer), library (Thư viện cảnh), videos (Kho video), queue (Hàng đợi đăng), workflow (thanh tiến trình + nội dung hướng dẫn từng bước), onboarding, guide, products, reports, settings (sections.ts: nhóm + link sâu, dirty.tsx: báo chưa lưu), storyboard
   lib/api.ts           # lớp API client (gọi /api/* cùng origin) · lib/useApi.ts: hook tải dữ liệu
   test/fixtures.ts     # dữ liệu giả CHỈ dùng trong test
   styles/tokens.ts     # DESIGN TOKENS — nguồn duy nhất cho màu/spacing/chữ
