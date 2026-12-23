@@ -27,7 +27,10 @@
 - [ ] Hoàn thiện `ReviewNhanh` (nhạc nền royalty-free, hiệu ứng chuyển cảnh, logo Fanpage)
 - [ ] Template `SoSanh` (so sánh 2 sản phẩm)
 - [ ] Template `TopList` (top 3–5 sản phẩm)
-- [ ] Nhân vật/hình minh hoạ 2D dùng chung (asset có bản quyền)
+- [x] Linh vật 2D dùng chung: vẹt SVG tự vẽ, 8 tư thế, mấp máy mỏ theo lời đọc, màu theo Bộ nhận diện
+- [x] 6 mẫu cảnh: Mở đầu, Vấn đề, Sản phẩm, So sánh, Điểm nổi bật, Kêu gọi + trang Thư viện cảnh (Remotion Player)
+- [x] Cảnh nền Pexels / Pixabay (làm mờ phía sau mẫu cảnh, ghi công tác giả vào mô tả)
+- [ ] Thử cảnh nền với API key Pexels/Pixabay thật
 
 ## Phase 3 — Tích hợp API + hàng chờ duyệt
 
