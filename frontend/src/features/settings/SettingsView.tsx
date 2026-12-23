@@ -15,11 +15,13 @@ import { api, type ApiError } from "@/lib/api";
 import type { Integration } from "@/lib/types";
 
 import { BrandKitCard } from "@/features/brand/BrandKitCard";
+import { ChannelProfileCard } from "@/features/brand/ChannelProfileCard";
 
 import { IntegrationCard } from "./IntegrationCard";
 
 const CORE = ["shopee", "facebook"] as const;
 const STOCK = ["pexels", "pixabay"] as const;
+const AI = ["anthropic"] as const;
 
 const RULES = [
   "Chỉ đăng lên Fanpage qua Graph API (không đăng trang cá nhân/nhóm).",
@@ -193,6 +195,19 @@ export function SettingsView() {
       </section>
       <section aria-label="Bộ nhận diện">
         <BrandKitCard />
+      </section>
+      <section id="kenh" aria-label="Hồ sơ kênh" className="scroll-mt-24">
+        <ChannelProfileCard />
+      </section>
+      <section id="ai" aria-label="AI viết nội dung" className="scroll-mt-24 space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold">AI viết nội dung (không bắt buộc)</h2>
+          <p className="text-sm text-muted">
+            Có khoá Claude: Vẹt lên ý tưởng, viết kịch bản và chia cảnh bằng AI. Chưa có: dùng mẫu có sẵn. Phí tính theo
+            token trên tài khoản Anthropic của bạn.
+          </p>
+        </div>
+        {data && !error && <div className="stagger grid grid-cols-1 gap-6 xl:grid-cols-2">{cards(AI)}</div>}
       </section>
       <section aria-label="Kho cảnh nền" className="space-y-4">
         <div>

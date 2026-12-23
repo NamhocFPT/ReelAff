@@ -4,6 +4,11 @@
  */
 import type {
   BrandKit,
+  ChannelProfile,
+  IdeaStatus,
+  IdeasResult,
+  PostDraft,
+  ScriptsResult,
   CheckResponse,
   CheckResult,
   DashboardData,
@@ -186,13 +191,28 @@ export const api = {
 
   // Nội dung
   voices: () => request<string[]>("GET", "/api/voices"),
-  ideas: () => request<Idea[]>("GET", "/api/ideas"),
+  ideas: (f: { product_id?: number; status?: IdeaStatus } = {}) => request<Idea[]>("GET", `/api/ideas${qs(f)}`),
+  generateIdeas: (productId: number, count = 5) =>
+    request<IdeasResult>("POST", `/api/products/${productId}/ideas`, { count }),
+  setIdeaStatus: (id: number, status: IdeaStatus) => request<Idea>("PATCH", `/api/ideas/${id}`, { status }),
+  ideaScripts: (id: number) => request<ScriptsResult>("POST", `/api/ideas/${id}/scripts`),
+  suggestScripts: (productId: number, pillar: string) =>
+    request<ScriptsResult>("POST", `/api/products/${productId}/script-suggestions`, { pillar }),
+  postDraft: (videoId: number) => request<PostDraft>("GET", `/api/videos/${videoId}/post-draft`),
   videos: () => request<Video[]>("GET", "/api/videos"),
   approveVideo: (id: number, note?: string) => request<Video>("POST", `/api/videos/${id}/approve`, { note }),
   rejectVideo: (id: number, note?: string) => request<Video>("POST", `/api/videos/${id}/reject`, { note }),
 
   // Phân cảnh
-  createVideo: (b: { product_id: number; script: string; voice?: string; aspect?: Aspect; title?: string }) =>
+  createVideo: (b: {
+    product_id: number;
+    script: string;
+    voice?: string;
+    aspect?: Aspect;
+    title?: string;
+    idea_id?: number;
+    caption?: string;
+  }) =>
     request<Storyboard>("POST", "/api/videos", b),
   storyboard: (id: number) => request<Storyboard>("GET", `/api/videos/${id}/storyboard`),
   updateVideo: (id: number, b: { voice?: string; aspect?: Aspect }) =>
@@ -208,6 +228,22 @@ export const api = {
       color: b.color,
       accent: b.accent,
       show_mascot: b.show_mascot,
+    }),
+
+  // Hồ sơ kênh (Fanpage)
+  channel: () => request<ChannelProfile>("GET", "/api/brand/channel"),
+  saveChannel: (c: ChannelProfile) =>
+    request<ChannelProfile>("PUT", "/api/brand/channel", {
+      page_name: c.page_name,
+      mascot_name: c.mascot_name,
+      tone: c.tone,
+      audience: c.audience,
+      opening: c.opening,
+      closing: c.closing,
+      avoid_words: c.avoid_words,
+      pillars: c.pillars,
+      default_voice: c.default_voice,
+      target_seconds: c.target_seconds,
     }),
 
   // Cảnh nền Pexels / Pixabay

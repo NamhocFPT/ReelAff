@@ -179,3 +179,44 @@ export const product = (id: number, over: Partial<import("@/lib/types").Product>
   created_at: "2026-12-22T09:00:00Z",
   ...over,
 });
+
+/** fetch giả theo đường dẫn: { "POST /api/ideas/1/scripts": body | (init) => body }. Khớp tiền tố dài nhất. */
+export function routeFetch(routes: Record<string, unknown | ((init?: RequestInit) => unknown)>) {
+  const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const method = (init?.method ?? "GET").toUpperCase();
+    const url = String(input);
+    const key = Object.keys(routes)
+      .filter((k) => {
+        const [m, p] = k.split(" ");
+        return m === method && url.startsWith(p);
+      })
+      .sort((a, b) => b.length - a.length)[0];
+    if (!key) return new Response(JSON.stringify({ detail: `Không có route giả: ${method} ${url}` }), { status: 404 });
+    const r = routes[key];
+    const raw = typeof r === "function" ? (r as (i?: RequestInit) => unknown)(init) : r;
+    const wrapped = raw && typeof raw === "object" && "__status" in raw ? (raw as unknown as { __status: number; body: unknown }) : null;
+    const status = wrapped ? wrapped.__status : 200;
+    const body = wrapped ? wrapped.body : raw;
+    return new Response(JSON.stringify(body ?? null), { status, headers: { "Content-Type": "application/json" } });
+  });
+  vi.stubGlobal("fetch", fn);
+  return fn;
+}
+
+export const idea = (id: number, over: Partial<import("@/lib/types").Idea> = {}): import("@/lib/types").Idea => ({
+  id,
+  product_id: 1,
+  product_name: "Bình giữ nhiệt 500ml",
+  pillar: "Vẹt soi giá",
+  hook: `Hook ${id}: 159.000đ có đáng không?`,
+  angle: "Soi xem nhận được gì với giá này",
+  why: "Người xem tò mò về giá",
+  templates: ["hook", "san_pham", "cta"],
+  slots: ["Bạn dùng nó vào việc gì?"],
+  lines: [],
+  caption: "",
+  status: "new",
+  source: "rules",
+  created_at: "2026-12-23T03:00:00Z",
+  ...over,
+});

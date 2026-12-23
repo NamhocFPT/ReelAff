@@ -7,6 +7,9 @@ import { mockFetch, scene, storyboard } from "@/test/fixtures";
 
 import { StoryboardView } from "./StoryboardView";
 
+// Nháp bài đăng có test riêng; ở đây bỏ qua để không lấy mất phản hồi giả của fetch.
+vi.mock("./PostDraftCard", () => ({ PostDraftCard: () => null }));
+
 afterEach(() => vi.unstubAllGlobals());
 
 const view = () =>

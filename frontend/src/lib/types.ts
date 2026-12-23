@@ -20,7 +20,9 @@ export interface User {
 export type CoreProvider = "facebook" | "shopee";
 /** Kho cảnh nền miễn phí: chỉ cần API key (không có ID). */
 export type StockProvider = "pexels" | "pixabay";
-export type Provider = CoreProvider | StockProvider;
+/** Claude (Anthropic): khoá để Vẹt lên ý tưởng / viết kịch bản. */
+export type AiProvider = "anthropic";
+export type Provider = CoreProvider | StockProvider | AiProvider;
 
 export type CheckStatus = "ok" | "warning" | "error";
 
@@ -118,15 +120,74 @@ export interface ManualProductInput {
   description?: string;
 }
 
+export type IdeaStatus = "new" | "used" | "skipped";
+export type ContentSource = "claude" | "rules";
+
 export interface Idea {
   id: number;
   product_id: number;
   product_name: string;
+  pillar: string;
   hook: string;
   angle: string;
+  why: string;
+  templates: SceneTemplate[];
+  /** Câu hỏi về trải nghiệm thật người dùng phải tự trả lời */
+  slots: string[];
   lines: string[];
   caption: string;
+  status: IdeaStatus;
+  source: ContentSource;
   created_at: string;
+}
+
+export interface IdeasResult {
+  ideas: Idea[];
+  source: ContentSource;
+  source_label: string;
+  ai_error: string | null;
+  skipped_pillars: string[];
+}
+
+export interface ScriptVariant {
+  title: string;
+  lines: string[];
+  script: string;
+  caption: string;
+  hashtags: string[];
+  slots: string[];
+}
+
+export interface ScriptsResult {
+  variants: ScriptVariant[];
+  source: ContentSource;
+  source_label: string;
+  ai_error: string | null;
+  idea_id?: number;
+}
+
+/** Hồ sơ kênh (Fanpage) — AI viết theo giọng này. */
+export interface ChannelProfile {
+  page_name: string;
+  mascot_name: string;
+  tone: string;
+  audience: string;
+  opening: string;
+  closing: string;
+  avoid_words: string;
+  pillars: string[];
+  default_voice: string;
+  target_seconds: number;
+  saved?: boolean;
+}
+
+export interface PostDraft {
+  caption: string;
+  first_comment: string;
+  has_link: boolean;
+  credits: string;
+  disclosure: string;
+  page_name: string;
 }
 
 export interface Video {

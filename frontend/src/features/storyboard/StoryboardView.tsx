@@ -12,6 +12,7 @@ import { api, ApiError } from "@/lib/api";
 import type { Aspect, Storyboard } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
+import { PostDraftCard } from "./PostDraftCard";
 import { SceneCard, type SceneActions } from "./SceneCard";
 
 const POLL_MS = 2000;
@@ -213,6 +214,7 @@ export function StoryboardView({ videoId, pollMs = POLL_MS }: { videoId: number;
           <Plus size={16} /> Thêm cảnh
         </Button>
       </section>
+      <PostDraftCard videoId={video.id} version={scenes.map((s) => s.background?.id ?? 0).join(",")} />
     </div>
   );
 }

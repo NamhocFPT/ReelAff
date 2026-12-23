@@ -1,6 +1,6 @@
 "use client";
 
-import { Clapperboard, Copy, ImageIcon, Link2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Clapperboard, Copy, ImageIcon, Link2, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
@@ -182,6 +182,9 @@ export function SavedProducts({ resource, voices }: { resource: Resource<Product
                       <Link2 size={16} /> {p.aff_link ? "Tạo lại link" : "Tạo link"}
                     </Button>
                   )}
+                  <Link href={`/ideas?product=${p.id}`} className="inline-flex items-center gap-2 rounded-full bg-surface-2 px-4 py-2 text-sm font-medium hover:brightness-125">
+                    <Sparkles size={16} /> Vẹt lên ý tưởng
+                  </Link>
                   <Link href={`/videos/new?product=${p.id}`} className="inline-flex items-center gap-2 rounded-full bg-surface-2 px-4 py-2 text-sm font-medium hover:brightness-125">
                     <Clapperboard size={16} /> Tạo video
                   </Link>

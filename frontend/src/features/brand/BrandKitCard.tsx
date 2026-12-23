@@ -11,7 +11,7 @@ import type { BrandKit } from "@/lib/types";
 
 import { MascotPreview } from "./MascotPreview";
 
-export const DEFAULT_BRAND: BrandKit = { mascot_name: "Vẹt Vàng", color: "#FAD85D", accent: "#2BB673", show_mascot: true };
+export const DEFAULT_BRAND: BrandKit = { mascot_name: "Vẹt", color: "#FAD85D", accent: "#2BB673", show_mascot: true };
 const PRESETS = [
   { name: "Vàng", color: "#FAD85D", accent: "#2BB673" },
   { name: "Xanh lá", color: "#5DD39E", accent: "#F5A623" },

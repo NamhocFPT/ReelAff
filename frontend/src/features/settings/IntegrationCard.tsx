@@ -47,6 +47,14 @@ export const PROVIDER_COPY: Record<
     help: "Lấy miễn phí ở pixabay.com/api/docs (đăng nhập, key nằm ở mục Parameters).",
     keyOnly: true,
   },
+  anthropic: {
+    title: "Claude (Anthropic)",
+    subtitle: "Để Vẹt lên ý tưởng, viết kịch bản và chia cảnh bằng AI.",
+    idLabel: "",
+    secretLabel: "API key",
+    help: "Tạo ở platform.claude.com → API keys (khoá bắt đầu bằng sk-ant-). Tính phí theo token trên tài khoản Anthropic của bạn.",
+    keyOnly: true,
+  },
 };
 
 /** Kiểm tra nhanh trên trình duyệt trước khi gửi (backend vẫn kiểm tra lại). */

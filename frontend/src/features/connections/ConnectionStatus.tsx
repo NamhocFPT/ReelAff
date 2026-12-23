@@ -12,6 +12,7 @@ export const PROVIDER_NAME: Record<Provider, string> = {
   facebook: "Fanpage Facebook",
   pexels: "Pexels",
   pixabay: "Pixabay",
+  anthropic: "Claude (Anthropic)",
 };
 
 const BADGE: Record<Health, { label: string; cls: string; Icon: typeof CheckCircle2; spin?: boolean }> = {
