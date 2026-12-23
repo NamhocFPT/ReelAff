@@ -1,19 +1,21 @@
 "use client";
 
-import { ChevronDown, LogOut, Search, Settings, UserRound } from "lucide-react";
+import { ChevronDown, LogOut, Menu, Search, Settings, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import { useAuth } from "@/features/auth/AuthProvider";
 
-import { pageTitle } from "./Sidebar";
+import { MobileNav, pageTitle } from "./Sidebar";
 
 export function Topbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { user, loading, logout } = useAuth();
   const [open, setOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
+  const closeNav = useCallback(() => setNavOpen(false), []);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -32,8 +34,18 @@ export function Topbar() {
   }
 
   return (
-    <header className="grid h-[96px] grid-cols-[1fr_auto_1fr] items-center gap-6 px-8">
-      <form role="search" onSubmit={onSearch} className="w-full max-w-xs">
+    <header className="sticky top-0 z-20 bg-background/90 backdrop-blur">
+      <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center gap-3 px-4 md:grid md:h-[88px] md:grid-cols-[1fr_auto_1fr] md:gap-6 md:px-8">
+      <button
+        type="button"
+        aria-label="Mở menu"
+        onClick={() => setNavOpen(true)}
+        className="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-surface hover:text-text md:hidden"
+      >
+        <Menu size={22} />
+      </button>
+      <MobileNav open={navOpen} onClose={closeNav} />
+      <form role="search" onSubmit={onSearch} className="hidden w-full max-w-xs md:block">
         <label className="flex items-center gap-3 rounded-full bg-surface-2 px-5 py-3 text-sm text-muted transition focus-within:ring-1 focus-within:ring-primary/60">
           <Search size={18} />
           <input
@@ -44,26 +56,27 @@ export function Topbar() {
           />
         </label>
       </form>
-      <h1 className="text-center text-2xl font-semibold">{pageTitle(pathname)}</h1>
-      <div ref={menuRef} className="relative flex justify-end">
+      <h1 className="min-w-0 flex-1 truncate text-lg font-semibold md:text-center md:text-2xl">{pageTitle(pathname)}</h1>
+      <div ref={menuRef} className="relative flex shrink-0 justify-end">
         <button
           type="button"
           aria-haspopup="menu"
+          aria-label="Tài khoản"
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
           className="flex items-center gap-3 rounded-full py-1 pl-3 pr-2 transition hover:bg-surface"
         >
-          <div className="text-right text-sm">
+          <div className="hidden max-w-[220px] text-right text-sm lg:block">
             {loading ? (
               <span className="skeleton block h-4 w-28" aria-hidden />
             ) : (
               <>
-                <p className="font-medium">{user?.name}</p>
-                <p className="text-xs text-muted">{user?.email}</p>
+                <p className="truncate font-medium">{user?.name}</p>
+                <p className="truncate text-xs text-muted">{user?.email}</p>
               </>
             )}
           </div>
-          <div className="flex size-11 items-center justify-center rounded-full bg-surface-2 text-primary">
+          <div className="flex size-10 items-center justify-center rounded-full bg-surface-2 text-primary">
             <UserRound size={20} />
           </div>
           <ChevronDown size={18} className={`text-muted transition-transform ${open ? "rotate-180" : ""}`} />
@@ -91,6 +104,7 @@ export function Topbar() {
             </button>
           </div>
         )}
+      </div>
       </div>
     </header>
   );

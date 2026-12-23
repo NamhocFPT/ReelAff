@@ -53,7 +53,7 @@ export function DashboardView({ data, now = new Date() }: { data: DashboardData;
         {/* Đã nhập khoá nhưng kiểm tra lỗi / thiếu quyền */}
         <ConnectionBanner providers={["shopee", "facebook"]} include={["error", "warning"]} />
 
-        <div className="stagger grid grid-cols-1 gap-6 md:grid-cols-3">
+        <div className="stagger grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4 lg:gap-6">
           {data.kpis.map((k, i) => (
             <div key={k.label} style={{ "--i": i } as React.CSSProperties}>
               <KpiCard kpi={k} />
@@ -114,7 +114,7 @@ export function DashboardView({ data, now = new Date() }: { data: DashboardData;
         </div>
       </div>
 
-      <aside aria-label="Thống kê nhanh" className="animate-fade-up space-y-6 rounded-[24px] bg-surface p-6">
+      <aside aria-label="Thống kê nhanh" className="animate-fade-up space-y-6 self-start rounded-[24px] bg-surface p-6 2xl:sticky 2xl:top-[104px]">
         <div>
           <h2 className="text-lg font-semibold">Trạng thái đơn (30 ngày)</h2>
           {pie.length ? (

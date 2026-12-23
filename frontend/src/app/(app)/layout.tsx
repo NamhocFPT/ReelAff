@@ -11,10 +11,13 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     <AuthProvider>
       <ConnectionsProvider>
         <ToastProvider>
-          <Sidebar />
-          <div className="ml-[100px] min-h-screen">
-            <Topbar />
-            <main className="px-8 pb-10">{children}</main>
+          {/* Thanh bên dính theo màn hình; nội dung co giãn (min-w-0) và giới hạn bề ngang để không trải dài. */}
+          <div className="flex min-h-screen">
+            <Sidebar />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <Topbar />
+              <main className="mx-auto w-full min-w-0 max-w-[1440px] px-4 pb-10 md:px-8">{children}</main>
+            </div>
           </div>
         </ToastProvider>
       </ConnectionsProvider>

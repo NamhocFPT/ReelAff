@@ -17,7 +17,7 @@ describe("Topbar", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Lịch đăng" })).toBeInTheDocument();
     expect(screen.getByText("An Nguyễn")).toBeInTheDocument();
     expect(screen.getByText("an@example.com")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { expanded: false }));
+    await userEvent.click(screen.getByRole("button", { name: "Tài khoản" }));
     await userEvent.click(screen.getByRole("menuitem", { name: /Đăng xuất/ }));
     expect(logout).toHaveBeenCalled();
   });
@@ -27,4 +27,12 @@ describe("Topbar", () => {
     await userEvent.type(screen.getByLabelText("Tìm sản phẩm Shopee"), "bình giữ nhiệt{Enter}");
     expect(push).toHaveBeenCalledWith("/products?q=b%C3%ACnh%20gi%E1%BB%AF%20nhi%E1%BB%87t");
   });
+});
+
+it("màn hình nhỏ: nút Mở menu mở ngăn kéo điều hướng", async () => {
+  render(<Topbar />);
+  await userEvent.click(screen.getByRole("button", { name: "Mở menu" }));
+  expect(screen.getByRole("dialog", { name: "Menu" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Đóng" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
