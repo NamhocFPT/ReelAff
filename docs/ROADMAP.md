@@ -49,8 +49,12 @@
 - [ ] Facebook App, Page token; thử Reels Publishing API trên Fanpage
 - [x] Worker hàng đợi chạy nền (luồng chạy cùng backend, `RUN_WORKER=true`; khởi động lại thì cảnh dở dang -> lỗi để thử lại)
 - [x] Nối frontend với backend thật, bỏ dữ liệu mẫu, trạng thái trống + skeleton, lazy-load biểu đồ, animation
-- [ ] Hàng chờ duyệt: xem video, duyệt/từ chối, sửa caption
-- [ ] Lịch đăng: xếp giờ vàng, tôn trọng 2–3 Reels/ngày
+- [x] Hàng đợi đăng (gộp Hàng chờ duyệt + Lịch đăng, `/queue`): xem video, duyệt/từ chối có lý do, sửa caption (chặn link), xem trước bình luận đầu tiên
+- [x] Lịch đăng: giờ Việt Nam, gợi ý giờ vàng 11:30/17:30/20:00, tối đa 2–3 Reels/ngày + cách nhau tối thiểu (mặc định 3 giờ), lịch tháng, tạm dừng/chạy lại, "Đăng ngay" có xác nhận
+- [x] Bộ hẹn giờ đăng (luồng nền, 30 giây/lần): đăng Reel → lưu post id/URL → bình luận link (chỉ video sản phẩm); thử lại 5/10 phút, lỗi sau 3 lần, lý do tiếng Việt; chưa kết nối Fanpage thì giữ "Chờ kết nối Fanpage"
+- [x] Tiến trình 8 bước trên mỗi video (Bạn làm / Tự động / Tự động, bạn kiểm tra), hướng dẫn từng bước, trang Hướng dẫn sử dụng, danh sách "Bắt đầu" ở Tổng quan
+- [x] Kho video: tab theo trạng thái, lọc/tìm/sắp xếp, nhân bản, lưu trữ, xoá (video đã đăng chỉ lưu trữ)
+- [ ] Kéo thả để đổi giờ trên lịch (hiện đổi giờ ở chế độ Danh sách)
 - [ ] Alembic migration
 
 ## Phase 4 — Báo cáo & tối ưu

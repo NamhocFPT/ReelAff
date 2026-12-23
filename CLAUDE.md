@@ -78,15 +78,17 @@ backend/src/reelaff/
   tts/engine.py        # VieNeu wrapper, danh sách giọng preset
   subtitles/whisper.py # faster-whisper wrapper, xuất SRT/JSON karaoke
   jobs/queue.py        # hàng đợi job trong DB
-  publishing/          # rules.py (luật đăng), facebook.py (Graph API), service.py
+  publishing/          # rules.py (luật đăng), facebook.py (Graph API), service.py (đăng 1 video), schedule.py (giờ VN, giới hạn/ngày, khoảng cách, gợi ý giờ vàng), scheduler.py (bộ hẹn giờ: đăng video tới giờ, thử lại, lý do tiếng Việt)
+  workflow.py          # tiến trình 8 bước của một video (trạng thái + ai làm)
+  api/queue.py         # Hàng đợi đăng, lên lịch / đăng ngay, Kho video (nhân bản, lưu trữ, xoá), tiến trình, danh sách "Bắt đầu"
   reports/service.py   # nhập conversion, tổng hợp theo Sub ID / trạng thái
 backend/scripts/voice_samples.py  # tạo mẫu 10 giọng VieNeu
 frontend/src/
   app/(auth)/          # /login, /register (không có sidebar)
-  app/(app)/           # các trang cần đăng nhập: / products ideas videos review schedule reports settings
+  app/(app)/           # các trang cần đăng nhập: / products ideas videos (Kho video) queue (Hàng đợi đăng) guide reports settings; review + schedule chuyển hướng về queue
   proxy.ts             # chặn trang khi chưa đăng nhập (Next 16: proxy thay middleware)
   components/          # layout (Sidebar, Topbar), ui (Card, KpiCard, DataTable...), charts
-  features/            # auth, brand (+ Hồ sơ kênh), dashboard, freeform (Tạo video tự do), ideas (Ý tưởng, ScriptComposer), library (Thư viện cảnh), products, reports, review, settings, storyboard
+  features/            # auth, brand (+ Hồ sơ kênh), dashboard, freeform (Tạo video tự do), ideas (Ý tưởng, ScriptComposer), library (Thư viện cảnh), videos (Kho video), queue (Hàng đợi đăng), workflow (thanh tiến trình + nội dung hướng dẫn từng bước), onboarding, guide, products, reports, settings, storyboard
   lib/api.ts           # lớp API client (gọi /api/* cùng origin) · lib/useApi.ts: hook tải dữ liệu
   test/fixtures.ts     # dữ liệu giả CHỈ dùng trong test
   styles/tokens.ts     # DESIGN TOKENS — nguồn duy nhất cho màu/spacing/chữ
