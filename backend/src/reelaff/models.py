@@ -48,6 +48,29 @@ class SceneAsset(StrEnum):
     MASCOT = "mascot"  # nhân vật 2D dùng chung (asset có bản quyền)
 
 
+class SceneTemplate(StrEnum):
+    """Mẫu cảnh Remotion (video/src/templates/ReviewNhanh/scenes.tsx)."""
+
+    CLASSIC = "classic"  # một hình ở giữa (kiểu cũ)
+    HOOK = "hook"  # Mở đầu: câu hỏi chữ to + vẹt ngạc nhiên
+    VAN_DE = "van_de"  # Vấn đề: biểu tượng cảm xúc
+    SAN_PHAM = "san_pham"  # Sản phẩm: ảnh lớn, giá
+    SO_SANH = "so_sanh"  # So sánh: Trước / Sau
+    DIEM_NOI_BAT = "diem_noi_bat"  # Điểm nổi bật: 3 gạch đầu dòng
+    CTA = "cta"  # Kêu gọi: link ở bình luận đầu tiên
+
+
+class MascotPose(StrEnum):
+    IDLE = "idle"
+    WAVE = "wave"
+    POINT_LEFT = "point_left"
+    POINT_RIGHT = "point_right"
+    POINT_DOWN = "point_down"
+    WING_UP = "wing_up"
+    SURPRISED = "surprised"
+    THINKING = "thinking"
+
+
 class JobStatus(StrEnum):
     QUEUED = "queued"
     RUNNING = "running"
@@ -127,6 +150,10 @@ class Scene(SQLModel, table=True):
     icon: str | None = None  # emoji khi asset = icon
     image: str | None = None  # ảnh sản phẩm riêng cho cảnh (tên file); None = ảnh chính
     duration: float = 4.0  # thời lượng dự kiến (giây)
+    template: SceneTemplate = SceneTemplate.CLASSIC
+    pose: MascotPose | None = None  # None = tư thế mặc định của mẫu cảnh
+    bullets_json: str = "[]"  # gạch đầu dòng (Điểm nổi bật) / 2 vế (So sánh)
+    background_id: int | None = Field(default=None, foreign_key="stockasset.id")
     approved: bool = False
     status: SceneStatus = Field(default=SceneStatus.DRAFT, index=True)
     error: str | None = None
@@ -172,6 +199,8 @@ class AuthSession(SQLModel, table=True):
 class IntegrationProvider(StrEnum):
     FACEBOOK = "facebook"
     SHOPEE = "shopee"
+    PEXELS = "pexels"  # kho video/ảnh miễn phí (chỉ cần API key)
+    PIXABAY = "pixabay"
 
 
 class Integration(SQLModel, table=True):
@@ -221,3 +250,35 @@ class Conversion(SQLModel, table=True):
     actual_amount: float = 0
     commission: float = 0  # itemTotalCommission
     synced_at: datetime = Field(default_factory=utcnow)
+
+
+class BrandKit(SQLModel, table=True):
+    """Bộ nhận diện theo tài khoản: tên + màu linh vật vẹt dùng trong mọi video."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", unique=True, index=True)
+    mascot_name: str = "Vẹt Vàng"
+    color: str = "#FAD85D"
+    accent: str = "#2BB673"
+    show_mascot: bool = True
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class StockAsset(SQLModel, table=True):
+    """Cảnh nền tải từ Pexels / Pixabay, lưu kèm tác giả + nguồn + giấy phép để ghi công."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    provider: str  # pexels | pixabay
+    external_id: str = Field(index=True)
+    kind: str  # video | image
+    file_name: str  # trong data/media/stock/
+    width: int = 0
+    height: int = 0
+    duration: float | None = None
+    author: str = ""
+    author_url: str = ""
+    page_url: str = ""
+    license: str = ""
+    query: str = ""
+    created_at: datetime = Field(default_factory=utcnow)

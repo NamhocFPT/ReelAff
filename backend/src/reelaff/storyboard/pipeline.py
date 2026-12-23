@@ -19,18 +19,20 @@ from sqlmodel import Session, select
 
 from reelaff.jobs.queue import JobQueue
 from reelaff.models import (
+    BrandKit,
     Job,
     JobStatus,
     Product,
     Scene,
     SceneAsset,
     SceneStatus,
+    StockAsset,
     Video,
     VideoStatus,
     utcnow,
 )
 from reelaff.products.images import data_url, local_image_path
-from reelaff.storyboard.split import CTA_CAPTION, DISCLOSURE
+from reelaff.storyboard.split import CTA_CAPTION, DEFAULT_POSE, DISCLOSURE
 from reelaff.subtitles.whisper import Transcriber, Word
 from reelaff.tts.engine import TTSEngine
 
@@ -44,7 +46,13 @@ BUSY = {
 # Chuyển trạng thái hợp lệ. Mọi thay đổi trạng thái cảnh đều đi qua `transition`.
 TRANSITIONS: dict[SceneStatus, set[SceneStatus]] = {
     SceneStatus.DRAFT: {SceneStatus.QUEUED},
-    SceneStatus.QUEUED: {SceneStatus.GENERATING_VOICE, SceneStatus.DRAFT, SceneStatus.FAILED},
+    # QUEUED -> RENDERING: chỉ đổi phần hình, dùng lại giọng đọc đã có
+    SceneStatus.QUEUED: {
+        SceneStatus.GENERATING_VOICE,
+        SceneStatus.RENDERING,
+        SceneStatus.DRAFT,
+        SceneStatus.FAILED,
+    },
     SceneStatus.GENERATING_VOICE: {SceneStatus.GENERATING_SUBTITLES, SceneStatus.FAILED},
     SceneStatus.GENERATING_SUBTITLES: {SceneStatus.RENDERING, SceneStatus.FAILED},
     SceneStatus.RENDERING: {SceneStatus.DONE, SceneStatus.FAILED},
@@ -280,10 +288,60 @@ def _image_src(media_root: Path | None, product: Product | None, ref: str | None
     return None
 
 
+MIME_VIDEO = {"mp4": "video/mp4", "webm": "video/webm"}
+
+
+def background_props(session: Session | None, scene: Scene, media_root: Path | None) -> dict | None:
+    """Cảnh nền đã tải về -> data URL (Remotion không cần máy chủ tài nguyên)."""
+    if session is None or media_root is None or not scene.background_id:
+        return None
+    asset = session.get(StockAsset, scene.background_id)
+    if asset is None:
+        return None
+    path = Path(media_root) / "stock" / asset.file_name
+    if not path.exists():
+        return None
+    ext = path.suffix.lstrip(".").lower()
+    if asset.kind == "video":
+        mime = MIME_VIDEO.get(ext, "video/mp4")
+        src = f"data:{mime};base64,{base64.b64encode(path.read_bytes()).decode()}"
+    else:
+        src = data_url(path)
+    return {"src": src, "kind": asset.kind, "duration": asset.duration}
+
+
+def brand_props(session: Session | None, user_id: int | None) -> dict:
+    kit = None
+    if session is not None and user_id is not None:
+        kit = session.exec(select(BrandKit).where(BrandKit.user_id == user_id)).first()
+    kit = kit or BrandKit(user_id=user_id or 0)
+    return {
+        "name": kit.mascot_name,
+        "color": kit.color,
+        "accent": kit.accent,
+        "show": kit.show_mascot,
+    }
+
+
+def scene_bullets(scene: Scene) -> list[str]:
+    try:
+        items = json.loads(scene.bullets_json or "[]")
+    except ValueError:
+        return []
+    return [str(b)[:80] for b in items if str(b).strip()][:3]
+
+
 def scene_props(
-    scene: Scene, product: Product | None = None, media_root: Path | None = None
+    scene: Scene,
+    product: Product | None = None,
+    media_root: Path | None = None,
+    session: Session | None = None,
 ) -> dict:
     return {
+        "template": scene.template.value,
+        "pose": (scene.pose or DEFAULT_POSE[scene.template]).value,
+        "bullets": scene_bullets(scene) or None,
+        "background": background_props(session, scene, media_root),
         "caption": scene.caption,
         "narration": scene.narration,
         "visual": scene.visual,
@@ -299,16 +357,22 @@ def scene_props(
 
 
 def video_props(
-    video: Video, product: Product | None, scenes: list[Scene], media_root: Path | None = None
+    video: Video,
+    product: Product | None,
+    scenes: list[Scene],
+    media_root: Path | None = None,
+    session: Session | None = None,
 ) -> dict:
     main_image = _image_src(media_root, product, product.image_url if product else None)
     return {
         "productName": (product.name if product else video.title)[:80],
         "productImage": main_image or PLACEHOLDER_IMAGE,
+        "price": product.price if product and product.price > 0 else None,
+        "mascot": brand_props(session, product.user_id if product else None),
         "aspect": video.aspect,
         "disclosure": DISCLOSURE,
         "ctaText": CTA_CAPTION,
-        "scenes": [scene_props(s, product, media_root) for s in scenes],
+        "scenes": [scene_props(s, product, media_root, session) for s in scenes],
     }
 
 
@@ -358,25 +422,28 @@ def run_scene(session: Session, scene: Scene, deps: PipelineDeps) -> Scene:
     scene.attempts += 1
     scene.error = None
     scene.started_at, scene.finished_at = utcnow(), None
+    # Chỉ đổi phần hình (mẫu cảnh, tư thế, cảnh nền...) -> dùng lại giọng + phụ đề đã có.
+    reuse = bool(scene.audio_path and scene.timing_json and (folder / scene.audio_path).exists())
     try:
-        enter(SceneStatus.GENERATING_VOICE)
-        audio_name = f"scene{scene.id}-v{scene.attempts}.wav"
-        deps.tts().synthesize(scene.narration, video.voice or "", folder / audio_name)
-        scene.audio_path = audio_name
-        scene.audio_duration = round(audio_seconds(folder / audio_name), 3)
+        if not reuse:
+            enter(SceneStatus.GENERATING_VOICE)
+            audio_name = f"scene{scene.id}-v{scene.attempts}.wav"
+            deps.tts().synthesize(scene.narration, video.voice or "", folder / audio_name)
+            scene.audio_path = audio_name
+            scene.audio_duration = round(audio_seconds(folder / audio_name), 3)
 
-        enter(SceneStatus.GENERATING_SUBTITLES)
-        transcriber = deps.transcriber()
-        if transcriber is not None:
-            words, source = transcriber.transcribe(folder / audio_name), "whisper"
-        else:
-            words, source = estimate_words(scene.narration, scene.audio_duration), "estimated"
-        scene.timing_json = json.dumps([w.__dict__ for w in words], ensure_ascii=False)
-        scene.timing_source = source
+            enter(SceneStatus.GENERATING_SUBTITLES)
+            transcriber = deps.transcriber()
+            if transcriber is not None:
+                words, source = transcriber.transcribe(folder / audio_name), "whisper"
+            else:
+                words, source = estimate_words(scene.narration, scene.audio_duration), "estimated"
+            scene.timing_json = json.dumps([w.__dict__ for w in words], ensure_ascii=False)
+            scene.timing_source = source
 
         enter(SceneStatus.RENDERING)
         preview_name = f"scene{scene.id}-v{scene.attempts}.png"
-        props = video_props(video, _product, [scene], deps.media_root)
+        props = video_props(video, _product, [scene], deps.media_root, session)
         middle = int(effective_duration(scene) * 30 / 2)
         deps.renderer.still(props, folder / preview_name, folder, middle)
         scene.preview_path = preview_name
@@ -411,7 +478,9 @@ def run_assemble(session: Session, video: Video, deps: PipelineDeps) -> Video:
         version = len(list(folder.glob("final-v*.mp4"))) + 1
         out = folder / f"final-v{version}.mp4"
         deps.renderer.render(
-            video_props(video, session.get(Product, video.product_id), scenes, deps.media_root),
+            video_props(
+                video, session.get(Product, video.product_id), scenes, deps.media_root, session
+            ),
             out,
             folder,
         )

@@ -14,7 +14,7 @@ from typing import Protocol
 
 from pydantic import BaseModel, Field
 
-from reelaff.models import SceneAsset, SceneRole
+from reelaff.models import MascotPose, SceneAsset, SceneRole, SceneTemplate
 
 MIN_SCENES, MAX_SCENES = 4, 8
 MIN_SCENE_SECONDS, MAX_SCENE_SECONDS = 3.0, 8.0
@@ -37,6 +37,9 @@ class SceneDraft:
     asset: SceneAsset = SceneAsset.PRODUCT
     icon: str | None = None
     duration: float = 4.0
+    template: SceneTemplate | None = None  # None -> tự chọn theo nội dung
+    pose: MascotPose | None = None
+    bullets: tuple[str, ...] = ()
 
 
 # ---------- Tiện ích ----------
@@ -92,6 +95,7 @@ def enforce_rules(drafts: list[SceneDraft]) -> list[SceneDraft]:
                 visual=visual,
                 icon=(d.icon or None) if d.asset == SceneAsset.ICON else None,
                 duration=clamp_duration(d.duration),
+                bullets=clean_bullets(d.bullets),
             )
         )
     cleaned = merge_to_max(cleaned, MAX_SCENES)
@@ -106,7 +110,99 @@ def enforce_rules(drafts: list[SceneDraft]) -> list[SceneDraft]:
         cleaned = merge_to_max([*cleaned, cta], MAX_SCENES, keep_last=True)
     if cleaned:
         cleaned[-1] = replace(cleaned[-1], role=SceneRole.CTA)
-    return cleaned
+    return assign_templates(cleaned)
+
+
+# ---------- Mẫu cảnh + tư thế linh vật ----------
+
+DEFAULT_POSE: dict[SceneTemplate, MascotPose] = {
+    SceneTemplate.CLASSIC: MascotPose.IDLE,
+    SceneTemplate.HOOK: MascotPose.SURPRISED,
+    SceneTemplate.VAN_DE: MascotPose.THINKING,
+    SceneTemplate.SAN_PHAM: MascotPose.POINT_LEFT,
+    SceneTemplate.SO_SANH: MascotPose.POINT_RIGHT,
+    SceneTemplate.DIEM_NOI_BAT: MascotPose.WING_UP,
+    SceneTemplate.CTA: MascotPose.POINT_DOWN,
+}
+MAX_BULLETS, MAX_BULLET_CHARS = 3, 80
+_COMPARE = re.compile(
+    r"\b(trước (đây|kia)?|so với|thay vì|còn (bây )?giờ|giờ thì|ngày xưa)\b", re.IGNORECASE
+)
+_PROBLEM = re.compile(
+    r"\b(mệt|khổ|ngán|bực|chán|sợ|lo|hết|hỏng|nóng|bẩn|rối|mất công|không còn)\b", re.IGNORECASE
+)
+
+
+def clean_bullets(items) -> tuple[str, ...]:
+    out = []
+    for b in items or ():
+        text = strip_links(str(b)).strip(" .,;")
+        if text:
+            out.append((text[:1].upper() + text[1:])[:MAX_BULLET_CHARS])  # "nắp khoá" -> "Nắp khoá"
+    return tuple(out[:MAX_BULLETS])
+
+
+def list_items(text: str) -> list[str]:
+    """ "Gọn, nắp khoá chặt, rửa dễ." -> 3 ý ngắn (nếu câu là một danh sách)."""
+    parts = [p.strip(" .!?…") for p in re.split(r",|;| và ", text) if p.strip(" .!?…")]
+    if len(parts) >= 3 and all(word_count(p) <= 6 for p in parts):
+        return parts[:MAX_BULLETS]
+    return []
+
+
+def compare_sides(text: str) -> list[str]:
+    """ "Trước thì nước nóng, giờ vẫn còn đá" -> ["nước nóng", "vẫn còn đá"]."""
+    parts = [p.strip(" .!?…") for p in re.split(r",|;| nhưng | còn ", text, maxsplit=1)]
+    if len(parts) == 2 and all(parts):
+        strip = re.compile(r"^(trước( đây| kia)?|ngày xưa|bây giờ|giờ)( thì)?\s*", re.I)
+        return [short_caption(strip.sub("", p), 6) for p in parts]
+    return []
+
+
+def pick_template(d: SceneDraft, index: int, count: int) -> tuple[SceneTemplate, tuple[str, ...]]:
+    if index == 0:
+        return SceneTemplate.HOOK, ()
+    if index == count - 1:
+        return SceneTemplate.CTA, ()
+    if _COMPARE.search(d.narration) and (sides := compare_sides(d.narration)):
+        return SceneTemplate.SO_SANH, tuple(sides)
+    if items := list_items(d.narration):
+        return SceneTemplate.DIEM_NOI_BAT, tuple(items)
+    if d.role == SceneRole.PROBLEM or (d.asset == SceneAsset.ICON and _PROBLEM.search(d.narration)):
+        return SceneTemplate.VAN_DE, ()
+    return SceneTemplate.SAN_PHAM, ()
+
+
+def assign_templates(drafts: list[SceneDraft]) -> list[SceneDraft]:
+    """Cảnh đầu = Mở đầu, cảnh cuối = Kêu gọi, cảnh giữa theo nội dung. Giữ lựa chọn sẵn có
+    (của Claude) cho cảnh giữa nếu hợp lệ; luôn gán tư thế vẹt mặc định nếu chưa có."""
+    out = []
+    n = len(drafts)
+    for i, d in enumerate(drafts):
+        auto, bullets = pick_template(d, i, n)
+        if i in (0, n - 1) or d.template in (None, SceneTemplate.HOOK, SceneTemplate.CTA):
+            template = auto
+        else:
+            template = d.template
+        if template not in (SceneTemplate.SO_SANH, SceneTemplate.DIEM_NOI_BAT):
+            bullets = ()
+        elif d.bullets:  # ý do Claude / người dùng viết được ưu tiên
+            bullets = d.bullets
+        icon = d.icon
+        asset = d.asset
+        if template == SceneTemplate.VAN_DE and not icon:
+            asset, icon = SceneAsset.ICON, "😩"
+        out.append(
+            replace(
+                d,
+                template=template,
+                pose=d.pose or DEFAULT_POSE[template],
+                bullets=clean_bullets(bullets),
+                asset=asset,
+                icon=icon,
+            )
+        )
+    return out
 
 
 def merge_scenes(a: SceneDraft, b: SceneDraft) -> SceneDraft:
@@ -196,7 +292,10 @@ SPLIT_SYSTEM_PROMPT = f"""Bạn chia kịch bản Reels review sản phẩm Shop
 - caption: chữ to trên màn hình, tối đa 6 từ.
 - visual: mô tả ngắn hình ảnh. Chỉ dùng ảnh sản phẩm, biểu tượng emoji hoặc nhân vật 2D;
   không dùng logo Shopee, không dùng hình người thật.
-- asset: "product" (ảnh sản phẩm), "icon" (kèm 1 emoji ở trường icon) hoặc "mascot"."""
+- asset: "product" (ảnh sản phẩm), "icon" (kèm 1 emoji ở trường icon) hoặc "mascot".
+- template: cảnh đầu "hook", cảnh cuối "cta"; cảnh giữa chọn "van_de" (nỗi khó chịu),
+  "san_pham" (giới thiệu sản phẩm), "so_sanh" (trước / sau, bullets = 2 vế ngắn) hoặc
+  "diem_noi_bat" (bullets = tối đa 3 ý ngắn, mỗi ý ≤ 6 từ, lấy từ kịch bản)."""
 
 
 class SceneOut(BaseModel):
@@ -207,6 +306,11 @@ class SceneOut(BaseModel):
     asset: SceneAsset
     icon: str | None = Field(default=None, description="Một emoji khi asset là icon")
     duration: float = Field(description="Thời lượng cảnh tính bằng giây")
+    template: SceneTemplate = Field(description="Mẫu cảnh")
+    bullets: list[str] = Field(
+        default_factory=list,
+        description="diem_noi_bat: 3 ý ngắn; so_sanh: [trước, sau]; mẫu khác: để trống",
+    )
 
 
 class StoryboardOut(BaseModel):
@@ -251,7 +355,17 @@ class ClaudeSceneSplitter:
         if response.stop_reason != "end_turn" or response.parsed_output is None:
             raise SceneSplitError(f"Claude không trả về phân cảnh ({response.stop_reason})")
         drafts = [
-            SceneDraft(s.role, s.narration, s.caption, s.visual, s.asset, s.icon, s.duration)
+            SceneDraft(
+                s.role,
+                s.narration,
+                s.caption,
+                s.visual,
+                s.asset,
+                s.icon,
+                s.duration,
+                template=s.template,
+                bullets=tuple(s.bullets),
+            )
             for s in response.parsed_output.scenes
         ]
         return enforce_rules(drafts)

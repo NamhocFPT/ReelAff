@@ -28,6 +28,8 @@ class AppContext:
     # Phân cảnh: Claude (None khi chưa có khoá API -> chia bằng luật) + pipeline tạo cảnh
     splitter_factory: Callable[[], object | None] | None = None
     pipeline: object | None = None
+    # Gợi ý từ khoá cảnh nền bằng Claude (None -> bảng từ cố định)
+    keyword_suggester_factory: Callable[[], object | None] | None = None
 
 
 def ctx(request: Request) -> AppContext:
@@ -91,6 +93,8 @@ NOT_CONNECTED = {
         "Chưa kết nối Shopee Affiliate. Vào Cài đặt để nhập App ID và Secret."
     ),
     IntegrationProvider.FACEBOOK: "Chưa kết nối Fanpage. Vào Cài đặt để nhập Page ID và token.",
+    IntegrationProvider.PEXELS: "Chưa có API key Pexels. Vào Cài đặt → Kho cảnh nền để nhập.",
+    IntegrationProvider.PIXABAY: "Chưa có API key Pixabay. Vào Cài đặt → Kho cảnh nền để nhập.",
 }
 
 

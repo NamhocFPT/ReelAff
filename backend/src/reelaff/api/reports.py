@@ -202,7 +202,8 @@ def dashboard(
     return {
         "greeting_name": user.name,
         "connections": {
-            p.value: load_credentials(session, c, user, p) is not None for p in IntegrationProvider
+            p.value: load_credentials(session, c, user, p) is not None
+            for p in (IntegrationProvider.SHOPEE, IntegrationProvider.FACEBOOK)
         },
         "kpis": [
             {

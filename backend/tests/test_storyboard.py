@@ -136,6 +136,17 @@ def test_claude_splitter_request_shape_and_refusal():
                 visual="Logo shopee",
                 asset="product",
                 duration=4,
+                template="hook",
+            ),
+            SceneOut(
+                role="proof",
+                narration="Trước thì nóng, giờ vẫn còn đá",
+                caption="Trước / sau",
+                visual="hai cột",
+                asset="product",
+                duration=4,
+                template="so_sanh",
+                bullets=["Nước nóng", "Còn đá", "thừa", "thừa nữa"],
             ),
             SceneOut(
                 role="cta",
@@ -145,6 +156,7 @@ def test_claude_splitter_request_shape_and_refusal():
                 asset="icon",
                 icon="👇",
                 duration=4,
+                template="san_pham",
             ),
         ]
     )
@@ -154,7 +166,11 @@ def test_claude_splitter_request_shape_and_refusal():
     assert call["model"] == "claude-opus-5-5" and call["output_format"] is StoryboardOut
     assert call["fallbacks"] == "default" and "server-side-fallback-2026-07-01" in call["betas"]
     assert "http" not in scenes[0].narration and "shopee" not in scenes[0].visual.lower()
-    assert scenes[1].icon == "👇"
+    assert scenes[2].icon == "👇"
+    # cảnh cuối luôn là Kêu gọi; giữ mẫu + ý của Claude cho cảnh giữa (tối đa 3 ý)
+    assert [d.template.value for d in scenes] == ["hook", "so_sanh", "cta"]
+    assert scenes[1].bullets == ("Nước nóng", "Còn đá", "Thừa")
+    assert scenes[2].pose.value == "point_down"
     with pytest.raises(SceneSplitError):
         ClaudeSceneSplitter(client=_FakeAnthropic(_FakeParsed(None, "refusal"))).split(SCRIPT, "x")
 

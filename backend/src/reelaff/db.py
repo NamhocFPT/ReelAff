@@ -1,6 +1,7 @@
 """Kết nối DB. SQLite mặc định; đổi DATABASE_URL sang Postgres khi cần."""
 
 from collections.abc import Iterator
+from enum import Enum
 
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
@@ -27,6 +28,8 @@ def _default_literal(col) -> str | None:
     default = getattr(col.default, "arg", None)
     if default is None or callable(default):
         return None
+    if isinstance(default, Enum):  # SQLAlchemy lưu Enum theo TÊN (vd. "CLASSIC")
+        return "'" + default.name.replace("'", "''") + "'"
     if isinstance(default, bool):
         return "1" if default else "0"
     if isinstance(default, int | float):

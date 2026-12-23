@@ -26,6 +26,8 @@ class FakeUpstream:
         self.fb_debug_status = 400  # mặc định Facebook không cho tự kiểm tra token
         self.fb_debug_body: dict = {"error": {"message": "not allowed", "code": 100}}
         self.raise_exc: Exception | None = None
+        # Máy chủ khác (Pexels, Pixabay, CDN tải file): host -> hàm (request) -> Response
+        self.hosts: dict = {}
 
     def queue(self, name: str, *payloads: dict) -> None:
         self.shopee.setdefault(name, []).extend(payloads)
@@ -34,6 +36,8 @@ class FakeUpstream:
         self.requests.append(request)
         if self.raise_exc:
             raise self.raise_exc
+        if request.url.host in self.hosts:
+            return self.hosts[request.url.host](request)
         if request.url.host == "open-api.affiliate.shopee.vn":
             query = json.loads(request.content)["query"]
             for name, queue in self.shopee.items():

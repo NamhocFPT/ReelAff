@@ -1,5 +1,6 @@
 """Phân cảnh: tạo video từ kịch bản, sửa / sắp xếp cảnh, tạo từng cảnh, thử lại, ghép video."""
 
+import json
 import re
 import unicodedata
 
@@ -11,11 +12,14 @@ from sqlmodel import Session
 from reelaff.api.deps import AppContext, ctx, current_user, get_session
 from reelaff.jobs.queue import JobQueue
 from reelaff.models import (
+    MascotPose,
     Product,
     Scene,
     SceneAsset,
     SceneRole,
     SceneStatus,
+    SceneTemplate,
+    StockAsset,
     User,
     Video,
     VideoStatus,
@@ -29,14 +33,17 @@ from reelaff.storyboard.pipeline import (
     effective_duration,
     ordered_scenes,
     queue_scene,
+    scene_bullets,
     transition,
 )
 from reelaff.storyboard.split import (
+    DEFAULT_POSE,
     MAX_SCENE_SECONDS,
     MAX_SCENES,
     MIN_SCENE_SECONDS,
     MIN_SCENES,
     SceneDraft,
+    clean_bullets,
     estimate_duration,
     split_script,
 )
@@ -79,7 +86,19 @@ class SceneIn(BaseModel):
     icon: str | None = Field(default=None, max_length=8)
     image: str | None = Field(default=None, max_length=40)  # "" = dùng ảnh chính
     duration: float | None = Field(default=None, ge=MIN_SCENE_SECONDS, le=MAX_SCENE_SECONDS)
+    template: SceneTemplate | None = None
+    pose: MascotPose | None = None
+    bullets: list[str] | None = Field(default=None, max_length=3)
     approved: bool | None = None
+
+    @field_validator("bullets")
+    @classmethod
+    def _bullets(cls, v: list[str] | None) -> list[str] | None:
+        if v is None:
+            return v
+        if any(len(b) > 80 for b in v):
+            raise ValueError("Mỗi gạch đầu dòng tối đa 80 ký tự")
+        return list(clean_bullets(v))
 
     @field_validator("narration")
     @classmethod
@@ -159,6 +178,15 @@ def _reset_outputs(scene: Scene) -> None:
     scene.approved = False
 
 
+def _reset_preview(scene: Scene) -> None:
+    """Chỉ đổi phần hình: giữ giọng đọc + phụ đề, cần dựng lại ảnh xem trước và duyệt lại."""
+    if scene.status in (SceneStatus.DONE, SceneStatus.FAILED):
+        transition(scene, SceneStatus.DRAFT)
+    scene.preview_path = None
+    scene.error = None
+    scene.approved = False
+
+
 def _back_to_draft(video: Video) -> None:
     if video.status in (VideoStatus.PENDING_REVIEW, VideoStatus.FAILED, VideoStatus.REJECTED):
         video.status = VideoStatus.DRAFT
@@ -176,6 +204,10 @@ def _scene_from_draft(video_id: int, i: int, d: SceneDraft) -> Scene:
         asset=d.asset,
         icon=d.icon,
         duration=d.duration,
+        template=d.template or SceneTemplate.SAN_PHAM,
+        # Tư thế trùng mặc định của mẫu -> để trống, đổi mẫu sau này tự đổi tư thế theo
+        pose=d.pose if d.pose != DEFAULT_POSE[d.template or SceneTemplate.SAN_PHAM] else None,
+        bullets_json=json.dumps(list(d.bullets), ensure_ascii=False),
     )
 
 
@@ -197,7 +229,23 @@ def ascii_slug(text: str, limit: int = 50) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:limit].strip("-") or "video"
 
 
-def scene_out(s: Scene) -> dict:
+def background_out(session: Session | None, s: Scene) -> dict | None:
+    asset = session.get(StockAsset, s.background_id) if session and s.background_id else None
+    if asset is None:
+        return None
+    return {
+        "id": asset.id,
+        "provider": asset.provider,
+        "kind": asset.kind,
+        "url": f"/api/stock/files/{asset.file_name}",
+        "author": asset.author,
+        "author_url": asset.author_url,
+        "page_url": asset.page_url,
+        "license": asset.license,
+    }
+
+
+def scene_out(s: Scene, session: Session | None = None) -> dict:
     elapsed = None
     if s.started_at:
         end = s.finished_at or utcnow()
@@ -215,6 +263,11 @@ def scene_out(s: Scene) -> dict:
         "icon": s.icon,
         "image": s.image,
         "duration": s.duration,
+        "template": s.template,
+        "pose": s.pose or DEFAULT_POSE[s.template],
+        "pose_is_default": s.pose is None,
+        "bullets": scene_bullets(s),
+        "background": background_out(session, s),
         "effective_duration": effective_duration(s),
         "approved": s.approved,
         "status": s.status,
@@ -281,7 +334,7 @@ def storyboard_out(session: Session, video: Video, product: Product) -> dict:
             "download_url": download_url(video),
             "render_error": video.render_error,
         },
-        "scenes": [scene_out(s) for s in scenes],
+        "scenes": [scene_out(s, session) for s in scenes],
         "summary": summarize(scenes),
         "voices": list(PRESET_VOICES),
     }
@@ -408,9 +461,26 @@ def update_scene(
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT, "Ảnh không thuộc sản phẩm này"
             )
-    content_fields = {"narration", "caption", "visual", "asset", "icon", "image", "duration"}
-    if any(k in changes and changes[k] != getattr(scene, k) for k in content_fields):
+    if "bullets" in changes:
+        changes["bullets_json"] = json.dumps(changes.pop("bullets") or [], ensure_ascii=False)
+    # Đổi lời đọc -> tạo lại giọng; chỉ đổi phần hình -> giữ giọng, dựng lại ảnh xem trước.
+    visual_fields = {
+        "caption",
+        "visual",
+        "asset",
+        "icon",
+        "image",
+        "duration",
+        "template",
+        "pose",
+        "bullets_json",
+    }
+    changed = {k for k in changes if k != "approved" and changes[k] != getattr(scene, k)}
+    if "narration" in changed:
         _reset_outputs(scene)
+    elif changed & visual_fields:
+        _reset_preview(scene)
+    if changed - {"approved"}:
         _back_to_draft(video)
         session.add(video)
     for key, value in changes.items():
@@ -443,6 +513,7 @@ def add_scene(
         caption="",
         visual="Ảnh sản phẩm",
         duration=estimate_duration(body.narration),
+        template=SceneTemplate.SAN_PHAM,
     )
     scenes.insert(index, new)
     _renumber(session, scenes)
@@ -526,7 +597,15 @@ def split_scene(
         asset=scene.asset,
         icon=scene.icon,
         duration=estimate_duration(second),
+        template=scene.template,
+        pose=scene.pose,
+        bullets_json=scene.bullets_json,
     )
+    # Mở đầu giữ ở nửa đầu, Kêu gọi giữ ở nửa sau; nửa còn lại thành cảnh Sản phẩm.
+    if scene.template == SceneTemplate.HOOK:
+        new.template, new.pose, new.bullets_json = SceneTemplate.SAN_PHAM, None, "[]"
+    elif scene.template == SceneTemplate.CTA:
+        scene.template, scene.pose = SceneTemplate.SAN_PHAM, None
     i = next(i for i, s in enumerate(scenes) if s.id == scene.id)
     scenes.insert(i + 1, new)
     _renumber(session, scenes)
@@ -605,6 +684,9 @@ def _requeue(session: Session, user: User, scene_id: int, only_failed: bool) -> 
         raise _conflict("Cảnh chưa được duyệt")
     _back_to_draft(video)
     session.add(video)
+    if not only_failed:  # "Tạo lại cảnh này" = đọc lại giọng mới, không dùng bản cũ
+        scene.audio_path = scene.audio_duration = scene.timing_json = None
+        scene.timing_source = None
     queue_scene(session, scene)
     return storyboard_out(session, video, owned_video(session, user, video.id)[1])
 

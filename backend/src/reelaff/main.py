@@ -13,7 +13,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import Session
 
 from reelaff import __version__
-from reelaff.api import auth, catalog, content, integrations, reports, shopee, storyboard
+from reelaff.api import (
+    auth,
+    brand,
+    catalog,
+    content,
+    integrations,
+    reports,
+    shopee,
+    stock,
+    storyboard,
+)
 from reelaff.api.deps import AppContext
 from reelaff.config import Settings, get_settings
 from reelaff.db import init_db, make_engine
@@ -54,6 +64,19 @@ def default_splitter_factory(settings: Settings):
     return make
 
 
+def default_keyword_factory(settings: Settings):
+    def make():
+        if not settings.anthropic_api_key:
+            return None
+        from reelaff.stock.keywords import ClaudeKeywordSuggester
+
+        return ClaudeKeywordSuggester(
+            api_key=settings.anthropic_api_key, model=settings.claude_model
+        )
+
+    return make
+
+
 def worker_loop(engine, deps: PipelineDeps, stop: threading.Event) -> None:
     """Một worker chạy nền cùng backend: lần lượt tạo từng cảnh / ghép video."""
     while not stop.is_set():
@@ -72,6 +95,7 @@ def create_app(
     pipeline: PipelineDeps | None = None,
     splitter_factory=None,
     run_worker: bool | None = None,
+    keyword_suggester_factory=None,
 ) -> FastAPI:
     settings = settings or get_settings()
     engine = make_engine(settings.database_url)
@@ -119,13 +143,14 @@ def create_app(
         http_factory=http_factory or default_http_client,
         splitter_factory=splitter_factory or default_splitter_factory(settings),
         pipeline=pipeline,
+        keyword_suggester_factory=keyword_suggester_factory or default_keyword_factory(settings),
     )
 
     @app.get("/health")
     def health() -> dict:
         return {"status": "ok", "version": __version__}
 
-    for module in (auth, integrations, catalog, shopee, content, reports, storyboard):
+    for module in (auth, integrations, brand, catalog, shopee, content, reports, storyboard, stock):
         app.include_router(module.router)
     return app
 

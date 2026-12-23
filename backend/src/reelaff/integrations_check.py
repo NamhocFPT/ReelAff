@@ -12,6 +12,7 @@ import httpx
 
 from reelaff.products.shopee import ShopeeApiError, ShopeeOpenApiClient
 from reelaff.publishing.facebook import FacebookApiError, FacebookGraphClient
+from reelaff.stock.providers import StockError, make_provider
 
 REQUIRED_FB_SCOPES = ("pages_manage_posts", "pages_read_engagement", "pages_show_list")
 
@@ -222,4 +223,47 @@ def check_facebook(http: httpx.Client, version: str, page_id: str, token: str) -
         f"Đã kết nối Fanpage {page.get('name', '')}".strip(),
         latency_ms=ms,
         details=details,
+    )
+
+
+STOCK_NAME = {"pexels": "Pexels", "pixabay": "Pixabay"}
+STOCK_KEY_PAGE = {
+    "pexels": "pexels.com/api → đăng nhập → Your API Key",
+    "pixabay": "pixabay.com/api/docs → đăng nhập → mục Parameters, dòng key",
+}
+
+
+def explain_stock(provider: str, e: StockError) -> tuple[str, str, str]:
+    name = STOCK_NAME.get(provider, provider)
+    if e.code == "invalid_key":
+        return (
+            "invalid_key",
+            f"{name} từ chối API key",
+            "Kiểm tra lại key (không thừa dấu cách). "
+            f"Lấy key ở {STOCK_KEY_PAGE.get(provider, name)}.",
+        )
+    if e.code in ERR:
+        msg, hint = ERR[e.code]
+        return e.code, f"{name}: {msg}", hint
+    return e.code, f"{name}: {e}", "Thử lại sau ít phút."
+
+
+def check_stock(http: httpx.Client, provider: str, api_key: str) -> CheckResult:
+    start = time.perf_counter()
+    try:
+        total = make_provider(provider, api_key, http).check()
+    except StockError as e:
+        code, msg, hint = explain_stock(provider, e)
+        return CheckResult(False, "error", msg, hint, code, str(e), _ms(start))
+    ms = _ms(start)
+    name = STOCK_NAME.get(provider, provider)
+    return CheckResult(
+        True,
+        "ok",
+        f"Kết nối {name} thành công",
+        latency_ms=ms,
+        details=[
+            {"label": 'Tìm thử "nature"', "value": f"{total:,} kết quả".replace(",", ".")},
+            {"label": "Thời gian phản hồi", "value": f"{ms} ms"},
+        ],
     )

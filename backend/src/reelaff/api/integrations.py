@@ -1,4 +1,4 @@
-"""Gắn khoá API theo tài khoản: Facebook Fanpage + Shopee Affiliate.
+"""Gắn khoá API theo tài khoản: Facebook Fanpage, Shopee Affiliate, Pexels, Pixabay.
 
 Secret/token được mã hoá (Fernet) trước khi lưu và KHÔNG BAO GIỜ trả về giao diện —
 chỉ trả giá trị đã che (••••1234) và kết quả kiểm tra kết nối gần nhất.
@@ -13,15 +13,18 @@ from pydantic import BaseModel, Field, field_validator
 from sqlmodel import Session, select
 
 from reelaff.api.deps import AppContext, ctx, current_user, get_session, load_credentials
-from reelaff.integrations_check import CheckResult, check_facebook, check_shopee
+from reelaff.integrations_check import CheckResult, check_facebook, check_shopee, check_stock
 from reelaff.models import Integration, IntegrationProvider, User, utcnow
 from reelaff.security import mask
 
 router = APIRouter(prefix="/api/integrations", tags=["integrations"])
 
 
+KEY_ONLY = (IntegrationProvider.PEXELS, IntegrationProvider.PIXABAY)  # chỉ cần API key
+
+
 class CredentialsIn(BaseModel):
-    public_id: str = Field(max_length=64)
+    public_id: str = Field(default="", max_length=64)
     secret: str = Field(max_length=1024)
 
     @field_validator("public_id", "secret", mode="before")
@@ -32,11 +35,10 @@ class CredentialsIn(BaseModel):
     @field_validator("public_id")
     @classmethod
     def _id(cls, v: str) -> str:
-        if not v:
-            raise ValueError("Vui lòng nhập ID")
-        if not v.isdigit():
+        # Pexels / Pixabay không có ID (để trống); Shopee / Facebook kiểm tra ở `require_id`.
+        if v and not v.isdigit():
             raise ValueError("ID chỉ gồm chữ số (không có chữ, dấu cách hay ký tự khác)")
-        if len(v) < 3:
+        if v and len(v) < 3:
             raise ValueError("ID quá ngắn")
         return v
 
@@ -135,11 +137,25 @@ def _describe(
     return IntegrationOut(provider=provider, connected=False)
 
 
+def require_id(provider: IntegrationProvider, public_id: str) -> str:
+    """Shopee / Facebook bắt buộc có ID; Pexels / Pixabay bỏ qua ID."""
+    if provider in KEY_ONLY:
+        return ""
+    if not public_id:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            [{"type": "value_error", "loc": ["body", "public_id"], "msg": "Vui lòng nhập ID"}],
+        )
+    return public_id
+
+
 def run_check(
     c: AppContext, provider: IntegrationProvider, public_id: str, secret: str
 ) -> CheckResult:
     """Gọi API thật một lần (nhẹ nhất có thể)."""
     http = c.http_factory()
+    if provider in KEY_ONLY:
+        return check_stock(http, provider.value, secret)
     if provider == IntegrationProvider.SHOPEE:
         return check_shopee(http, public_id, secret)
     return check_facebook(http, c.settings.fb_graph_version, public_id, secret)
@@ -177,7 +193,8 @@ def test_credentials(
     c: AppContext = Depends(ctx),
 ) -> CheckOut:
     """Thử khoá mà KHÔNG lưu."""
-    return CheckOut(**run_check(c, provider, body.public_id, body.secret).to_dict())
+    public_id = require_id(provider, body.public_id)
+    return CheckOut(**run_check(c, provider, public_id, body.secret).to_dict())
 
 
 @router.put("/{provider}")
@@ -188,7 +205,8 @@ def save_integration(
     session: Session = Depends(get_session),
     c: AppContext = Depends(ctx),
 ) -> SaveOut:
-    result = run_check(c, provider, body.public_id, body.secret)
+    public_id = require_id(provider, body.public_id)
+    result = run_check(c, provider, public_id, body.secret)
     if not result.ok and not body.force:
         return SaveOut(
             saved=False,
@@ -198,7 +216,7 @@ def save_integration(
     row = _row(session, user, provider) or Integration(
         user_id=user.id, provider=provider, public_id="", secret_enc=""
     )
-    row.public_id = body.public_id
+    row.public_id = public_id
     row.secret_enc = c.box.encrypt(body.secret)
     row.display_name = None
     row.updated_at = utcnow()
