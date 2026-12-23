@@ -3,6 +3,7 @@
  * Gọi đường dẫn tương đối /api/* (Next chuyển tiếp sang backend), cookie phiên tự đi kèm.
  */
 import type {
+  BrandKit,
   CheckResponse,
   CheckResult,
   DashboardData,
@@ -18,6 +19,8 @@ import type {
   Aspect,
   SaveResult,
   SceneEdit,
+  StockItem,
+  StockProvider,
   Storyboard,
   User,
   Video,
@@ -196,6 +199,34 @@ export const api = {
     request<Storyboard>("PATCH", `/api/videos/${id}`, b),
   resplit: (id: number, script: string) => request<Storyboard>("POST", `/api/videos/${id}/resplit`, { script }),
   updateScene: (id: number, b: SceneEdit) => request<Storyboard>("PATCH", `/api/scenes/${id}`, b),
+
+  // Bộ nhận diện (linh vật vẹt)
+  brand: () => request<BrandKit>("GET", "/api/brand"),
+  saveBrand: (b: BrandKit) =>
+    request<BrandKit>("PUT", "/api/brand", {
+      mascot_name: b.mascot_name,
+      color: b.color,
+      accent: b.accent,
+      show_mascot: b.show_mascot,
+    }),
+
+  // Cảnh nền Pexels / Pixabay
+  stockProviders: () => request<{ provider: StockProvider; connected: boolean }[]>("GET", "/api/stock/providers"),
+  stockKeywords: (sceneId: number) =>
+    request<{ keywords: string[]; source: "claude" | "rules" }>("GET", `/api/scenes/${sceneId}/stock-keywords`),
+  stockSearch: (provider: StockProvider, q: string, kind: "video" | "image", page = 1) =>
+    request<{ items: StockItem[]; page: number }>(
+      "GET",
+      `/api/stock/search?${new URLSearchParams({ provider, q, kind, page: String(page) })}`,
+    ),
+  pickBackground: (sceneId: number, item: Pick<StockItem, "provider" | "id" | "kind">, query = "") =>
+    request<Storyboard>("POST", `/api/scenes/${sceneId}/background`, {
+      provider: item.provider,
+      item_id: item.id,
+      kind: item.kind,
+      query,
+    }),
+  clearBackground: (sceneId: number) => request<Storyboard>("DELETE", `/api/scenes/${sceneId}/background`),
   addScene: (videoId: number, afterId?: number) =>
     request<Storyboard>("POST", `/api/videos/${videoId}/scenes`, { after_id: afterId }),
   deleteScene: (id: number) => request<Storyboard>("DELETE", `/api/scenes/${id}`),

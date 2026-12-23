@@ -15,7 +15,7 @@ import type { CheckResult, Integration, Provider } from "@/lib/types";
 
 export const PROVIDER_COPY: Record<
   Provider,
-  { title: string; subtitle: string; idLabel: string; secretLabel: string; help: string }
+  { title: string; subtitle: string; idLabel: string; secretLabel: string; help: string; keyOnly?: boolean }
 > = {
   shopee: {
     title: "Shopee Affiliate",
@@ -31,13 +31,31 @@ export const PROVIDER_COPY: Record<
     secretLabel: "Page access token",
     help: "Token cần quyền pages_manage_posts, pages_read_engagement, pages_show_list.",
   },
+  pexels: {
+    title: "Pexels",
+    subtitle: "Kho video/ảnh miễn phí làm cảnh nền phía sau mẫu cảnh.",
+    idLabel: "",
+    secretLabel: "API key",
+    help: "Lấy miễn phí ở pexels.com/api → đăng nhập → Your API Key.",
+    keyOnly: true,
+  },
+  pixabay: {
+    title: "Pixabay",
+    subtitle: "Kho video/ảnh miễn phí thứ hai, dùng khi Pexels không có cảnh hợp.",
+    idLabel: "",
+    secretLabel: "API key",
+    help: "Lấy miễn phí ở pixabay.com/api/docs (đăng nhập, key nằm ở mục Parameters).",
+    keyOnly: true,
+  },
 };
 
 /** Kiểm tra nhanh trên trình duyệt trước khi gửi (backend vẫn kiểm tra lại). */
-export function validateCredentials(id: string, secret: string): string | null {
-  if (!id) return "Vui lòng nhập ID";
-  if (!/^\d+$/.test(id)) return "ID chỉ gồm chữ số (không có chữ, dấu cách hay ký tự khác)";
-  if (id.length < 3) return "ID quá ngắn";
+export function validateCredentials(id: string, secret: string, keyOnly = false): string | null {
+  if (!keyOnly) {
+    if (!id) return "Vui lòng nhập ID";
+    if (!/^\d+$/.test(id)) return "ID chỉ gồm chữ số (không có chữ, dấu cách hay ký tự khác)";
+    if (id.length < 3) return "ID quá ngắn";
+  }
   if (!secret) return "Vui lòng nhập khoá bí mật";
   if (/\s/.test(secret)) return "Khoá bí mật không được chứa khoảng trắng hoặc xuống dòng";
   if (secret.length < 8) return "Khoá bí mật quá ngắn (ít nhất 8 ký tự)";
@@ -149,7 +167,7 @@ export function IntegrationCard({
     const form = new FormData(e.currentTarget);
     const id = String(form.get("public_id") ?? "").trim();
     const secret = String(form.get("secret") ?? "").trim();
-    const err = validateCredentials(id, secret);
+    const err = validateCredentials(id, secret, copy.keyOnly);
     if (err) return setFormError(err);
     void save(id, secret, false);
   }
@@ -198,8 +216,12 @@ export function IntegrationCard({
       <div className="space-y-5">
         {integration.connected && !editing && (
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-2xl bg-surface-2 p-4 text-sm">
-            <dt className="text-muted">{copy.idLabel}</dt>
-            <dd className="font-medium">{integration.public_id}</dd>
+            {!copy.keyOnly && (
+              <>
+                <dt className="text-muted">{copy.idLabel}</dt>
+                <dd className="font-medium">{integration.public_id}</dd>
+              </>
+            )}
             <dt className="text-muted">{copy.secretLabel}</dt>
             <dd className="font-mono tracking-wider" data-testid="secret-masked">
               {integration.secret_masked}
@@ -226,13 +248,15 @@ export function IntegrationCard({
         {editing ? (
           <form onSubmit={onSubmit} className="space-y-4" autoComplete="off" noValidate>
             {formError && <Notice kind="error">{formError}</Notice>}
-            <TextField
-              label={copy.idLabel}
-              name="public_id"
-              required
-              inputMode="numeric"
-              defaultValue={rejected?.id ?? (fromEnv ? "" : (integration.public_id ?? ""))}
-            />
+            {!copy.keyOnly && (
+              <TextField
+                label={copy.idLabel}
+                name="public_id"
+                required
+                inputMode="numeric"
+                defaultValue={rejected?.id ?? (fromEnv ? "" : (integration.public_id ?? ""))}
+              />
+            )}
             <TextField
               label={copy.secretLabel}
               name="secret"

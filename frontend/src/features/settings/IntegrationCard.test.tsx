@@ -169,3 +169,25 @@ describe("ConnectionBanner", () => {
     expect(screen.getByRole("link", { name: "Mở Cài đặt" })).toHaveAttribute("href", "/settings");
   });
 });
+
+
+describe("Kho cảnh nền (chỉ cần API key)", () => {
+  it("không hỏi ID, gửi key với ID trống", async () => {
+    expect(validateCredentials("", "pexels-key-1234", true)).toBeNull();
+    expect(validateCredentials("", "pexels-key-1234")).toMatch(/ID/);
+    const fetch = mockFetch({
+      body: {
+        saved: true,
+        result: checkResult({ message: "Kết nối Pexels thành công" }),
+        integration: integration({ provider: "pexels", connected: true, source: "account", public_id: "", secret_masked: "••••1234" }),
+      },
+    });
+    const onChange = renderCard(integration({ provider: "pexels" }));
+    expect(screen.queryByLabelText(/ID/)).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("API key"), "pexels-key-1234");
+    await userEvent.click(screen.getByRole("button", { name: "Kiểm tra & lưu" }));
+    await act(async () => {});
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toMatchObject({ public_id: "", secret: "pexels-key-1234" });
+    expect(onChange).toHaveBeenCalled();
+  });
+});

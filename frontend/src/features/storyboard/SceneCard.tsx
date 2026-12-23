@@ -15,9 +15,11 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
-import type { ProductImage, Scene, SceneEdit } from "@/lib/types";
+import type { MascotPose, ProductImage, Scene, SceneEdit, StockItem } from "@/lib/types";
 
-import { isBusy, ROLE_LABEL, SCENE_STATUS } from "./labels";
+import { BackgroundPicker } from "./BackgroundPicker";
+import { BULLET_SLOTS, DEFAULT_POSE, isBusy, POSE_LABEL, SCENE_STATUS, TEMPLATE_LABEL } from "./labels";
+import { TemplatePicker } from "./TemplatePicker";
 
 export interface SceneActions {
   edit: (id: number, b: SceneEdit) => void;
@@ -27,6 +29,8 @@ export interface SceneActions {
   remove: (id: number) => void;
   retry: (id: number) => void;
   regenerate: (id: number) => void;
+  pickBackground: (id: number, item: StockItem, query: string) => Promise<void>;
+  clearBackground: (id: number) => void;
 }
 
 const field = "w-full rounded-xl bg-surface px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-primary/60 disabled:opacity-60";
@@ -126,6 +130,12 @@ export function SceneCard({
 }) {
   const busy = isBusy(scene.status);
   const disabled = locked || busy;
+  const [picking, setPicking] = useState(false);
+  const slots = BULLET_SLOTS[scene.template];
+  const saveBullet = (i: number, v: string) => {
+    const next = Array.from({ length: slots?.count ?? 0 }, (_, k) => (k === i ? v : (scene.bullets[k] ?? "")));
+    actions.edit(scene.id, { bullets: next.filter((b) => b.trim()) });
+  };
   return (
     <article
       aria-label={`Cảnh ${index + 1}`}
@@ -139,7 +149,7 @@ export function SceneCard({
       <div className="min-w-0 space-y-3">
         <header className="flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-on-accent">#{index + 1}</span>
-          <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs text-muted">{ROLE_LABEL[scene.role]}</span>
+          <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs text-muted">{TEMPLATE_LABEL[scene.template]}</span>
           <SceneStatusBadge scene={scene} />
           <span className="text-xs text-muted">
             {scene.effective_duration.toFixed(1)}s
@@ -174,6 +184,69 @@ export function SceneCard({
         )}
 
         <InlineText label="Lời đọc" multiline maxLength={400} value={scene.narration} disabled={disabled} onSave={(v) => v && actions.edit(scene.id, { narration: v })} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TemplatePicker
+            label={`Mẫu cảnh ${index + 1}`}
+            value={scene.template}
+            disabled={disabled}
+            onChange={(t) => actions.edit(scene.id, { template: t })}
+          />
+          <label className="block space-y-1">
+            <span className="text-xs text-muted">Tư thế linh vật</span>
+            <select
+              aria-label={`Tư thế linh vật cảnh ${index + 1}`}
+              className={field}
+              disabled={disabled}
+              value={scene.pose_is_default ? "" : scene.pose}
+              onChange={(e) => actions.edit(scene.id, { pose: (e.target.value || null) as MascotPose | null })}
+            >
+              <option value="">Theo mẫu ({POSE_LABEL[DEFAULT_POSE[scene.template]].toLowerCase()})</option>
+              {(Object.keys(POSE_LABEL) as MascotPose[]).map((p) => (
+                <option key={p} value={p}>
+                  {POSE_LABEL[p]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {slots && (
+          <div className={`grid gap-3 ${slots.count === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
+            {slots.labels.map((l, i) => (
+              <InlineText key={`${scene.template}-${i}`} label={l} maxLength={80} value={scene.bullets[i] ?? ""} disabled={disabled} onSave={(v) => saveBullet(i, v)} />
+            ))}
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-xs text-muted">Cảnh nền:</span>
+          {scene.background ? (
+            <>
+              <span data-testid={`bg-${scene.id}`} className="inline-flex items-center gap-2 rounded-full bg-surface px-2.5 py-1 text-xs">
+                {scene.background.kind === "video" ? "🎞️" : "🖼️"} {scene.background.author || "Không rõ tác giả"} /{" "}
+                {scene.background.provider === "pexels" ? "Pexels" : "Pixabay"}
+              </span>
+              <button type="button" disabled={disabled} onClick={() => setPicking(true)} className="text-xs text-primary underline disabled:opacity-50">
+                Đổi
+              </button>
+              <button type="button" disabled={disabled} onClick={() => actions.clearBackground(scene.id)} className="text-xs text-danger underline disabled:opacity-50">
+                Bỏ cảnh nền
+              </button>
+            </>
+          ) : (
+            <button type="button" disabled={disabled} onClick={() => setPicking(true)} className="rounded-full bg-surface px-3 py-1 text-xs hover:brightness-125 disabled:opacity-50">
+              + Chọn cảnh nền (Pexels/Pixabay)
+            </button>
+          )}
+        </div>
+        {picking && !disabled && (
+          <BackgroundPicker
+            sceneId={scene.id}
+            onClose={() => setPicking(false)}
+            onPick={async (item, q) => {
+              await actions.pickBackground(scene.id, item, q);
+              setPicking(false);
+            }}
+          />
+        )}
         {scene.asset === "product" && images.length > 1 && (
           <div className="space-y-1" role="radiogroup" aria-label={`Ảnh cho cảnh ${index + 1}`}>
             <span className="text-xs text-muted">Ảnh sản phẩm cho cảnh</span>

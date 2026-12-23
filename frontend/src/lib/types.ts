@@ -17,7 +17,10 @@ export interface User {
   created_at: string;
 }
 
-export type Provider = "facebook" | "shopee";
+export type CoreProvider = "facebook" | "shopee";
+/** Kho cảnh nền miễn phí: chỉ cần API key (không có ID). */
+export type StockProvider = "pexels" | "pixabay";
+export type Provider = CoreProvider | StockProvider;
 
 export type CheckStatus = "ok" | "warning" | "error";
 
@@ -179,7 +182,7 @@ export interface PostRow {
 
 export interface DashboardData {
   greeting_name: string;
-  connections: Record<Provider, boolean>;
+  connections: Record<CoreProvider, boolean>;
   kpis: Kpi[];
   monthly: { month: string; commission: number; orders: number }[];
   weekly: { day: string; reels: number }[];
@@ -253,6 +256,56 @@ export interface Scene {
   preview_url: string | null;
   elapsed_seconds: number | null;
   updated_at: string;
+  template: SceneTemplate;
+  pose: MascotPose;
+  pose_is_default: boolean;
+  bullets: string[];
+  background: SceneBackground | null;
+}
+
+export type SceneTemplate = "classic" | "hook" | "van_de" | "san_pham" | "so_sanh" | "diem_noi_bat" | "cta";
+export type MascotPose =
+  | "idle"
+  | "wave"
+  | "point_left"
+  | "point_right"
+  | "point_down"
+  | "wing_up"
+  | "surprised"
+  | "thinking";
+
+export interface SceneBackground {
+  id: number;
+  provider: StockProvider;
+  kind: "video" | "image";
+  url: string;
+  author: string;
+  author_url: string;
+  page_url: string;
+  license: string;
+}
+
+export interface StockItem {
+  provider: StockProvider;
+  id: string;
+  kind: "video" | "image";
+  thumb: string;
+  width: number;
+  height: number;
+  duration: number | null;
+  author: string;
+  author_url: string;
+  page_url: string;
+  license: string;
+  portrait: boolean;
+}
+
+export interface BrandKit {
+  mascot_name: string;
+  color: string;
+  accent: string;
+  show_mascot: boolean;
+  saved?: boolean;
 }
 
 export interface StoryboardSummary {
@@ -291,5 +344,8 @@ export interface Storyboard {
 }
 
 export type SceneEdit = Partial<
-  Pick<Scene, "narration" | "caption" | "visual" | "asset" | "icon" | "duration" | "approved">
-> & { image?: string | null };
+  Pick<
+    Scene,
+    "narration" | "caption" | "visual" | "asset" | "icon" | "duration" | "approved" | "template" | "bullets"
+  >
+> & { image?: string | null; pose?: MascotPose | null };

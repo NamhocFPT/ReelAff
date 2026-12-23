@@ -29,6 +29,15 @@
     "paths": {
       "@/*": [
         "./src/*"
+      ],
+      "@video/*": [
+        "../video/src/*"
+      ],
+      "remotion": [
+        "./node_modules/remotion"
+      ],
+      "zod": [
+        "./node_modules/zod"
       ]
     }
   },

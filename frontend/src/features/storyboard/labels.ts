@@ -1,4 +1,4 @@
-import type { SceneRole, SceneStatus } from "@/lib/types";
+import type { MascotPose, SceneRole, SceneStatus, SceneTemplate } from "@/lib/types";
 
 export const SCENE_STATUS: Record<SceneStatus, { label: string; tone: string; step?: number }> = {
   draft: { label: "Bản nháp", tone: "text-muted" },
@@ -20,3 +20,39 @@ export const ROLE_LABEL: Record<SceneRole, string> = {
 
 export const BUSY: SceneStatus[] = ["queued", "generating_voice", "generating_subtitles", "rendering"];
 export const isBusy = (s: SceneStatus) => BUSY.includes(s);
+
+export const TEMPLATES: { id: SceneTemplate; label: string; hint: string }[] = [
+  { id: "hook", label: "Mở đầu", hint: "Câu hỏi chữ to + vẹt ngạc nhiên" },
+  { id: "van_de", label: "Vấn đề", hint: "Biểu tượng cảm xúc + vẹt suy nghĩ" },
+  { id: "san_pham", label: "Sản phẩm", hint: "Ảnh sản phẩm phóng to, giá bán" },
+  { id: "so_sanh", label: "So sánh", hint: "Hai cột Trước / Sau" },
+  { id: "diem_noi_bat", label: "Điểm nổi bật", hint: "3 gạch đầu dòng hiện lần lượt" },
+  { id: "cta", label: "Kêu gọi", hint: "Vẹt chỉ xuống: link ở bình luận đầu tiên" },
+  { id: "classic", label: "Cổ điển", hint: "Một hình ở giữa (kiểu cũ)" },
+];
+export const TEMPLATE_LABEL = Object.fromEntries(TEMPLATES.map((t) => [t.id, t.label])) as Record<SceneTemplate, string>;
+
+export const POSE_LABEL: Record<MascotPose, string> = {
+  idle: "Đứng yên",
+  wave: "Vẫy cánh chào",
+  point_left: "Chỉ sang trái",
+  point_right: "Chỉ sang phải",
+  point_down: "Chỉ xuống",
+  wing_up: "Giơ cánh",
+  surprised: "Ngạc nhiên",
+  thinking: "Suy nghĩ",
+};
+export const DEFAULT_POSE: Record<SceneTemplate, MascotPose> = {
+  classic: "idle",
+  hook: "surprised",
+  van_de: "thinking",
+  san_pham: "point_left",
+  so_sanh: "point_right",
+  diem_noi_bat: "wing_up",
+  cta: "point_down",
+};
+/** Số ô gạch đầu dòng mỗi mẫu cần (0 = không dùng). */
+export const BULLET_SLOTS: Partial<Record<SceneTemplate, { count: number; labels: string[] }>> = {
+  so_sanh: { count: 2, labels: ["Trước", "Sau"] },
+  diem_noi_bat: { count: 3, labels: ["Ý 1", "Ý 2", "Ý 3"] },
+};

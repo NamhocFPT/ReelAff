@@ -108,6 +108,11 @@ export const scene = (id: number, over: Partial<import("@/lib/types").Scene> = {
   preview_url: null,
   elapsed_seconds: null,
   updated_at: "2026-12-22T09:00:00Z",
+  template: "san_pham",
+  pose: "point_left",
+  pose_is_default: true,
+  bullets: [],
+  background: null,
   ...over,
 });
 

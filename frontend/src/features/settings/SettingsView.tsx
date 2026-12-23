@@ -14,7 +14,12 @@ import { HealthBadge, PROVIDER_NAME } from "@/features/connections/ConnectionSta
 import { api, type ApiError } from "@/lib/api";
 import type { Integration } from "@/lib/types";
 
+import { BrandKitCard } from "@/features/brand/BrandKitCard";
+
 import { IntegrationCard } from "./IntegrationCard";
+
+const CORE = ["shopee", "facebook"] as const;
+const STOCK = ["pexels", "pixabay"] as const;
 
 const RULES = [
   "Chỉ đăng lên Fanpage qua Graph API (không đăng trang cá nhân/nhóm).",
@@ -110,7 +115,7 @@ function ConnectionSummary() {
   const { health } = useConnections();
   return (
     <div className="flex flex-wrap items-center gap-3 text-sm" aria-label="Tóm tắt kết nối">
-      {(["shopee", "facebook"] as const).map((p) => (
+      {CORE.map((p) => (
         <span key={p} className="flex items-center gap-2">
           <span className="text-muted">{PROVIDER_NAME[p]}</span>
           <HealthBadge health={health(p)} />
@@ -147,6 +152,20 @@ export function SettingsView() {
   }, [data, update, setChecking]);
 
   const loading = !data;
+  const cards = (providers: readonly string[]) =>
+    (data ?? [])
+      .filter((it) => providers.includes(it.provider))
+      .sort((a, b) => providers.indexOf(a.provider) - providers.indexOf(b.provider))
+      .map((it, i) => (
+        <div key={it.provider} style={{ "--i": i } as React.CSSProperties}>
+          <IntegrationCard
+            integration={it}
+            checking={!!checking[it.provider]}
+            onChange={update}
+            onChecking={(v) => setChecking(it.provider, v)}
+          />
+        </div>
+      ));
   const reload = () => {
     setError(undefined);
     void refresh();
@@ -169,21 +188,20 @@ export function SettingsView() {
         ) : loading || !data ? (
           <PageSkeleton cards={2} />
         ) : (
-          <div className="stagger grid grid-cols-1 gap-6 xl:grid-cols-2">
-            {[...data]
-              .sort((a, b) => (a.provider === "shopee" ? -1 : b.provider === "shopee" ? 1 : 0))
-              .map((it, i) => (
-                <div key={it.provider} style={{ "--i": i } as React.CSSProperties}>
-                  <IntegrationCard
-                    integration={it}
-                    checking={!!checking[it.provider]}
-                    onChange={update}
-                    onChecking={(v) => setChecking(it.provider, v)}
-                  />
-                </div>
-              ))}
-          </div>
+          <div className="stagger grid grid-cols-1 gap-6 xl:grid-cols-2">{cards(CORE)}</div>
         )}
+      </section>
+      <section aria-label="Bộ nhận diện">
+        <BrandKitCard />
+      </section>
+      <section aria-label="Kho cảnh nền" className="space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold">Kho cảnh nền (không bắt buộc)</h2>
+          <p className="text-sm text-muted">
+            Video/ảnh miễn phí làm nền mờ phía sau mẫu cảnh. Chỉ cần một trong hai kho.
+          </p>
+        </div>
+        {data && !error && <div className="stagger grid grid-cols-1 gap-6 xl:grid-cols-2">{cards(STOCK)}</div>}
       </section>
       <section aria-label="Tài khoản" className="space-y-4">
         <h2 className="text-lg font-semibold">Tài khoản</h2>

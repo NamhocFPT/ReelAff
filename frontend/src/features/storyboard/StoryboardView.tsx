@@ -100,6 +100,13 @@ export function StoryboardView({ videoId, pollMs = POLL_MS }: { videoId: number;
     remove: (id) => void run(() => api.deleteScene(id)),
     retry: (id) => void run(() => api.retryScene(id), "Đã đưa cảnh vào hàng chờ thử lại"),
     regenerate: (id) => void run(() => api.regenerateScene(id), "Đang tạo lại riêng cảnh này"),
+    // Lỗi (sai key, file quá lớn...) hiện ngay trong khung chọn cảnh nền
+    pickBackground: async (id, item, q) => {
+      const d = await api.pickBackground(id, item, q);
+      setData(() => d);
+      toast({ kind: "success", title: "Đã chọn cảnh nền", body: "Tên tác giả đã thêm vào mô tả bài đăng." });
+    },
+    clearBackground: (id) => void run(() => api.clearBackground(id), "Đã bỏ cảnh nền"),
   };
 
   return (

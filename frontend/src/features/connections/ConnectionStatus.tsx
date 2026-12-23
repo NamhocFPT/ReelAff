@@ -10,6 +10,8 @@ import { useConnections, type Health } from "./ConnectionsProvider";
 export const PROVIDER_NAME: Record<Provider, string> = {
   shopee: "Shopee Affiliate",
   facebook: "Fanpage Facebook",
+  pexels: "Pexels",
+  pixabay: "Pixabay",
 };
 
 const BADGE: Record<Health, { label: string; cls: string; Icon: typeof CheckCircle2; spin?: boolean }> = {

@@ -13,6 +13,7 @@ describe("Sidebar", () => {
       "Sản phẩm",
       "Ý tưởng",
       "Video",
+      "Thư viện cảnh",
       "Hàng chờ duyệt",
       "Lịch đăng",
       "Báo cáo",
