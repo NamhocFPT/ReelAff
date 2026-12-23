@@ -5,6 +5,8 @@
 import type {
   BrandKit,
   ChannelProfile,
+  FreeformOptions,
+  SettingId,
   IdeaStatus,
   IdeasResult,
   PostDraft,
@@ -191,11 +193,19 @@ export const api = {
 
   // Nội dung
   voices: () => request<string[]>("GET", "/api/voices"),
-  ideas: (f: { product_id?: number; status?: IdeaStatus } = {}) => request<Idea[]>("GET", `/api/ideas${qs(f)}`),
+  ideas: (f: { product_id?: number; status?: IdeaStatus; kind?: "product" | "free" } = {}) =>
+    request<Idea[]>("GET", `/api/ideas${qs(f)}`),
   generateIdeas: (productId: number, count = 5) =>
     request<IdeasResult>("POST", `/api/products/${productId}/ideas`, { count }),
   setIdeaStatus: (id: number, status: IdeaStatus) => request<Idea>("PATCH", `/api/ideas/${id}`, { status }),
-  ideaScripts: (id: number) => request<ScriptsResult>("POST", `/api/ideas/${id}/scripts`),
+  ideaScripts: (id: number, useFriend = false) =>
+    request<ScriptsResult>("POST", `/api/ideas/${id}/scripts`, { use_friend: useFriend }),
+  // Nội dung tự do (không cần sản phẩm)
+  freeformOptions: () => request<FreeformOptions>("GET", "/api/freeform/options"),
+  generateTopicIdeas: (topic: string, useFriend = false, count = 5) =>
+    request<IdeasResult>("POST", "/api/topics/ideas", { topic, count, use_friend: useFriend }),
+  suggestTopicScripts: (topic: string, pillar: string, useFriend = false) =>
+    request<ScriptsResult>("POST", "/api/topics/script-suggestions", { topic, pillar, use_friend: useFriend }),
   suggestScripts: (productId: number, pillar: string) =>
     request<ScriptsResult>("POST", `/api/products/${productId}/script-suggestions`, { pillar }),
   postDraft: (videoId: number) => request<PostDraft>("GET", `/api/videos/${videoId}/post-draft`),
@@ -205,7 +215,11 @@ export const api = {
 
   // Phân cảnh
   createVideo: (b: {
-    product_id: number;
+    product_id?: number | null;
+    topic?: string;
+    setting?: SettingId;
+    use_friend?: boolean;
+    friend_voice?: string;
     script: string;
     voice?: string;
     aspect?: Aspect;
@@ -215,7 +229,18 @@ export const api = {
   }) =>
     request<Storyboard>("POST", "/api/videos", b),
   storyboard: (id: number) => request<Storyboard>("GET", `/api/videos/${id}/storyboard`),
-  updateVideo: (id: number, b: { voice?: string; aspect?: Aspect }) =>
+  updateVideo: (
+    id: number,
+    b: {
+      voice?: string;
+      aspect?: Aspect;
+      setting?: SettingId;
+      use_friend?: boolean;
+      friend_voice?: string;
+      product_id?: number;
+      detach_product?: boolean;
+    },
+  ) =>
     request<Storyboard>("PATCH", `/api/videos/${id}`, b),
   resplit: (id: number, script: string) => request<Storyboard>("POST", `/api/videos/${id}/resplit`, { script }),
   updateScene: (id: number, b: SceneEdit) => request<Storyboard>("PATCH", `/api/scenes/${id}`, b),
@@ -244,6 +269,8 @@ export const api = {
       pillars: c.pillars,
       default_voice: c.default_voice,
       target_seconds: c.target_seconds,
+      friend_name: c.friend_name,
+      friend_color: c.friend_color,
     }),
 
   // Cảnh nền Pexels / Pixabay

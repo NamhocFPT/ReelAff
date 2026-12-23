@@ -48,10 +48,34 @@ describe("Cảnh: mẫu, tư thế, gạch đầu dòng", () => {
     expect(screen.getByRole("article")).toHaveTextContent("Sản phẩm");
     await userEvent.click(screen.getByRole("button", { name: "Mẫu cảnh 2: Sản phẩm" }));
     const list = screen.getByRole("listbox", { name: "Mẫu cảnh 2" });
-    expect(within(list).getAllByRole("option")).toHaveLength(7);
+    expect(within(list).getAllByRole("option")).toHaveLength(13);
     await userEvent.click(within(list).getByRole("button", { name: /So sánh/ }));
     expect(a.edit).toHaveBeenCalledWith(2, { template: "so_sanh" });
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("video tự do: chỉ hiện mẫu không cần sản phẩm, chọn được ai nói", async () => {
+    const a = actions();
+    render(
+      <SceneCard
+        scene={scene(2, { template: "story", pose: "idle" })}
+        index={1}
+        count={4}
+        productImage={null}
+        locked={false}
+        actions={a}
+        templates={["talk", "dialogue", "list_tips", "fact_card", "qanda", "story"]}
+        friendName="Mây"
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Mẫu cảnh 2: Kể chuyện" }));
+    const list = screen.getByRole("listbox", { name: "Mẫu cảnh 2" });
+    expect(within(list).getAllByRole("option")).toHaveLength(6);
+    expect(within(list).queryByRole("button", { name: /Sản phẩm/ })).not.toBeInTheDocument();
+    await userEvent.click(within(list).getByRole("button", { name: /Thoại/ }));
+    expect(a.edit).toHaveBeenCalledWith(2, { template: "dialogue" });
+    await userEvent.selectOptions(screen.getByLabelText("Người nói cảnh 2"), "friend");
+    expect(a.edit).toHaveBeenCalledWith(2, { speaker: "friend" });
   });
 
   it("đổi tư thế linh vật hoặc về mặc định", async () => {

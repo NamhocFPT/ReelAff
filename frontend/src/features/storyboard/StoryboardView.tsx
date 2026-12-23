@@ -12,6 +12,7 @@ import { api, ApiError } from "@/lib/api";
 import type { Aspect, Storyboard } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
+import { FreeVideoSettings } from "./FreeVideoSettings";
 import { PostDraftCard } from "./PostDraftCard";
 import { SceneCard, type SceneActions } from "./SceneCard";
 
@@ -121,7 +122,7 @@ export function StoryboardView({ videoId, pollMs = POLL_MS }: { videoId: number;
             <h2 className="truncate text-xl font-semibold">{video.title}</h2>
             <p className="mt-1 flex flex-wrap items-center gap-3 text-sm text-muted">
               <StatusBadge status={video.status} />
-              <span>{video.product_name}</span>
+              <span>{video.affiliate ? video.product_name : `Nội dung tự do${video.topic ? ` · ${video.topic}` : ""}`}</span>
               <span>
                 Chia cảnh bằng {video.split_source === "claude" ? "Claude" : "luật có sẵn"}
                 {video.split_source !== "claude" ? " (chưa có khoá Claude)" : ""}
@@ -157,6 +158,8 @@ export function StoryboardView({ videoId, pollMs = POLL_MS }: { videoId: number;
             </div>
           </div>
         </div>
+
+        <FreeVideoSettings data={data} locked={locked} run={run} />
 
         <Progress data={data} />
 
@@ -208,13 +211,13 @@ export function StoryboardView({ videoId, pollMs = POLL_MS }: { videoId: number;
 
       <section className="space-y-3" aria-label="Danh sách cảnh">
         {scenes.map((s, i) => (
-          <SceneCard key={s.id} scene={s} index={i} count={scenes.length} productImage={video.product_image} images={video.product_images} locked={locked} requeueLocked={pending || video.status === "rendering"} actions={actions} />
+          <SceneCard key={s.id} scene={s} index={i} count={scenes.length} productImage={video.product_image} images={video.product_images} locked={locked} requeueLocked={pending || video.status === "rendering"} actions={actions} templates={data.templates} friendName={video.use_friend && !video.affiliate ? video.friend_name : null} />
         ))}
         <Button onClick={() => void run(() => api.addScene(video.id, scenes[scenes.length - 2]?.id))} disabled={locked || scenes.length >= 8}>
           <Plus size={16} /> Thêm cảnh
         </Button>
       </section>
-      <PostDraftCard videoId={video.id} version={scenes.map((s) => s.background?.id ?? 0).join(",")} />
+      <PostDraftCard videoId={video.id} version={`${video.affiliate}:${scenes.map((s) => s.background?.id ?? 0).join(",")}`} />
     </div>
   );
 }

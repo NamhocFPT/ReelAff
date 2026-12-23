@@ -125,8 +125,11 @@ export type ContentSource = "claude" | "rules";
 
 export interface Idea {
   id: number;
-  product_id: number;
+  product_id: number | null;
   product_name: string;
+  /** Chủ đề (ý tưởng nội dung tự do) */
+  topic: string;
+  kind: "product" | "free";
   pillar: string;
   hook: string;
   angle: string;
@@ -178,6 +181,8 @@ export interface ChannelProfile {
   pillars: string[];
   default_voice: string;
   target_seconds: number;
+  friend_name: string;
+  friend_color: string;
   saved?: boolean;
 }
 
@@ -185,6 +190,8 @@ export interface PostDraft {
   caption: string;
   first_comment: string;
   has_link: boolean;
+  /** false = video nội dung tự do: không bình luận link, không dòng công khai */
+  affiliate: boolean;
   credits: string;
   disclosure: string;
   page_name: string;
@@ -192,7 +199,7 @@ export interface PostDraft {
 
 export interface Video {
   id: number;
-  product_id: number;
+  product_id: number | null;
   product_name: string;
   title: string;
   caption: string;
@@ -321,10 +328,35 @@ export interface Scene {
   pose: MascotPose;
   pose_is_default: boolean;
   bullets: string[];
+  speaker: Speaker;
   background: SceneBackground | null;
 }
 
-export type SceneTemplate = "classic" | "hook" | "van_de" | "san_pham" | "so_sanh" | "diem_noi_bat" | "cta";
+export type SceneTemplate =
+  | "classic"
+  | "hook"
+  | "van_de"
+  | "san_pham"
+  | "so_sanh"
+  | "diem_noi_bat"
+  | "cta"
+  // Không cần sản phẩm (video nội dung tự do)
+  | "talk"
+  | "dialogue"
+  | "list_tips"
+  | "fact_card"
+  | "qanda"
+  | "story";
+export type Speaker = "mascot" | "friend";
+export type SettingId = "studio" | "living_room" | "kitchen" | "office" | "outdoor" | "classroom" | "shop";
+
+export interface FreeformOptions {
+  settings: { id: SettingId; label: string }[];
+  pillars: string[];
+  friend: { name: string; color: string };
+  mascot: { name: string; color: string; accent: string };
+  soft_cta: string;
+}
 export type MascotPose =
   | "idle"
   | "wave"
@@ -385,7 +417,16 @@ export interface Storyboard {
   video: {
     id: number;
     title: string;
-    product_id: number;
+    /** product = video tiếp thị sản phẩm; free = nội dung tự do (không sản phẩm). */
+    kind: "product" | "free";
+    /** Có sản phẩm -> dòng công khai + lời mời xem link ở bình luận đầu. */
+    affiliate: boolean;
+    topic: string;
+    setting: SettingId;
+    use_friend: boolean;
+    friend_voice: string | null;
+    friend_name: string;
+    product_id: number | null;
     product_name: string;
     product_image: string | null;
     product_images: ProductImage[];
@@ -402,11 +443,14 @@ export interface Storyboard {
   scenes: Scene[];
   summary: StoryboardSummary;
   voices: string[];
+  settings: { id: SettingId; label: string }[];
+  /** Mẫu cảnh dùng được cho video này (video tự do không có Sản phẩm / Kêu gọi). */
+  templates: SceneTemplate[];
 }
 
 export type SceneEdit = Partial<
   Pick<
     Scene,
-    "narration" | "caption" | "visual" | "asset" | "icon" | "duration" | "approved" | "template" | "bullets"
+    "narration" | "caption" | "visual" | "asset" | "icon" | "duration" | "approved" | "template" | "bullets" | "speaker"
   >
 > & { image?: string | null; pose?: MascotPose | null };

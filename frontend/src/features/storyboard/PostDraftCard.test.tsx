@@ -30,3 +30,26 @@ it("nháp bài đăng: caption không link, bình luận đầu có chỗ dán l
   expect(screen.getByText(/Chưa có link tiếp thị/)).toBeInTheDocument();
   expect(screen.getByText(/Theo giọng “Vẹt Biết Hết”/)).toBeInTheDocument();
 });
+
+it("video nội dung tự do: không có bình luận chứa link, không dòng công khai", async () => {
+  routeFetch({
+    "GET /api/videos/6/post-draft": {
+      caption: "Ngủ trưa bao lâu? 👇\n\nTheo dõi Vẹt Biết Hết để xem thêm nha!",
+      first_comment: "",
+      has_link: false,
+      affiliate: false,
+      credits: "",
+      disclosure: "",
+      page_name: "Vẹt Biết Hết",
+    },
+  });
+  render(
+    <ToastProvider>
+      <PostDraftCard videoId={6} />
+    </ToastProvider>,
+  );
+  expect(await screen.findByTestId("post-caption")).toHaveTextContent("Theo dõi Vẹt Biết Hết");
+  expect(screen.getByTestId("post-caption")).not.toHaveTextContent("tiếp thị liên kết");
+  expect(screen.queryByTestId("post-comment")).not.toBeInTheDocument();
+  expect(screen.getByTestId("post-no-link")).toHaveTextContent("không có link tiếp thị");
+});

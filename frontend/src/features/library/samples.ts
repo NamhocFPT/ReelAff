@@ -30,6 +30,12 @@ export const SAMPLES: Record<SceneTemplate, { caption: string; narration: string
   },
   cta: { caption: "Link ở bình luận đầu tiên 👇", narration: "Link mình để ở bình luận đầu tiên nhé!" },
   classic: { caption: "Bình giữ nhiệt 500ml", narration: "Một bình nhỏ gọn cho cả ngày." },
+  talk: { caption: "Vẹt biết hết nè!", narration: "Vẹt biết hết nè! Hôm nay Vẹt kể bạn nghe." },
+  dialogue: { caption: "Vẹt ơi, sao vậy?", narration: "Vẹt ơi, sao lá cây màu xanh vậy?" },
+  list_tips: { caption: "Đặt báo thức", narration: "Mẹo một: đặt báo thức.", bullets: ["Đặt báo thức sau 20 phút"] },
+  fact_card: { caption: "là đủ để tỉnh táo", narration: "Hai mươi phút là đủ.", bullets: ["20 phút"] },
+  qanda: { caption: "Ngủ lâu có sao không?", narration: "Ngủ trưa lâu có sao không?" },
+  story: { caption: "Hôm qua Vẹt ngủ quên", narration: "Hôm qua Vẹt ngủ quên cả buổi chiều." },
 };
 
 export function sampleScene(

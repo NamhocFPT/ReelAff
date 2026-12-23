@@ -14,11 +14,14 @@ export function TemplatePicker({
   value,
   disabled,
   label,
+  allowed,
   onChange,
 }: {
   value: SceneTemplate;
   disabled?: boolean;
   label: string;
+  /** Chỉ hiện các mẫu này (video tự do không có mẫu Sản phẩm / Kêu gọi). */
+  allowed?: SceneTemplate[];
   onChange: (t: SceneTemplate) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -59,7 +62,7 @@ export function TemplatePicker({
           aria-label={label}
           className="animate-pop absolute z-20 mt-1 grid w-[min(92vw,420px)] grid-cols-3 gap-2 rounded-2xl border border-border bg-surface-2 p-2 shadow-xl sm:grid-cols-4"
         >
-          {TEMPLATES.map((t) => (
+          {TEMPLATES.filter((t) => !allowed || allowed.includes(t.id) || t.id === value).map((t) => (
             <li key={t.id} role="option" aria-selected={t.id === value}>
               <button
                 type="button"

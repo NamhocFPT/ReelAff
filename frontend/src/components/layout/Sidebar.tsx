@@ -10,6 +10,7 @@ import {
   Lightbulb,
   Settings,
   ShoppingBag,
+  Sparkles,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -28,6 +29,7 @@ export const NAV_ITEMS = [
   { href: "/", label: "Tổng quan", icon: LayoutDashboard },
   { href: "/products", label: "Sản phẩm", icon: ShoppingBag },
   { href: "/ideas", label: "Ý tưởng", icon: Lightbulb },
+  { href: "/videos/free", label: "Video tự do", icon: Sparkles },
   { href: "/videos", label: "Video", icon: Clapperboard },
   { href: "/library", label: "Thư viện cảnh", icon: LayoutTemplate },
   { href: "/review", label: "Hàng chờ duyệt", icon: ClipboardCheck },
@@ -38,7 +40,10 @@ export const NAV_ITEMS = [
 
 export function isActive(href: string, pathname: string | null): boolean {
   if (!pathname) return false;
-  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+  if (href === "/") return pathname === "/";
+  // "/videos" không sáng khi đang ở "/videos/free" (có mục riêng)
+  const more = NAV_ITEMS.some((i) => i.href !== href && i.href.startsWith(href) && pathname.startsWith(i.href));
+  return pathname.startsWith(href) && !more;
 }
 
 export function pageTitle(pathname: string | null): string {

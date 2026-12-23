@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
-import type { MascotPose, ProductImage, Scene, SceneEdit, StockItem } from "@/lib/types";
+import type { MascotPose, ProductImage, Scene, SceneEdit, SceneTemplate, StockItem } from "@/lib/types";
 
 import { BackgroundPicker } from "./BackgroundPicker";
 import { BULLET_SLOTS, DEFAULT_POSE, isBusy, POSE_LABEL, SCENE_STATUS, TEMPLATE_LABEL } from "./labels";
@@ -115,6 +115,8 @@ export function SceneCard({
   locked,
   requeueLocked = locked,
   actions,
+  templates,
+  friendName,
 }: {
   scene: Scene;
   index: number;
@@ -127,6 +129,10 @@ export function SceneCard({
   /** Thử lại / tạo lại một cảnh vẫn được khi cảnh khác đang chạy. */
   requeueLocked?: boolean;
   actions: SceneActions;
+  /** Mẫu cảnh được dùng cho video này. */
+  templates?: SceneTemplate[];
+  /** Tên bạn diễn (có = video tự do bật bạn diễn: chọn ai nói trong cảnh). */
+  friendName?: string | null;
 }) {
   const busy = isBusy(scene.status);
   const disabled = locked || busy;
@@ -189,6 +195,7 @@ export function SceneCard({
             label={`Mẫu cảnh ${index + 1}`}
             value={scene.template}
             disabled={disabled}
+            allowed={templates}
             onChange={(t) => actions.edit(scene.id, { template: t })}
           />
           <label className="block space-y-1">
@@ -208,9 +215,24 @@ export function SceneCard({
               ))}
             </select>
           </label>
+          {friendName && (
+            <label className="block space-y-1">
+              <span className="text-xs text-muted">Ai nói trong cảnh</span>
+              <select
+                aria-label={`Người nói cảnh ${index + 1}`}
+                className={field}
+                disabled={disabled}
+                value={scene.speaker}
+                onChange={(e) => actions.edit(scene.id, { speaker: e.target.value as Scene["speaker"] })}
+              >
+                <option value="mascot">Vẹt</option>
+                <option value="friend">{friendName}</option>
+              </select>
+            </label>
+          )}
         </div>
         {slots && (
-          <div className={`grid gap-3 ${slots.count === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
+          <div className={`grid gap-3 ${slots.count === 1 ? "" : slots.count === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
             {slots.labels.map((l, i) => (
               <InlineText key={`${scene.template}-${i}`} label={l} maxLength={80} value={scene.bullets[i] ?? ""} disabled={disabled} onSave={(v) => saveBullet(i, v)} />
             ))}

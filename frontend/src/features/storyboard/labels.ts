@@ -28,8 +28,16 @@ export const TEMPLATES: { id: SceneTemplate; label: string; hint: string }[] = [
   { id: "so_sanh", label: "So sánh", hint: "Hai cột Trước / Sau" },
   { id: "diem_noi_bat", label: "Điểm nổi bật", hint: "3 gạch đầu dòng hiện lần lượt" },
   { id: "cta", label: "Kêu gọi", hint: "Vẹt chỉ xuống: link ở bình luận đầu tiên" },
+  { id: "talk", label: "Vẹt nói", hint: "Vẹt nói với người xem, chữ to" },
+  { id: "dialogue", label: "Thoại", hint: "Hai nhân vật nói qua lại, bong bóng lời" },
+  { id: "list_tips", label: "Mẹo đánh số", hint: "Số thứ tự to + nội dung mẹo" },
+  { id: "fact_card", label: "Thẻ sự thật", hint: "Một con số / sự thật thật to" },
+  { id: "qanda", label: "Hỏi – đáp", hint: "Thẻ câu hỏi + vẹt suy nghĩ" },
+  { id: "story", label: "Kể chuyện", hint: "Nhân vật trong bối cảnh + dải tiêu đề" },
   { id: "classic", label: "Cổ điển", hint: "Một hình ở giữa (kiểu cũ)" },
 ];
+/** Mẫu cần sản phẩm: không dùng cho video nội dung tự do. */
+export const PRODUCT_ONLY: SceneTemplate[] = ["san_pham", "cta"];
 export const TEMPLATE_LABEL = Object.fromEntries(TEMPLATES.map((t) => [t.id, t.label])) as Record<SceneTemplate, string>;
 
 export const POSE_LABEL: Record<MascotPose, string> = {
@@ -50,9 +58,27 @@ export const DEFAULT_POSE: Record<SceneTemplate, MascotPose> = {
   so_sanh: "point_right",
   diem_noi_bat: "wing_up",
   cta: "point_down",
+  talk: "wave",
+  dialogue: "idle",
+  list_tips: "wing_up",
+  fact_card: "point_left",
+  qanda: "thinking",
+  story: "idle",
 };
 /** Số ô gạch đầu dòng mỗi mẫu cần (0 = không dùng). */
 export const BULLET_SLOTS: Partial<Record<SceneTemplate, { count: number; labels: string[] }>> = {
   so_sanh: { count: 2, labels: ["Trước", "Sau"] },
   diem_noi_bat: { count: 3, labels: ["Ý 1", "Ý 2", "Ý 3"] },
+  list_tips: { count: 1, labels: ["Nội dung mẹo"] },
+  fact_card: { count: 1, labels: ["Con số / sự thật"] },
+};
+
+export const SETTING_COLORS: Record<string, [string, string]> = {
+  studio: ["#2BB673", "#111827"],
+  living_room: ["#F3E3C9", "#D9645B"],
+  kitchen: ["#EAF4F0", "#7A8B95"],
+  office: ["#DDE6EE", "#56626E"],
+  outdoor: ["#6EC6FF", "#5DA84D"],
+  classroom: ["#2F5D50", "#C79A6B"],
+  shop: ["#FFF6E5", "#A47148"],
 };

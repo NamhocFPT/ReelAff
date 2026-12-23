@@ -112,6 +112,7 @@ export const scene = (id: number, over: Partial<import("@/lib/types").Scene> = {
   pose: "point_left",
   pose_is_default: true,
   bullets: [],
+  speaker: "mascot",
   background: null,
   ...over,
 });
@@ -126,6 +127,13 @@ export const storyboard = (
     video: {
       id: 7,
       title: "Review Bình giữ nhiệt",
+      kind: "product",
+      affiliate: true,
+      topic: "",
+      setting: "studio",
+      use_friend: false,
+      friend_voice: null,
+      friend_name: "Mây",
       product_id: 1,
       product_name: "Bình giữ nhiệt",
       product_image: null,
@@ -155,6 +163,14 @@ export const storyboard = (
       ...over,
     },
     voices: ["Thùy Dung", "Hải Đăng"],
+    settings: [
+      { id: "studio", label: "Studio màu thương hiệu" },
+      { id: "living_room", label: "Phòng khách" },
+    ],
+    templates:
+      video.affiliate === false
+        ? ["hook", "van_de", "so_sanh", "diem_noi_bat", "talk", "dialogue", "list_tips", "fact_card", "qanda", "story"]
+        : ["hook", "van_de", "san_pham", "so_sanh", "diem_noi_bat", "cta", "talk", "dialogue", "list_tips", "fact_card", "qanda", "story"],
   };
 };
 
@@ -207,6 +223,8 @@ export const idea = (id: number, over: Partial<import("@/lib/types").Idea> = {})
   id,
   product_id: 1,
   product_name: "Bình giữ nhiệt 500ml",
+  topic: "",
+  kind: "product",
   pillar: "Vẹt soi giá",
   hook: `Hook ${id}: 159.000đ có đáng không?`,
   angle: "Soi xem nhận được gì với giá này",

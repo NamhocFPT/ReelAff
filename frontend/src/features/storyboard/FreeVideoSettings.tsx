@@ -1,0 +1,130 @@
+"use client";
+
+import { Link2, Unlink } from "lucide-react";
+
+import { api } from "@/lib/api";
+import type { Storyboard } from "@/lib/types";
+import { useApi } from "@/lib/useApi";
+
+import { SETTING_COLORS } from "./labels";
+
+const field = "w-full rounded-xl bg-surface px-3 py-2 text-sm outline-none disabled:opacity-60";
+
+/**
+ * Cài đặt riêng của video: bối cảnh vẽ sẵn, bạn diễn, gắn / bỏ sản phẩm.
+ * Không có sản phẩm -> không có dòng công khai tiếp thị, không mời xem link ở bình luận.
+ */
+export function FreeVideoSettings({
+  data,
+  locked,
+  run,
+}: {
+  data: Storyboard;
+  locked: boolean;
+  run: (fn: () => Promise<Storyboard>, success?: string) => Promise<void>;
+}) {
+  const { video, voices, settings } = data;
+  const products = useApi(() => (video.affiliate ? Promise.resolve([]) : api.products()), [video.affiliate]);
+  return (
+    <section aria-label="Bối cảnh và nhân vật" className="space-y-3 rounded-2xl bg-surface-2 p-4">
+      <p className="text-sm">
+        {video.affiliate ? (
+          <span className="text-mint">Video tiếp thị: có dòng công khai và lời mời xem link ở bình luận đầu tiên.</span>
+        ) : (
+          <span className="text-lilac">
+            Nội dung tự do · không gắn sản phẩm, nên video <strong>không</strong> có dòng công khai tiếp thị và không mời xem link.
+          </span>
+        )}
+      </p>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="block space-y-1">
+          <span className="text-xs text-muted">Bối cảnh (khi cảnh không có cảnh nền)</span>
+          <select
+            aria-label="Bối cảnh"
+            className={field}
+            disabled={locked}
+            value={video.setting}
+            onChange={(e) => void run(() => api.updateVideo(video.id, { setting: e.target.value as typeof video.setting }), "Đã đổi bối cảnh")}
+          >
+            {settings.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+          <span aria-hidden className="flex h-2 overflow-hidden rounded-full">
+            {(SETTING_COLORS[video.setting] ?? []).map((c) => (
+              <span key={c} className="flex-1" style={{ background: c }} />
+            ))}
+          </span>
+        </label>
+        {!video.affiliate && (
+          <label className="flex items-center gap-2 self-end pb-2 text-sm">
+            <input
+              type="checkbox"
+              checked={video.use_friend}
+              disabled={locked}
+              onChange={(e) => void run(() => api.updateVideo(video.id, { use_friend: e.target.checked }))}
+            />
+            Có bạn diễn “{video.friend_name}”
+          </label>
+        )}
+        {!video.affiliate && video.use_friend && (
+          <label className="block space-y-1">
+            <span className="text-xs text-muted">Giọng của {video.friend_name}</span>
+            <select
+              aria-label="Giọng bạn diễn"
+              className={field}
+              disabled={locked}
+              value={video.friend_voice ?? ""}
+              onChange={(e) => void run(() => api.updateVideo(video.id, { friend_voice: e.target.value }), "Đã đổi giọng bạn diễn")}
+            >
+              <option value="">Giống giọng Vẹt</option>
+              {voices.map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        {video.affiliate ? (
+          <button
+            type="button"
+            disabled={locked}
+            className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 text-muted hover:text-text disabled:opacity-60"
+            onClick={() => void run(() => api.updateVideo(video.id, { detach_product: true }), "Đã bỏ sản phẩm: thành video nội dung tự do")}
+          >
+            <Unlink size={14} /> Bỏ sản phẩm ({video.product_name})
+          </button>
+        ) : (
+          (products.data?.length ?? 0) > 0 && (
+            <label className="inline-flex items-center gap-2">
+              <Link2 size={14} className="text-muted" aria-hidden />
+              <select
+                aria-label="Gắn sản phẩm"
+                className="rounded-xl bg-surface px-3 py-1.5 text-sm outline-none"
+                disabled={locked}
+                value=""
+                onChange={(e) =>
+                  e.target.value &&
+                  void run(
+                    () => api.updateVideo(video.id, { product_id: Number(e.target.value) }),
+                    "Đã gắn sản phẩm: video có lại dòng công khai và lời mời xem link",
+                  )
+                }
+              >
+                <option value="">Gắn sản phẩm (tuỳ chọn)…</option>
+                {products.data?.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )
+        )}
+      </div>
+    </section>
+  );
+}

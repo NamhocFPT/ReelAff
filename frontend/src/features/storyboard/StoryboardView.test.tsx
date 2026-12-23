@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, vi } from "vitest";
 
 import { ToastProvider } from "@/components/ui/Toast";
-import { mockFetch, scene, storyboard } from "@/test/fixtures";
+import { mockFetch, product, routeFetch, scene, storyboard } from "@/test/fixtures";
 
 import { StoryboardView } from "./StoryboardView";
 
@@ -138,5 +138,33 @@ describe("StoryboardView ảnh và tải xuống", () => {
     });
     view();
     expect(await screen.findByRole("link", { name: /Tải video xuống/ })).toHaveAttribute("href", "/api/videos/7/download");
+  });
+});
+
+describe("StoryboardView video nội dung tự do", () => {
+  it("không có dòng công khai, đổi bối cảnh, gắn sản phẩm", async () => {
+    const free = storyboard([scene(1, { template: "talk", pose: "wave" }), scene(2, { template: "dialogue", speaker: "friend" })], {}, {
+      kind: "free",
+      affiliate: false,
+      product_id: null,
+      product_name: "",
+      topic: "Ngủ trưa",
+      use_friend: true,
+    });
+    const attached = storyboard([scene(1)], {}, { affiliate: true, product_name: "Sản phẩm 3" });
+    const f = routeFetch({
+      "GET /api/videos/7/storyboard": free,
+      "GET /api/products": [product(3)],
+      "PATCH /api/videos/7": (init?: RequestInit) => (String(init?.body).includes("product_id") ? attached : free),
+    });
+    view();
+    expect(await screen.findByText(/Nội dung tự do · Ngủ trưa/)).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Bối cảnh và nhân vật" })).toHaveTextContent("không có dòng công khai");
+    expect(screen.getByLabelText("Người nói cảnh 2")).toHaveValue("friend");
+    await userEvent.selectOptions(screen.getByLabelText("Bối cảnh"), "living_room");
+    await vi.waitFor(() => expect(callsTo(f, "/api/videos/7").length).toBe(1));
+    expect(JSON.parse(String(callsTo(f, "/api/videos/7")[0].body))).toEqual({ setting: "living_room" });
+    await userEvent.selectOptions(await screen.findByLabelText("Gắn sản phẩm"), "3");
+    expect(await screen.findByText(/Video tiếp thị: có dòng công khai/)).toBeInTheDocument();
   });
 });

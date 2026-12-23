@@ -20,6 +20,8 @@ export const DEFAULT_CHANNEL: ChannelProfile = {
   pillars: ["Vẹt soi giá", "Vẹt so sánh", "Vẹt mách mẹo", "Top 3 Vẹt chọn", "Đừng mua nếu…"],
   default_voice: "",
   target_seconds: 18,
+  friend_name: "Mây",
+  friend_color: "#7CC6FE",
 };
 
 const area = "w-full rounded-2xl border border-transparent bg-surface-2 px-4 py-3 text-sm outline-none focus:border-primary/60";

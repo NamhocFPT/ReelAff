@@ -44,7 +44,12 @@ export function CreateVideoForm({ productId }: { productId?: number }) {
   if (products.data.length === 0)
     return (
       <Card>
-        <EmptyState icon={Wand2} title="Chưa có sản phẩm đã lưu" description="Vào trang Sản phẩm, lưu một sản phẩm Shopee rồi quay lại tạo video." />
+        <EmptyState
+          icon={Wand2}
+          title="Chưa có sản phẩm đã lưu"
+          description="Vào trang Sản phẩm, lưu một sản phẩm Shopee rồi quay lại tạo video, hoặc tạo video tự do không cần sản phẩm."
+          action={{ href: "/videos/free", label: "Tạo video tự do" }}
+        />
       </Card>
     );
 

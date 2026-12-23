@@ -50,6 +50,12 @@ export function PostDraftCard({ videoId, version }: { videoId: number; version?:
             {draft.caption}
           </p>
         </div>
+        {draft.affiliate === false ? (
+          <p className="self-start rounded-2xl bg-surface-2 p-4 text-sm text-muted" data-testid="post-no-link">
+            Video nội dung tự do: không có link tiếp thị nên không cần bình luận chứa link và không cần dòng công khai. Gắn sản phẩm ở phần
+            “Bối cảnh và nhân vật” nếu muốn biến thành video tiếp thị.
+          </p>
+        ) : (
         <div className="space-y-2">
           <div className="flex items-center justify-between text-sm font-medium">
             <span>Bình luận đầu tiên (link tiếp thị)</span>
@@ -64,6 +70,7 @@ export function PostDraftCard({ videoId, version }: { videoId: number; version?:
             <p className="text-xs text-amber">Chưa có link tiếp thị: tạo link ở trang Sản phẩm (cần Shopee Open API) hoặc dán link của bạn vào chỗ trống.</p>
           )}
         </div>
+        )}
       </div>
     </Card>
   );

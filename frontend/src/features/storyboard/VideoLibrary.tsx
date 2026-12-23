@@ -1,6 +1,6 @@
 "use client";
 
-import { Clapperboard, Download, Play, Plus, X } from "lucide-react";
+import { Clapperboard, Download, Play, Plus, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -23,9 +23,12 @@ export function VideoLibrary({ load = api.videos }: { load?: () => Promise<Video
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        <Link href="/videos/free" className="inline-flex items-center gap-2 rounded-full bg-surface-2 px-4 py-2 text-sm font-semibold text-primary hover:brightness-125">
+          <Sparkles size={16} /> Tạo video tự do
+        </Link>
         <Link href="/videos/new" className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-accent hover:brightness-95">
-          <Plus size={16} /> Tạo video
+          <Plus size={16} /> Tạo video sản phẩm
         </Link>
       </div>
 
@@ -83,7 +86,7 @@ export function VideoLibrary({ load = api.videos }: { load?: () => Promise<Video
                     </Link>
                   ),
                 },
-                { key: "product", header: "Sản phẩm", render: (v) => v.product_name },
+                { key: "product", header: "Sản phẩm", render: (v) => v.product_name || <span className="text-xs text-lilac">Nội dung tự do</span> },
                 { key: "created", header: "Tạo lúc", render: (v) => formatDateTime(v.created_at) },
                 { key: "status", header: "Trạng thái", render: (v) => <StatusBadge status={v.status} /> },
                 {
