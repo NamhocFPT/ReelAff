@@ -5,8 +5,9 @@ from pydantic import BaseModel
 from sqlmodel import Session, or_, select
 
 from reelaff.api.deps import current_user, get_session
-from reelaff.models import Product, User, Video, VideoStatus
+from reelaff.models import Idea, Product, Scene, User, Video, VideoStatus, utcnow
 from reelaff.tts.engine import PRESET_VOICES
+from reelaff.workflow import summarize, video_steps
 
 router = APIRouter(prefix="/api", tags=["content"])
 
@@ -35,14 +36,29 @@ def voices() -> list[str]:
     return list(PRESET_VOICES)
 
 
-def _video_out(v: Video, names: dict[int, str]) -> dict:
+def _video_out(v: Video, names: dict[int, str], session: Session | None = None) -> dict:
     has_file = bool(v.render_path)
-    return {
+    out = {
         **v.model_dump(),
         "product_name": names.get(v.product_id, "") if v.product_id else "",
         "render_url": f"/api/videos/{v.id}/media/{v.render_path}" if has_file else None,
         "download_url": f"/api/videos/{v.id}/download" if has_file else None,
     }
+    if session is not None:
+        scenes = list(
+            session.exec(select(Scene).where(Scene.video_id == v.id).order_by(Scene.position)).all()
+        )
+        idea = session.get(Idea, v.idea_id) if v.idea_id else None
+        thumb = next((s.preview_path for s in scenes if s.preview_path), None)
+        wf = summarize(video_steps(v, scenes))
+        out |= {
+            "duration": round(sum(s.audio_duration or s.duration or 0 for s in scenes), 1),
+            "scene_count": len(scenes),
+            "thumb_url": f"/api/videos/{v.id}/media/{thumb}" if thumb else None,
+            "pillar": (idea.pillar if idea else "") or "",
+            "progress": {"done": wf["done"], "total": wf["total"], "current": wf["current"]},
+        }
+    return out
 
 
 @router.get("/videos")
@@ -55,7 +71,7 @@ def list_videos(
     rows = user_videos(session, user)
     if status_:
         rows = [v for v in rows if v.status == status_]
-    return [_video_out(v, names) for v in rows]
+    return [_video_out(v, names, session) for v in rows]
 
 
 def _review(
@@ -72,6 +88,8 @@ def _review(
         )
     video.status = new_status
     video.review_note = note
+    if new_status == VideoStatus.APPROVED:
+        video.approved_at = utcnow()
     session.add(video)
     session.commit()
     session.refresh(video)

@@ -427,8 +427,19 @@ def post_draft(
     user: User = Depends(current_user),
     session: Session = Depends(get_session),
 ) -> dict:
-    """Nháp bài đăng theo giọng kênh: caption (không link) + bình luận đầu tiên (có link)."""
+    """Nháp bài đăng theo giọng kênh: caption (không link) + bình luận đầu tiên (có link).
+    Nếu bạn đã sửa caption ở Hàng đợi đăng thì trả caption đã sửa (`edited`)."""
     video, product = owned_video(session, user, video_id)
+    draft = compose_post(session, user, video, product)
+    draft["draft_caption"] = draft["caption"]
+    draft["edited"] = bool(video.post_caption)
+    if video.post_caption:
+        draft["caption"] = video.post_caption
+    return draft
+
+
+def compose_post(session: Session, user: User, video, product) -> dict:
+    """Caption + bình luận đầu tiên tự soạn từ hồ sơ kênh."""
     persona = _persona(session, user)
     raw = video.caption or ""
     credit = _CREDIT_BLOCK.search(raw)

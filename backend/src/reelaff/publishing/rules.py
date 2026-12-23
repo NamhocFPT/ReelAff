@@ -43,7 +43,12 @@ class PublishPolicy:
             )
 
 
-def build_first_comment(aff_link: str | None, cta: str = "🛒 Link mua hàng") -> str:
+def build_first_comment(aff_link: str | None, cta: str = "👉 Link sản phẩm") -> str:
+    """Bình luận đầu tiên: link tiếp thị + dòng công khai (giống nháp bài đăng)."""
+    from reelaff.storyboard.split import DISCLOSURE
+
     if not aff_link or not aff_link.startswith("http"):
-        raise PublishRefusedError("Thiếu link affiliate hợp lệ cho bình luận đầu tiên.")
-    return f"{cta}: {aff_link}"
+        raise PublishRefusedError(
+            "Thiếu link tiếp thị hợp lệ cho bình luận đầu tiên. Thêm link ở trang Sản phẩm."
+        )
+    return f"{cta}: {aff_link}\n{DISCLOSURE}"

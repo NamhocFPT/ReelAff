@@ -90,7 +90,12 @@ def test_service_publishes_with_aff_link_in_first_comment(session):
     assert out.status == VideoStatus.PUBLISHED
     assert out.fb_video_id == "fb_1"
     assert "https://s.shopee.vn/x" not in pub.reels[0][1]  # không có link trong caption
-    assert pub.comments == [("fb_1", "🛒 Link mua hàng: https://s.shopee.vn/x")]
+    assert pub.comments == [
+        (
+            "fb_1",
+            "👉 Link sản phẩm: https://s.shopee.vn/x\nVideo có chứa link tiếp thị liên kết Shopee",
+        )
+    ]
 
 
 def test_service_enforces_daily_limit(session):

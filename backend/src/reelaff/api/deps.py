@@ -34,6 +34,8 @@ class AppContext:
     claude_factory: Callable[[str], object] | None = None
     # Vẹt lên ý tưởng / viết kịch bản: nhận client Claude (hoặc None) -> ideator hoặc None
     ideator_factory: Callable[[object | None], object | None] | None = None
+    # Đăng Reels: (page_id, page_token) -> publisher (test thay bằng bản giả, không gọi mạng)
+    publisher_factory: Callable[[str, str], object] | None = None
 
 
 def ctx(request: Request) -> AppContext:

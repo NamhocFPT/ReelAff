@@ -151,6 +151,16 @@ class Video(SQLModel, table=True):
     scheduled_at: datetime | None = None
     published_at: datetime | None = None
     fb_video_id: str | None = None
+    # Hàng đợi đăng + kho video
+    approved_at: datetime | None = None
+    archived: bool = Field(default=False, index=True)  # ẩn khỏi kho (không xoá bản ghi đã đăng)
+    parent_id: int | None = None  # nhân bản từ video nào
+    publish_attempts: int = 0
+    next_attempt_at: datetime | None = None
+    publish_error: str | None = None  # lý do chưa đăng / lỗi đăng (tiếng Việt)
+    fb_post_url: str | None = None
+    post_caption: str | None = None  # caption cuối cùng bạn đã sửa (không link); None = dùng nháp
+    first_comment_id: str | None = None
     # Phân cảnh
     template: str = "ReviewNhanh"
     aspect: str = "9:16"  # 9:16 | 1:1 | 16:9
@@ -303,6 +313,10 @@ class BrandKit(SQLModel, table=True):
     # Bạn diễn thứ hai (nhân vật tròn tự vẽ) cho cảnh thoại của video nội dung tự do
     friend_name: str = "Mây"
     friend_color: str = "#7CC6FE"
+    # Hàng đợi đăng: số Reel/ngày (1..3), khoảng cách tối thiểu giữa 2 Reel, tạm dừng tự đăng
+    posts_per_day: int = 2
+    min_gap_hours: int = 3
+    queue_paused: bool = False
     updated_at: datetime = Field(default_factory=utcnow)
 
 

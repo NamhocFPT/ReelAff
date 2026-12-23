@@ -228,7 +228,7 @@ def dashboard(
                 "format": "number",
                 "hint": "Không duyệt = không đăng",
                 "tone": "lilac",
-                "href": "/review",
+                "href": "/queue#review",
             },
         ],
         "monthly": [

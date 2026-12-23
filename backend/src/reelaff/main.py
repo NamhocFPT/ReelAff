@@ -20,6 +20,7 @@ from reelaff.api import (
     content,
     ideas,
     integrations,
+    queue,
     reports,
     shopee,
     stock,
@@ -28,6 +29,7 @@ from reelaff.api import (
 from reelaff.api.deps import AppContext
 from reelaff.config import Settings, get_settings
 from reelaff.db import init_db, make_engine
+from reelaff.models import utcnow
 from reelaff.security import LoginRateLimiter, SecretBox, load_or_create_key
 from reelaff.storyboard.pipeline import (
     PipelineDeps,
@@ -119,6 +121,21 @@ def worker_loop(engine, deps: PipelineDeps, stop: threading.Event) -> None:
         stop.wait(0.2 if did else 1.5)
 
 
+def scheduler_loop(c, stop: threading.Event, every: float = 30.0) -> None:
+    """Bộ hẹn giờ đăng: mỗi 30 giây đăng các Reel đã duyệt + đã tới giờ hẹn."""
+    from reelaff.api.queue import publisher_for
+    from reelaff.publishing.scheduler import publish_due
+
+    get = publisher_for(c)
+    media_root = c.pipeline.media_root if c.pipeline else None
+    while not stop.wait(every):
+        try:
+            with Session(c.engine) as session:
+                publish_due(session, utcnow(), get, media_root)
+        except Exception:  # noqa: BLE001 — không để bộ hẹn giờ chết
+            log.exception("Lỗi bộ hẹn giờ đăng")
+
+
 def create_app(
     settings: Settings | None = None,
     http_factory=None,
@@ -128,6 +145,7 @@ def create_app(
     keyword_suggester_factory=None,
     claude_factory=None,
     ideator_factory=None,
+    publisher_factory=None,
 ) -> FastAPI:
     settings = settings or get_settings()
     engine = make_engine(settings.database_url)
@@ -152,6 +170,10 @@ def create_app(
                 target=worker_loop, args=(engine, pipeline, stop), daemon=True, name="worker"
             )
             thread.start()
+            sched = threading.Thread(
+                target=scheduler_loop, args=(app.state.ctx, stop), daemon=True, name="scheduler"
+            )
+            sched.start()
         yield
         stop.set()
         if thread:
@@ -178,6 +200,7 @@ def create_app(
         splitter_factory=splitter_factory or default_splitter_factory(settings),
         pipeline=pipeline,
         keyword_suggester_factory=keyword_suggester_factory or default_keyword_factory(settings),
+        publisher_factory=publisher_factory,
     )
 
     @app.get("/health")
@@ -195,6 +218,7 @@ def create_app(
         reports,
         storyboard,
         stock,
+        queue,
     ):
         app.include_router(module.router)
     return app
