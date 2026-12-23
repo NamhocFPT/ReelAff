@@ -13,7 +13,9 @@
 
 ## Phase 1 — Pipeline video bán thủ công
 
-- [ ] Script CLI: chọn sản phẩm mẫu → sinh kịch bản (Claude) → lưu Idea
+- [x] Vẹt lên ý tưởng (Claude hoặc mẫu có sẵn) → 2 kịch bản theo hồ sơ kênh → chia cảnh; lưu Idea, không lặp chủ đề 14 ngày
+- [x] Hồ sơ kênh "Vẹt Biết Hết" + nháp bài đăng (caption, bình luận đầu tiên có link + công khai)
+- [ ] Thử Vẹt lên ý tưởng với khoá Claude thật
 - [x] Cài VieNeu v3 Turbo (CPU) + tạo mẫu 10 giọng `backend/samples/voices/`
 - [ ] Chốt 1–2 giọng thương hiệu sau khi nghe mẫu
 - [x] Job `tts` theo từng cảnh: lời đọc cảnh → sceneN-vK.wav (VieNeu, hàng đợi DB)
