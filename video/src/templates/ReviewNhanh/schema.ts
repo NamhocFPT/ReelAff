@@ -25,8 +25,34 @@ export const scriptLineSchema = timed.refine((l) => l.end > l.start, {
   message: "end phải lớn hơn start",
 });
 
-export const SCENE_TEMPLATES = ["classic", "hook", "van_de", "san_pham", "so_sanh", "diem_noi_bat", "cta"] as const;
+export const SCENE_TEMPLATES = [
+  "classic",
+  "hook",
+  "van_de",
+  "san_pham",
+  "so_sanh",
+  "diem_noi_bat",
+  "cta",
+  // Không cần sản phẩm (video nội dung tự do)
+  "talk",
+  "dialogue",
+  "list_tips",
+  "fact_card",
+  "qanda",
+  "story",
+] as const;
 export type SceneTemplate = (typeof SCENE_TEMPLATES)[number];
+
+/** Bối cảnh vẽ bằng code (settings.tsx) khi cảnh không có cảnh nền kho. */
+export const SETTINGS = ["studio", "living_room", "kitchen", "office", "outdoor", "classroom", "shop"] as const;
+export type Setting = (typeof SETTINGS)[number];
+
+/** Bạn diễn thứ hai (nhân vật tròn tự vẽ) cho cảnh thoại. */
+export const friendSchema = z.object({
+  name: z.string().max(20).default("Mây"),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#7CC6FE"),
+  show: z.boolean().default(false),
+});
 
 /** Cảnh nền từ kho Pexels/Pixabay: làm mờ + tối phía sau mẫu cảnh. */
 export const backgroundSchema = z.object({
@@ -49,6 +75,8 @@ export const sceneSchema = z.object({
   pose: z.enum(POSES).nullish(),
   /** Gạch đầu dòng (Điểm nổi bật) hoặc 2 vế so sánh (Trước / Sau). */
   bullets: z.array(z.string().max(80)).max(3).nullish(),
+  /** Ai đang nói trong cảnh: vẹt hoặc bạn diễn. */
+  speaker: z.enum(["mascot", "friend"]).nullish(),
   background: backgroundSchema.nullish(),
   caption: z.string().default(""),
   narration: z.string().min(1, "Cảnh thiếu lời đọc"),
@@ -65,13 +93,17 @@ export const sceneSchema = z.object({
 
 export const reviewNhanhSchema = z
   .object({
+    /** Tên sản phẩm, hoặc tiêu đề video khi là nội dung tự do. */
     productName: z.string().min(1, "Thiếu tên sản phẩm").max(80),
-    productImage: z.string().min(1, "Thiếu ảnh sản phẩm"),
+    /** Trống = video nội dung tự do (không có sản phẩm). */
+    productImage: z.string().default(""),
+    setting: z.enum(SETTINGS).default("studio"),
+    friend: friendSchema.optional(),
     aspect: z.enum(["9:16", "1:1", "16:9"]).default("9:16"),
     /** Giá bán (VND) hiển thị ở mẫu Sản phẩm, nếu có. */
     price: z.number().int().nonnegative().nullish(),
     mascot: mascotSchema.optional(),
-    /** Dòng công khai tiếp thị liên kết, luôn hiện trên video. */
+    /** Dòng công khai tiếp thị liên kết; trống khi video không gắn sản phẩm. */
     disclosure: z.string().default(DISCLOSURE),
     /** Phân cảnh (ưu tiên). Có `scenes` thì không cần `lines`. */
     scenes: z.array(sceneSchema).min(1).max(12).optional(),
@@ -101,6 +133,7 @@ export type ReviewNhanhProps = z.input<typeof reviewNhanhSchema>;
 export type ReviewNhanhParsed = z.output<typeof reviewNhanhSchema>;
 export type SceneInput = z.input<typeof sceneSchema>;
 export type MascotInput = z.input<typeof mascotSchema>;
+export type FriendInput = z.input<typeof friendSchema>;
 
 /** Giá kiểu Việt Nam: 159000 -> "159.000đ". */
 export function formatPrice(vnd: number): string {

@@ -10,9 +10,11 @@ import {
   useVideoConfig,
 } from "remotion";
 
+import { Buddy } from "../../mascot/Buddy";
 import { Parrot } from "../../mascot/Parrot";
 import type { Pose } from "../../mascot/pose";
-import { formatPrice, type SceneTemplate, type TimedScene, type TimedWord } from "./schema";
+import { formatPrice, type SceneTemplate, type Setting, type TimedScene, type TimedWord } from "./schema";
+import { SettingBackdrop } from "./settings";
 
 export const resolveSrc = (src: string) => (/^(https?:|data:)/.test(src) ? src : staticFile(src));
 
@@ -25,7 +27,19 @@ export const DEFAULT_POSE: Record<SceneTemplate, Pose> = {
   so_sanh: "point_right",
   diem_noi_bat: "wing_up",
   cta: "point_down",
+  talk: "wave",
+  dialogue: "idle",
+  list_tips: "wing_up",
+  fact_card: "point_left",
+  qanda: "thinking",
+  story: "idle",
 };
+
+export interface Friend {
+  name: string;
+  color: string;
+  show: boolean;
+}
 
 export interface Brand {
   color: string;
@@ -42,6 +56,9 @@ export interface LayoutProps {
   ctaText: string;
   /** Từ đang đọc trong cảnh (mốc tương đối) để vẹt mấp máy mỏ. */
   words?: TimedWord[] | null;
+  friend?: Friend;
+  /** Số thứ tự của mẹo (mẫu Mẹo đánh số), bắt đầu từ 1. */
+  tipNo?: number;
 }
 
 function useScene() {
@@ -55,7 +72,7 @@ function useScene() {
 }
 
 /** Cảnh nền kho (video/ảnh) làm mờ + tối, hoặc nền gradient theo màu thương hiệu. */
-export const Background: React.FC<{ scene: TimedScene; accent: string }> = ({ scene, accent }) => {
+export const Background: React.FC<{ scene: TimedScene; accent: string; color?: string; setting?: Setting | null }> = ({ scene, accent, color = "#FAD85D", setting }) => {
   const { fps } = useVideoConfig();
   const bg = scene.background;
   const veil = <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(10,12,20,0.55), rgba(10,12,20,0.82))" }} />;
@@ -80,6 +97,7 @@ export const Background: React.FC<{ scene: TimedScene; accent: string }> = ({ sc
       </AbsoluteFill>
     );
   }
+  if (setting) return <SettingBackdrop setting={setting} color={color} accent={accent} />;
   return <AbsoluteFill style={{ background: `radial-gradient(circle at 50% 30%, ${accent}22, #111827 65%)` }} />;
 };
 
@@ -257,6 +275,142 @@ const Classic: React.FC<LayoutProps> = ({ scene, brand, productImage, words }) =
   return <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", top: -height * 0.12 }}>{inner}</AbsoluteFill>;
 };
 
+// ---------- Mẫu cảnh không cần sản phẩm (video nội dung tự do) ----------
+
+/** Câu ngắn thì hiện nguyên câu (bỏ "…" cụt), dài thì dùng chữ trên màn hình. */
+const shortLine = (scene: TimedScene, max = 42) => {
+  const full = scene.narration.trim();
+  return full && full.length <= max ? full : scene.caption || full;
+};
+
+/** Chân nhân vật ở các mẫu nội dung tự do: đủ cao để phụ đề 3 dòng không đè lên. */
+const GROUND = 0.3;
+
+const BuddyAt: React.FC<{ friend?: Friend; size: number; style: React.CSSProperties; talking?: boolean; words?: TimedWord[] | null; flip?: boolean }> = ({ friend, size, style, talking, words, flip }) => {
+  const { t, enter } = useScene();
+  if (!friend?.show) return null;
+  return (
+    <div style={{ position: "absolute", ...style, transform: `scale(${0.6 + enter * 0.4})`, transformOrigin: "bottom center" }}>
+      <Buddy t={t} size={size} color={friend.color} talking={talking} words={talking ? words : null} flip={flip} />
+    </div>
+  );
+};
+
+const Card: React.FC<{ children: React.ReactNode; top: number; color?: string; delay?: number }> = ({ children, top, color = "rgba(17,24,39,0.82)", delay = 0 }) => {
+  const { u, width, frame, fps } = useScene();
+  const s = spring({ frame: frame - delay, fps, config: { damping: 14 } });
+  return (
+    <div style={{ position: "absolute", top, left: width * 0.07, right: width * 0.07, padding: `${36 * u}px ${44 * u}px`, borderRadius: 40 * u, background: color, boxShadow: "0 24px 60px rgba(0,0,0,0.35)", transform: `translateY(${(1 - s) * 60}px) scale(${0.9 + s * 0.1})`, opacity: s }}>
+      {children}
+    </div>
+  );
+};
+
+/** Vẹt nói với người xem: chữ to + vẹt lớn (bạn diễn đứng nghe nếu có). */
+const Talk: React.FC<LayoutProps> = ({ scene, brand, words, friend, productName }) => {
+  const { u, height, portrait } = useScene();
+  const size = (portrait ? 500 : 360) * u;
+  return (
+    <>
+      <Title text={shortLine(scene) || productName} size={portrait ? 96 : 80} top={height * (portrait ? 0.12 : 0.08)} color={brand.color} />
+      <Mascot brand={brand} pose={pose(scene, "talk")} size={size} style={{ bottom: height * GROUND, left: "50%", marginLeft: friend?.show ? -size * 0.85 : -size / 2 }} words={words} />
+      <BuddyAt friend={friend} size={size * 0.62} style={{ bottom: height * GROUND, right: 50 * u }} flip />
+    </>
+  );
+};
+
+/** Thoại: 2 nhân vật đứng hai bên, bong bóng lời phía trên người đang nói. */
+const Dialogue: React.FC<LayoutProps> = ({ scene, brand, words, friend }) => {
+  const { u, height, width, portrait, enter } = useScene();
+  const fromFriend = scene.speaker === "friend" && friend?.show;
+  const size = (portrait ? 400 : 300) * u;
+  // Bong bóng thoại hiện cả câu khi đủ ngắn (cắt ngắn "…" trông cụt), dài thì dùng chữ trên màn hình.
+  const full = scene.narration.trim();
+  const text = full && full.length <= 90 ? full : scene.caption || full;
+  const fontSize = (text.length > 45 ? 48 : 58) * u;
+  const name = fromFriend ? friend?.name ?? "Mây" : "Vẹt";
+  return (
+    <>
+      <div style={{ position: "absolute", top: height * (portrait ? 0.14 : 0.08), left: fromFriend ? width * 0.2 : width * 0.06, right: fromFriend ? width * 0.06 : width * 0.2, transform: `scale(${enter})`, transformOrigin: fromFriend ? "bottom right" : "bottom left" }}>
+        <div style={{ position: "relative", padding: `${30 * u}px ${40 * u}px`, borderRadius: 44 * u, background: "#fff", color: "#111", fontSize, fontWeight: 800, lineHeight: 1.2, boxShadow: "0 20px 50px rgba(0,0,0,0.35)" }}>
+          <div style={{ fontSize: 34 * u, fontWeight: 800, color: fromFriend ? friend?.color : brand.accent, marginBottom: 8 * u }}>{name}</div>
+          {text}
+          <div style={{ position: "absolute", bottom: -34 * u, [fromFriend ? "right" : "left"]: 90 * u, width: 0, height: 0, borderLeft: `${26 * u}px solid transparent`, borderRight: `${26 * u}px solid transparent`, borderTop: `${40 * u}px solid #fff` }} />
+        </div>
+      </div>
+      <Mascot brand={brand} pose={pose(scene, "dialogue")} size={size} style={{ bottom: height * GROUND, left: 40 * u, opacity: fromFriend ? 0.85 : 1 }} words={fromFriend ? null : words} />
+      <BuddyAt friend={friend} size={size * 0.8} style={{ bottom: height * GROUND, right: 50 * u }} talking={Boolean(fromFriend)} words={words} flip />
+    </>
+  );
+};
+
+/** Mẹo đánh số: số thật to + nội dung mẹo trong thẻ. */
+const ListTips: React.FC<LayoutProps> = ({ scene, brand, words, tipNo = 1 }) => {
+  const { u, height, width, enter } = useScene();
+  const tip = scene.bullets?.[0] || scene.caption;
+  return (
+    <>
+      <div style={{ position: "absolute", top: height * 0.1, left: width / 2 - 120 * u, width: 240 * u, height: 240 * u, borderRadius: "50%", background: brand.color, color: "#111", display: "grid", placeItems: "center", fontSize: 150 * u, fontWeight: 900, transform: `scale(${enter}) rotate(${(1 - enter) * -30}deg)`, boxShadow: "0 20px 50px rgba(0,0,0,0.35)" }}>
+        {tipNo}
+      </div>
+      <Card top={height * 0.1 + 290 * u} delay={6}>
+        <div style={{ fontSize: 40 * u, fontWeight: 800, color: brand.color }}>Mẹo {tipNo}</div>
+        <div data-testid="caption" style={{ marginTop: 10 * u, fontSize: 64 * u, fontWeight: 900, color: "#fff", lineHeight: 1.15 }}>{tip}</div>
+      </Card>
+      <Mascot brand={brand} pose={pose(scene, "list_tips")} size={300 * u} style={{ bottom: height * GROUND, right: 30 * u }} words={words} flip />
+    </>
+  );
+};
+
+/** Thẻ sự thật: một con số / sự thật thật to. */
+const FactCard: React.FC<LayoutProps> = ({ scene, brand, words }) => {
+  const { u, height, frame, fps } = useScene();
+  const big = scene.bullets?.[0] || "?";
+  const pop = spring({ frame: frame - 4, fps, config: { damping: 9, mass: 0.7 } });
+  return (
+    <>
+      <Card top={height * 0.1}>
+        <div style={{ fontSize: 40 * u, fontWeight: 800, color: brand.accent }}>Bạn có biết?</div>
+        <div style={{ fontSize: 200 * u, fontWeight: 900, color: brand.color, lineHeight: 1, margin: `${16 * u}px 0`, transform: `scale(${pop})`, transformOrigin: "left center" }}>{big}</div>
+        <div data-testid="caption" style={{ fontSize: 56 * u, fontWeight: 800, color: "#fff", lineHeight: 1.2 }}>{scene.caption}</div>
+      </Card>
+      <Mascot brand={brand} pose={pose(scene, "fact_card")} size={320 * u} style={{ bottom: height * GROUND, right: 30 * u }} words={words} flip />
+    </>
+  );
+};
+
+/** Hỏi – đáp: thẻ "Hỏi" với câu hỏi, vẹt suy nghĩ, dấu hỏi nảy. */
+const QandA: React.FC<LayoutProps> = ({ scene, brand, words, friend }) => {
+  const { u, height, width, t } = useScene();
+  const bounce = Math.abs(Math.sin(t * 4)) * 26;
+  return (
+    <>
+      <Card top={height * 0.1}>
+        <div style={{ display: "inline-block", padding: `${8 * u}px ${24 * u}px`, borderRadius: 999, background: brand.color, color: "#111", fontSize: 38 * u, fontWeight: 900 }}>Hỏi</div>
+        <div data-testid="caption" style={{ marginTop: 18 * u, fontSize: 66 * u, fontWeight: 900, color: "#fff", lineHeight: 1.15 }}>{scene.caption || scene.narration}</div>
+      </Card>
+      <div style={{ position: "absolute", top: height * 0.42 - bounce, left: width * 0.62, fontSize: 200 * u, fontWeight: 900, color: brand.color, textShadow: "0 10px 30px rgba(0,0,0,0.4)" }}>?</div>
+      <Mascot brand={brand} pose={pose(scene, "qanda")} size={360 * u} style={{ bottom: height * GROUND, left: 40 * u }} words={words} />
+      <BuddyAt friend={friend} size={240 * u} style={{ bottom: height * GROUND, right: 40 * u }} flip />
+    </>
+  );
+};
+
+/** Kể chuyện: dải tiêu đề kiểu truyện + nhân vật đứng trong bối cảnh. */
+const Story: React.FC<LayoutProps> = ({ scene, brand, words, friend }) => {
+  const { u, height, width, enter, portrait } = useScene();
+  const size = (portrait ? 420 : 320) * u;
+  return (
+    <>
+      <div data-testid="caption" style={{ position: "absolute", top: height * 0.1, left: width * 0.08, right: width * 0.08, padding: `${24 * u}px ${36 * u}px`, borderRadius: 24 * u, background: "rgba(255,248,230,0.94)", color: "#3B2A1A", fontSize: 58 * u, fontWeight: 800, lineHeight: 1.2, textAlign: "center", transform: `rotate(${-1.5 * enter}deg) scale(${enter})`, boxShadow: "0 16px 40px rgba(0,0,0,0.3)" }}>
+        {scene.caption}
+      </div>
+      <Mascot brand={brand} pose={pose(scene, "story")} size={size} style={{ bottom: height * GROUND, left: friend?.show ? 60 * u : width / 2 - size / 2 }} words={scene.speaker === "friend" ? null : words} />
+      <BuddyAt friend={friend} size={size * 0.7} style={{ bottom: height * GROUND, right: 70 * u }} talking={scene.speaker === "friend"} words={words} flip />
+    </>
+  );
+};
+
 export const LAYOUTS: Record<SceneTemplate, React.FC<LayoutProps>> = {
   classic: Classic,
   hook: Hook,
@@ -265,6 +419,12 @@ export const LAYOUTS: Record<SceneTemplate, React.FC<LayoutProps>> = {
   so_sanh: SoSanh,
   diem_noi_bat: DiemNoiBat,
   cta: Cta,
+  talk: Talk,
+  dialogue: Dialogue,
+  list_tips: ListTips,
+  fact_card: FactCard,
+  qanda: QandA,
+  story: Story,
 };
 
 /** Mẫu cảnh có tự hiện tiêu đề không (để ReviewNhanh không vẽ tiêu đề lần nữa). */

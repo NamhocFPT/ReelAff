@@ -117,3 +117,34 @@ describe("ReviewNhanh phân cảnh", () => {
     expect(formatPrice(900)).toBe("900đ");
   });
 });
+
+describe("Video nội dung tự do (không sản phẩm)", () => {
+  const free = {
+    productName: "Ngủ trưa bao lâu là vừa?",
+    disclosure: "",
+    ctaText: "",
+    setting: "living_room",
+    friend: { name: "Mây", color: "#7CC6FE", show: true },
+    scenes: [
+      { template: "talk", caption: "Ngủ trưa bao lâu?", narration: "Vẹt biết hết nè!", duration: 3 },
+      { template: "dialogue", speaker: "friend", caption: "Thật hả Vẹt?", narration: "Thật hả Vẹt?", duration: 3 },
+      { template: "list_tips", bullets: ["Đặt báo thức"], caption: "Đặt báo thức", narration: "Mẹo một: đặt báo thức.", duration: 3 },
+      { template: "fact_card", bullets: ["20 phút"], caption: "là đủ", narration: "Hai mươi phút là đủ.", duration: 3 },
+      { template: "qanda", caption: "Ngủ lâu có sao không?", narration: "Ngủ lâu có sao không?", duration: 3 },
+      { template: "story", caption: "Hôm qua Vẹt ngủ quên", narration: "Hôm qua Vẹt ngủ quên.", duration: 3 },
+    ],
+  };
+
+  it("không cần ảnh sản phẩm, không có dòng công khai, nhận bối cảnh + bạn diễn", () => {
+    const p = parseProps(free);
+    expect(p.productImage).toBe("");
+    expect(p.disclosure).toBe("");
+    expect(p.setting).toBe("living_room");
+    expect(p.friend?.show).toBe(true);
+    expect(p.scenes?.[1].speaker).toBe("friend");
+  });
+
+  it("từ chối bối cảnh lạ", () => {
+    expect(() => parseProps({ ...free, setting: "moon" })).toThrow();
+  });
+});

@@ -26,6 +26,8 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
   words: legacyWords,
   price,
   mascot,
+  setting = "studio",
+  friend,
   disclosure = DISCLOSURE,
   accentColor = "#FFD400",
   ctaText = "Link ở bình luận đầu tiên 👇",
@@ -40,6 +42,9 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
     show: mascot?.show ?? true,
   };
 
+  // Video tự do (không ảnh sản phẩm) hoặc chọn bối cảnh khác studio -> vẽ bối cảnh
+  const backdrop = !productImage || setting !== "studio" ? setting : null;
+  const friendProps = { name: friend?.name ?? "Mây", color: friend?.color ?? "#7CC6FE", show: friend?.show ?? false };
   const legacyScene = { narration: productName, duration: totalSeconds({ lines: legacyLines }) || 1 };
   const timeline = sceneTimeline(scenes?.length ? scenes : [legacyScene]);
   const fromScenes = scenes?.length ? linesFromScenes(scenes) : null;
@@ -60,7 +65,7 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
   const current = timeline[sceneIdx];
   const currentTemplate = (current?.template ?? "classic") as SceneTemplate;
   const lastTemplate = (timeline[timeline.length - 1]?.template ?? "classic") as SceneTemplate;
-  const showCta = t > total - 1.5 && lastTemplate !== "cta" && timeline[timeline.length - 1]?.caption !== ctaText;
+  const showCta = Boolean(ctaText) && t > total - 1.5 && lastTemplate !== "cta" && timeline[timeline.length - 1]?.caption !== ctaText;
   const enter = spring({ frame, fps, config: { damping: 14 } });
 
   return (
@@ -70,11 +75,12 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
       {timeline.map((s, i) => {
         const template = (s.template ?? "classic") as SceneTemplate;
         const Layout = LAYOUTS[template];
+        const tipNo = timeline.slice(0, i + 1).filter((x) => x.template === "list_tips").length;
         return (
           <Sequence key={i} from={Math.round(s.start * fps)} durationInFrames={Math.max(1, Math.round(s.duration * fps))} name={`${i + 1}. ${template}`}>
-            <Background scene={s} accent={brand.accent} />
+            <Background scene={s} accent={brand.accent} color={brand.color} setting={backdrop} />
             {s.audio ? <Audio src={resolveSrc(s.audio)} /> : null}
-            <Layout scene={s} productName={productName} productImage={productImage} price={price} brand={brand} ctaText={ctaText} words={s.words} />
+            <Layout scene={s} productName={productName} productImage={productImage ?? ""} price={price} brand={brand} ctaText={ctaText} words={s.words} friend={friendProps} tipNo={tipNo} />
           </Sequence>
         );
       })}
