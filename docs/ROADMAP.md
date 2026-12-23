@@ -33,6 +33,9 @@
 - [x] 6 mẫu cảnh: Mở đầu, Vấn đề, Sản phẩm, So sánh, Điểm nổi bật, Kêu gọi + trang Thư viện cảnh (Remotion Player)
 - [x] Cảnh nền Pexels / Pixabay (làm mờ phía sau mẫu cảnh, ghi công tác giả vào mô tả)
 - [ ] Thử cảnh nền với API key Pexels/Pixabay thật
+- [x] Video nội dung tự do (không cần sản phẩm): chủ đề kênh, 7 bối cảnh vẽ sẵn, bạn diễn "Mây", 6 mẫu cảnh mới (Vẹt nói, Thoại, Mẹo đánh số, Thẻ sự thật, Hỏi – đáp, Kể chuyện); gắn/bỏ sản phẩm sau khi tạo
+- [ ] Bối cảnh từ ảnh tự tải lên (hiện dùng bối cảnh vẽ sẵn hoặc cảnh nền Pexels/Pixabay từng cảnh)
+- [ ] Chia cảnh video tự do bằng Claude (hiện chia bằng luật)
 
 ## Phase 3 — Tích hợp API + hàng chờ duyệt
 

@@ -70,10 +70,11 @@ backend/src/reelaff/
   api/                 # router: auth, integrations, catalog (sản phẩm thủ công), shopee, content, ideas (Vẹt lên ý tưởng + nháp bài đăng), storyboard (phân cảnh), brand (bộ nhận diện + hồ sơ kênh), stock (cảnh nền), reports
   stock/               # Pexels/Pixabay: providers.py (tìm/lấy theo id), keywords.py (gợi ý từ khoá), store.py (tải + cache + ghi công)
   storyboard/split.py  # kịch bản -> 4–8 cảnh (Claude, lỗi thì chia bằng luật) + luật cứng + tự gán mẫu cảnh / tư thế vẹt
+  freeform.py          # video nội dung tự do (không sản phẩm): bối cảnh, chủ đề kênh, chia cảnh theo mẫu Talk/Dialogue/ListTips/FactCard/QandA/Story, [KIỂM TRA THÔNG TIN: …], has_affiliate
   storyboard/pipeline.py # từng cảnh: giọng -> mốc chữ -> ảnh xem trước; ghép video cuối; worker chạy nền
   products/shopee.py   # Shopee Affiliate Open API client (offers, short link, báo cáo scrollId)
   products/subids.py   # quy ước 5 Sub ID
-  ideas/               # persona.py (hồ sơ kênh), ideator.py (Claude: ý tưởng + 2 kịch bản), templates.py (mẫu có sẵn khi chưa có khoá), content.py (chỗ [ĐIỀN TRẢI NGHIỆM THẬT], bỏ link, câu kết)
+  ideas/               # persona.py (hồ sơ kênh), ideator.py (Claude: ý tưởng + 2 kịch bản), templates.py (mẫu có sẵn khi chưa có khoá), content.py (chỗ [ĐIỀN TRẢI NGHIỆM THẬT], bỏ link, câu kết), topics.py (ý tưởng + kịch bản theo chủ đề, không cần sản phẩm)
   tts/engine.py        # VieNeu wrapper, danh sách giọng preset
   subtitles/whisper.py # faster-whisper wrapper, xuất SRT/JSON karaoke
   jobs/queue.py        # hàng đợi job trong DB
@@ -85,12 +86,12 @@ frontend/src/
   app/(app)/           # các trang cần đăng nhập: / products ideas videos review schedule reports settings
   proxy.ts             # chặn trang khi chưa đăng nhập (Next 16: proxy thay middleware)
   components/          # layout (Sidebar, Topbar), ui (Card, KpiCard, DataTable...), charts
-  features/            # auth, brand (+ Hồ sơ kênh), dashboard, ideas (Ý tưởng, ScriptComposer), library (Thư viện cảnh), products, reports, review, settings, storyboard
+  features/            # auth, brand (+ Hồ sơ kênh), dashboard, freeform (Tạo video tự do), ideas (Ý tưởng, ScriptComposer), library (Thư viện cảnh), products, reports, review, settings, storyboard
   lib/api.ts           # lớp API client (gọi /api/* cùng origin) · lib/useApi.ts: hook tải dữ liệu
   test/fixtures.ts     # dữ liệu giả CHỈ dùng trong test
   styles/tokens.ts     # DESIGN TOKENS — nguồn duy nhất cho màu/spacing/chữ
-video/src/templates/ReviewNhanh/  # template 9:16/1:1/16:9, props `scenes` (hoặc `lines` kiểu cũ) + schema; scenes.tsx = 6 mẫu cảnh
-video/src/mascot/     # linh vật "Vẹt" SVG tự vẽ (Parrot.tsx) + tư thế/cử động (pose.ts); frontend import qua alias @video/*
+video/src/templates/ReviewNhanh/  # template 9:16/1:1/16:9, props `scenes` (hoặc `lines` kiểu cũ) + schema; scenes.tsx = 12 mẫu cảnh (6 sản phẩm + 6 nội dung tự do), settings.tsx = 7 bối cảnh vẽ sẵn
+video/src/mascot/     # linh vật "Vẹt" SVG tự vẽ (Parrot.tsx) + bạn diễn "Mây" (Buddy.tsx) + tư thế/cử động (pose.ts); frontend import qua alias @video/*
 docs/                  # PROJECT_CONTEXT, ARCHITECTURE, ROADMAP, DESIGN, sessions/, decisions/
 ```
 
