@@ -3,6 +3,10 @@
  * Gọi đường dẫn tương đối /api/* (Next chuyển tiếp sang backend), cookie phiên tự đi kèm.
  */
 import type {
+  Onboarding,
+  QueueData,
+  QueueItem,
+  Workflow,
   BrandKit,
   ChannelProfile,
   FreeformOptions,
@@ -212,6 +216,21 @@ export const api = {
   videos: () => request<Video[]>("GET", "/api/videos"),
   approveVideo: (id: number, note?: string) => request<Video>("POST", `/api/videos/${id}/approve`, { note }),
   rejectVideo: (id: number, note?: string) => request<Video>("POST", `/api/videos/${id}/reject`, { note }),
+  // Kho video + hàng đợi đăng + tiến trình
+  workflow: (id: number) => request<Workflow>("GET", `/api/videos/${id}/workflow`),
+  onboarding: () => request<Onboarding>("GET", "/api/onboarding"),
+  duplicateVideo: (id: number) => request<Video>("POST", `/api/videos/${id}/duplicate`),
+  archiveVideo: (id: number) => request<Video>("POST", `/api/videos/${id}/archive`),
+  unarchiveVideo: (id: number) => request<Video>("POST", `/api/videos/${id}/unarchive`),
+  deleteVideo: (id: number) => request<void>("DELETE", `/api/videos/${id}`),
+  queue: () => request<QueueData>("GET", "/api/queue"),
+  queueSettings: (b: { paused?: boolean; posts_per_day?: number; min_gap_hours?: number }) =>
+    request<{ paused: boolean; posts_per_day: number; min_gap_hours: number }>("PUT", "/api/queue/settings", b),
+  editPost: (id: number, caption: string | null) => request<QueueItem>("PATCH", `/api/videos/${id}/post`, { caption }),
+  scheduleVideo: (id: number, scheduledAt: string) =>
+    request<QueueItem>("POST", `/api/videos/${id}/schedule`, { scheduled_at: scheduledAt }),
+  unscheduleVideo: (id: number) => request<QueueItem>("POST", `/api/videos/${id}/unschedule`),
+  publishNow: (id: number) => request<QueueItem>("POST", `/api/videos/${id}/publish-now`),
 
   // Phân cảnh
   createVideo: (b: {

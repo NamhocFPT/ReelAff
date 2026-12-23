@@ -4,6 +4,9 @@ import { Lightbulb, Sparkles, Wand2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { preVideoSteps } from "@/features/workflow/steps";
+import { Stepper } from "@/features/workflow/VideoStepper";
+
 import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Feedback";
 import { LoadError, PageSkeleton } from "@/components/ui/PageState";
@@ -112,8 +115,10 @@ export function FreeVideoForm() {
 
   return (
     <div className="max-w-3xl space-y-6">
+      <Stepper steps={preVideoSteps(script.trim() ? "script" : "idea", script.trim() ? "#script" : "#topic")} sticky={false} />
       {error && <Notice kind="error">{error}</Notice>}
 
+      <span id="topic" className="block scroll-mt-24" aria-hidden />
       <Card title="1. Chủ đề và nhân vật" className="animate-fade-up space-y-4">
         <label className="block space-y-1">
           <span className="text-sm font-medium">Vẹt nói về gì?</span>
@@ -207,6 +212,7 @@ export function FreeVideoForm() {
         <p className="mt-2 text-xs text-muted">Bối cảnh vẽ sẵn, dùng khi cảnh không có cảnh nền. Ở trang Phân cảnh vẫn chọn được video/ảnh Pexels, Pixabay cho từng cảnh.</p>
       </Card>
 
+      <span id="script" className="block scroll-mt-24" aria-hidden />
       <Card title="3. Kịch bản" className="animate-fade-up">
         <form onSubmit={onSubmit} className="space-y-4">
           {scripts && (

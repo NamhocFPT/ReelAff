@@ -9,7 +9,7 @@ export const emptyDashboard: DashboardData = {
   kpis: [
     { label: "Hoa hồng tạm tính (30 ngày)", value: 0, format: "vnd", hint: "0 đơn hợp lệ", tone: "mint", href: "/reports" },
     { label: "Hoa hồng đã đối soát", value: 0, format: "vnd", hint: "", tone: "yellow", href: "/reports" },
-    { label: "Video chờ duyệt", value: 0, format: "number", hint: "", tone: "lilac", href: "/review" },
+    { label: "Video chờ duyệt", value: 0, format: "number", hint: "", tone: "lilac", href: "/queue#review" },
   ],
   monthly: ["T7/26", "T8/26", "T9/26", "T10/26", "T11/26", "T12/26"].map((month) => ({ month, commission: 0, orders: 0 })),
   weekly: ["T2", "T3", "T4", "T5", "T6", "T7", "CN"].map((day) => ({ day, reels: 0 })),
@@ -213,7 +213,7 @@ export function routeFetch(routes: Record<string, unknown | ((init?: RequestInit
     const wrapped = raw && typeof raw === "object" && "__status" in raw ? (raw as unknown as { __status: number; body: unknown }) : null;
     const status = wrapped ? wrapped.__status : 200;
     const body = wrapped ? wrapped.body : raw;
-    return new Response(JSON.stringify(body ?? null), { status, headers: { "Content-Type": "application/json" } });
+    return new Response(status === 204 ? null : JSON.stringify(body ?? null), { status, headers: { "Content-Type": "application/json" } });
   });
   vi.stubGlobal("fetch", fn);
   return fn;

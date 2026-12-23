@@ -12,6 +12,8 @@ import { api, ApiError } from "@/lib/api";
 import type { Aspect, Storyboard } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
+import { VideoStepper } from "@/features/workflow/VideoStepper";
+
 import { FreeVideoSettings } from "./FreeVideoSettings";
 import { PostDraftCard } from "./PostDraftCard";
 import { SceneCard, type SceneActions } from "./SceneCard";
@@ -111,13 +113,17 @@ export function StoryboardView({ videoId, pollMs = POLL_MS }: { videoId: number;
     clearBackground: (id) => void run(() => api.clearBackground(id), "Đã bỏ cảnh nền"),
   };
 
+  // Tiến trình 8 bước tải lại khi trạng thái video / cảnh đổi
+  const version = [video.status, video.render_url ?? "", ...scenes.map((s) => `${s.status}${s.approved ? 1 : 0}`)].join(":");
+
   return (
     <div className="space-y-6">
+      <VideoStepper videoId={video.id} version={version} />
       <Card className="animate-fade-up space-y-4">
         <div className="flex flex-wrap items-start gap-4">
           <div className="min-w-0 flex-1">
             <p className="text-xs text-muted">
-              <Link href="/videos" className="hover:underline">Video</Link> / Phân cảnh
+              <Link href="/videos" className="hover:underline">Kho video</Link> / Phân cảnh
             </p>
             <h2 className="truncate text-xl font-semibold">{video.title}</h2>
             <p className="mt-1 flex flex-wrap items-center gap-3 text-sm text-muted">
@@ -199,9 +205,9 @@ export function StoryboardView({ videoId, pollMs = POLL_MS }: { videoId: number;
               <Download size={16} /> Tải video xuống
             </a>
           )}
-          {video.status === "pending_review" && (
-            <Link href="/review" className="inline-flex items-center gap-2 rounded-full bg-surface-2 px-4 py-2 text-sm text-amber hover:brightness-125">
-              <Sparkles size={16} /> Sang hàng chờ duyệt
+          {["pending_review", "approved", "scheduled"].includes(video.status) && (
+            <Link href={`/queue?video=${video.id}`} className="inline-flex items-center gap-2 rounded-full bg-surface-2 px-4 py-2 text-sm text-amber hover:brightness-125">
+              <Sparkles size={16} /> {video.status === "pending_review" ? "Duyệt video" : video.status === "approved" ? "Lên lịch đăng" : "Xem hàng đợi đăng"}
             </Link>
           )}
         </div>
@@ -209,7 +215,7 @@ export function StoryboardView({ videoId, pollMs = POLL_MS }: { videoId: number;
         {video.render_error && <p role="alert" className="text-sm text-danger">{video.render_error}</p>}
       </Card>
 
-      <section className="space-y-3" aria-label="Danh sách cảnh">
+      <section id="scenes" className="scroll-mt-[260px] space-y-3" aria-label="Danh sách cảnh">
         {scenes.map((s, i) => (
           <SceneCard key={s.id} scene={s} index={i} count={scenes.length} productImage={video.product_image} images={video.product_images} locked={locked} requeueLocked={pending || video.status === "rendering"} actions={actions} templates={data.templates} friendName={video.use_friend && !video.affiliate ? video.friend_name : null} />
         ))}

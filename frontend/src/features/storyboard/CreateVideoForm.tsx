@@ -4,6 +4,9 @@ import { Sparkles, Wand2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { preVideoSteps } from "@/features/workflow/steps";
+import { Stepper } from "@/features/workflow/VideoStepper";
+
 import { Card } from "@/components/ui/Card";
 import { EmptyState, Notice } from "@/components/ui/Feedback";
 import { LoadError, PageSkeleton } from "@/components/ui/PageState";
@@ -103,7 +106,9 @@ export function CreateVideoForm({ productId }: { productId?: number }) {
   }
 
   return (
-    <Card className="animate-fade-up max-w-3xl">
+    <div className="max-w-3xl space-y-6">
+    <Stepper steps={preVideoSteps("script", "#script")} sticky={false} />
+    <Card className="animate-fade-up">
       <form onSubmit={onSubmit} className="space-y-4">
         {error && <Notice kind="error">{error}</Notice>}
         <label className="block space-y-1">
@@ -213,5 +218,6 @@ export function CreateVideoForm({ productId }: { productId?: number }) {
         </button>
       </form>
     </Card>
+    </div>
   );
 }

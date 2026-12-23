@@ -2,6 +2,7 @@ import { CalendarClock, ClipboardList, Link2, Store } from "lucide-react";
 import Link from "next/link";
 
 import { ConnectionBanner } from "@/features/connections/ConnectionStatus";
+import { OnboardingChecklist } from "@/features/onboarding/OnboardingChecklist";
 import { SalesLineChart, StatusPie, WeeklyBarChart } from "@/components/charts/LazyCharts";
 import { Calendar } from "@/components/ui/Calendar";
 import { Card } from "@/components/ui/Card";
@@ -49,6 +50,7 @@ export function DashboardView({ data, now = new Date() }: { data: DashboardData;
     <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[1fr_340px]">
       <div className="stagger min-w-0 space-y-6">
         <h2 className="text-3xl font-semibold">Xin chào, {data.greeting_name} 👋</h2>
+        <OnboardingChecklist />
         <ConnectBanner connections={data.connections} />
         {/* Đã nhập khoá nhưng kiểm tra lỗi / thiếu quyền */}
         <ConnectionBanner providers={["shopee", "facebook"]} include={["error", "warning"]} />
@@ -74,7 +76,7 @@ export function DashboardView({ data, now = new Date() }: { data: DashboardData;
               />
             )}
           </Card>
-          <Card title="Lịch đăng">
+          <Card title="Lịch đăng" action={<Link href="/queue" className="text-sm text-primary hover:underline">Hàng đợi đăng</Link>}>
             <Calendar
               year={now.getFullYear()}
               month={now.getMonth()}

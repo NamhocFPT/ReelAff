@@ -4,7 +4,7 @@ import { vi } from "vitest";
 
 const push = vi.fn();
 const logout = vi.fn();
-vi.mock("next/navigation", () => ({ usePathname: () => "/schedule", useRouter: () => ({ push }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/queue", useRouter: () => ({ push }) }));
 vi.mock("@/features/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: 1, name: "An Nguyễn", email: "an@example.com" }, loading: false, logout }),
 }));
@@ -14,7 +14,7 @@ import { Topbar } from "./Topbar";
 describe("Topbar", () => {
   it("hiện tiêu đề trang, người dùng thật và menu đăng xuất", async () => {
     render(<Topbar />);
-    expect(screen.getByRole("heading", { level: 1, name: "Lịch đăng" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Hàng đợi đăng" })).toBeInTheDocument();
     expect(screen.getByText("An Nguyễn")).toBeInTheDocument();
     expect(screen.getByText("an@example.com")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Tài khoản" }));

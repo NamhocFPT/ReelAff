@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, vi } from "vitest";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/review" }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/queue" }));
 
 import { MobileNav, SIDEBAR_KEY, Sidebar } from "./Sidebar";
 
@@ -13,35 +13,35 @@ describe("Sidebar", () => {
     render(<Sidebar />);
     for (const label of [
       "Tổng quan",
-      "Sản phẩm",
       "Ý tưởng",
-      "Video",
       "Video tự do",
       "Thư viện cảnh",
-      "Hàng chờ duyệt",
-      "Lịch đăng",
+      "Kho video",
+      "Hàng đợi đăng",
+      "Sản phẩm",
       "Báo cáo",
+      "Hướng dẫn",
       "Cài đặt",
     ]) {
       expect(screen.getByRole("link", { name: label })).toBeInTheDocument();
     }
-    expect(screen.getByRole("link", { name: "Hàng chờ duyệt" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Hàng đợi đăng" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Tổng quan" })).not.toHaveAttribute("aria-current");
+    expect(screen.queryByRole("link", { name: "Hàng chờ duyệt" })).not.toBeInTheDocument();
   });
 
-  it("chia nhóm Nội dung / Bán hàng, Cài đặt nằm ngoài danh sách cuộn", () => {
+  it("chia nhóm Tạo nội dung / Kho & đăng / Bán hàng; Hướng dẫn, Cài đặt nằm ngoài danh sách cuộn", () => {
     render(<Sidebar />);
-    const content = screen.getByRole("group", { name: "Nội dung" });
-    expect(within(content).getAllByRole("link").map((a) => a.getAttribute("aria-label"))).toEqual([
-      "Ý tưởng",
-      "Video",
-      "Video tự do",
-      "Thư viện cảnh",
-    ]);
-    const sales = screen.getByRole("group", { name: "Bán hàng" });
-    expect(within(sales).getByRole("link", { name: "Báo cáo" })).toBeInTheDocument();
+    const names = (group: string) =>
+      within(screen.getByRole("group", { name: group }))
+        .getAllByRole("link")
+        .map((a) => a.getAttribute("aria-label"));
+    expect(names("Tạo nội dung")).toEqual(["Ý tưởng", "Video tự do", "Thư viện cảnh"]);
+    expect(names("Kho & đăng")).toEqual(["Kho video", "Hàng đợi đăng"]);
+    expect(names("Bán hàng")).toEqual(["Sản phẩm", "Báo cáo"]);
     const nav = screen.getByRole("navigation", { name: "Điều hướng chính" });
     expect(within(nav).queryByRole("link", { name: "Cài đặt" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Hướng dẫn" })).toHaveAttribute("href", "/guide");
   });
 
   it("mặc định chỉ icon; nút mở rộng hiện tên mục và nhớ lựa chọn", async () => {

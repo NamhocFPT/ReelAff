@@ -211,6 +211,73 @@ export interface Video {
   created_at: string;
   render_url?: string | null;
   download_url?: string | null;
+  kind?: "product" | "free";
+  topic?: string;
+  archived?: boolean;
+  parent_id?: number | null;
+  approved_at?: string | null;
+  post_caption?: string | null;
+  publish_error?: string | null;
+  publish_attempts?: number;
+  fb_post_url?: string | null;
+  duration?: number;
+  scene_count?: number;
+  thumb_url?: string | null;
+  pillar?: string;
+  progress?: { done: number; total: number; current: WorkflowStep | null };
+}
+
+/** Tiến trình 8 bước của một video. */
+export type StepKey = "idea" | "script" | "scenes" | "media" | "render" | "review" | "schedule" | "publish";
+export type StepWho = "manual" | "auto" | "auto_check";
+export type StepState = "todo" | "running" | "needs_you" | "done" | "error" | "locked";
+export interface WorkflowStep {
+  key: StepKey;
+  label: string;
+  who: StepWho;
+  state: StepState;
+  detail: string;
+  href: string;
+}
+export interface Workflow {
+  done: number;
+  total: number;
+  current: WorkflowStep | null;
+  steps: WorkflowStep[];
+}
+
+export interface OnboardingItem {
+  key: string;
+  label: string;
+  done: boolean;
+  optional: boolean;
+  href: string;
+  hint: string;
+}
+export interface Onboarding {
+  items: OnboardingItem[];
+  done_required: number;
+  total_required: number;
+  complete: boolean;
+}
+
+export interface QueueItem extends Video {
+  post: { caption: string; edited: boolean; first_comment: string; affiliate: boolean; has_link: boolean };
+}
+export interface QueueData {
+  paused: boolean;
+  posts_per_day: number;
+  min_gap_hours: number;
+  hard_cap: number;
+  today: { used: number; limit: number };
+  facebook: { connected: boolean; name: string; status: string | null };
+  timezone: string;
+  suggested_slots: string[];
+  review: QueueItem[];
+  ready: QueueItem[];
+  scheduled: QueueItem[];
+  published: QueueItem[];
+  failed: QueueItem[];
 }
 
 export interface Kpi {

@@ -5,8 +5,8 @@ import {
   CalendarClock,
   ChevronsLeft,
   ChevronsRight,
+  CircleHelp,
   Clapperboard,
-  ClipboardCheck,
   LayoutDashboard,
   LayoutTemplate,
   Lightbulb,
@@ -33,31 +33,36 @@ const WORST: Health[] = ["error", "missing", "warning", "unchecked"];
 
 type NavItem = { href: string; label: string; icon: LucideIcon };
 
-/** Menu chia nhóm; "Cài đặt" nằm riêng ở cuối. */
+/** Menu chia nhóm; "Hướng dẫn" và "Cài đặt" nằm riêng ở cuối. */
 export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
   { label: null, items: [{ href: "/", label: "Tổng quan", icon: LayoutDashboard }] },
   {
-    label: "Nội dung",
+    label: "Tạo nội dung",
     items: [
       { href: "/ideas", label: "Ý tưởng", icon: Lightbulb },
-      { href: "/videos", label: "Video", icon: Clapperboard },
       { href: "/videos/free", label: "Video tự do", icon: Sparkles },
       { href: "/library", label: "Thư viện cảnh", icon: LayoutTemplate },
+    ],
+  },
+  {
+    label: "Kho & đăng",
+    items: [
+      { href: "/videos", label: "Kho video", icon: Clapperboard },
+      { href: "/queue", label: "Hàng đợi đăng", icon: CalendarClock },
     ],
   },
   {
     label: "Bán hàng",
     items: [
       { href: "/products", label: "Sản phẩm", icon: ShoppingBag },
-      { href: "/review", label: "Hàng chờ duyệt", icon: ClipboardCheck },
-      { href: "/schedule", label: "Lịch đăng", icon: CalendarClock },
       { href: "/reports", label: "Báo cáo", icon: BarChart3 },
     ],
   },
 ];
+const GUIDE_ITEM: NavItem = { href: "/guide", label: "Hướng dẫn", icon: CircleHelp };
 const SETTINGS_ITEM: NavItem = { href: "/settings", label: "Cài đặt", icon: Settings };
 
-export const NAV_ITEMS: NavItem[] = [...NAV_GROUPS.flatMap((g) => g.items), SETTINGS_ITEM];
+export const NAV_ITEMS: NavItem[] = [...NAV_GROUPS.flatMap((g) => g.items), GUIDE_ITEM, SETTINGS_ITEM];
 
 export function isActive(href: string, pathname: string | null): boolean {
   if (!pathname) return false;
@@ -166,6 +171,7 @@ function NavList({ expanded, onNavigate }: { expanded: boolean; onNavigate?: () 
         ))}
       </nav>
       <div className={`flex shrink-0 flex-col gap-1 border-t border-surface-2 px-3 pt-3 ${expanded ? "" : "items-center"}`}>
+        <NavLink item={GUIDE_ITEM} expanded={expanded} onNavigate={onNavigate} />
         <NavLink item={SETTINGS_ITEM} expanded={expanded} worst={worst} onNavigate={onNavigate} />
       </div>
     </>

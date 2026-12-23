@@ -9,6 +9,8 @@ import { StoryboardView } from "./StoryboardView";
 
 // Nháp bài đăng có test riêng; ở đây bỏ qua để không lấy mất phản hồi giả của fetch.
 vi.mock("./PostDraftCard", () => ({ PostDraftCard: () => null }));
+// Thanh tiến trình có test riêng (features/workflow).
+vi.mock("@/features/workflow/VideoStepper", () => ({ VideoStepper: () => null }));
 
 afterEach(() => vi.unstubAllGlobals());
 

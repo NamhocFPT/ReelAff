@@ -159,7 +159,7 @@ export function SettingsView() {
       .filter((it) => providers.includes(it.provider))
       .sort((a, b) => providers.indexOf(a.provider) - providers.indexOf(b.provider))
       .map((it, i) => (
-        <div key={it.provider} style={{ "--i": i } as React.CSSProperties}>
+        <div key={it.provider} id={it.provider} className="scroll-mt-24" style={{ "--i": i } as React.CSSProperties}>
           <IntegrationCard
             integration={it}
             checking={!!checking[it.provider]}
@@ -193,10 +193,11 @@ export function SettingsView() {
           <div className="stagger grid grid-cols-1 gap-6 xl:grid-cols-2">{cards(CORE)}</div>
         )}
       </section>
-      <section aria-label="Bộ nhận diện">
+      <section id="brand" aria-label="Bộ nhận diện" className="scroll-mt-24">
         <BrandKitCard />
       </section>
-      <section id="kenh" aria-label="Hồ sơ kênh" className="scroll-mt-24">
+      <section id="channel" aria-label="Hồ sơ kênh" className="scroll-mt-24">
+        <span id="kenh" aria-hidden />
         <ChannelProfileCard />
       </section>
       <section id="ai" aria-label="AI viết nội dung" className="scroll-mt-24 space-y-4">
@@ -209,7 +210,7 @@ export function SettingsView() {
         </div>
         {data && !error && <div className="stagger grid grid-cols-1 gap-6 xl:grid-cols-2">{cards(AI)}</div>}
       </section>
-      <section aria-label="Kho cảnh nền" className="space-y-4">
+      <section id="stock" aria-label="Kho cảnh nền" className="scroll-mt-24 space-y-4">
         <div>
           <h2 className="text-lg font-semibold">Kho cảnh nền (không bắt buộc)</h2>
           <p className="text-sm text-muted">
