@@ -1,4 +1,5 @@
 import { activeIndex, dimensions, durationInFrames, FPS, linesFromScenes, parseProps, sceneTimeline, wordsForLine } from "./schema";
+import { formatPrice, reviewNhanhSchema } from "./schema";
 import type { SceneInput } from "./schema";
 
 const valid = {
@@ -86,5 +87,33 @@ describe("ReviewNhanh phân cảnh", () => {
     expect(dimensions("9:16")).toEqual({ width: 1080, height: 1920 });
     expect(dimensions("1:1")).toEqual({ width: 1080, height: 1080 });
     expect(dimensions("16:9")).toEqual({ width: 1920, height: 1080 });
+  });
+
+  it("cảnh có mẫu, tư thế, gạch đầu dòng, cảnh nền và bộ nhận diện", () => {
+    const ok = reviewNhanhSchema.safeParse({
+      productName: "Bình",
+      productImage: "data:image/png;base64,AA",
+      price: 159000,
+      mascot: { color: "#FAD85D", accent: "#2BB673" },
+      scenes: [
+        { template: "hook", pose: "surprised", narration: "Đá còn không?", duration: 3 },
+        { template: "diem_noi_bat", narration: "Gọn", bullets: ["a", "b", "c"], duration: 3, background: { src: "data:video/mp4;base64,AA", kind: "video", duration: 5 } },
+      ],
+    });
+    expect(ok.success).toBe(true);
+    if (ok.success) {
+      expect(ok.data.scenes?.[0].template).toBe("hook");
+      expect(ok.data.mascot?.show).toBe(true);
+    }
+    expect(reviewNhanhSchema.safeParse({ productName: "B", productImage: "x", scenes: [{ template: "khac", narration: "a", duration: 3 }] }).success).toBe(false);
+    expect(reviewNhanhSchema.safeParse({ productName: "B", productImage: "x", scenes: [{ pose: "nhay", narration: "a", duration: 3 }] }).success).toBe(false);
+    expect(reviewNhanhSchema.safeParse({ productName: "B", productImage: "x", scenes: [{ narration: "a", duration: 3, bullets: ["1", "2", "3", "4"] }] }).success).toBe(false);
+    expect(reviewNhanhSchema.safeParse({ productName: "B", productImage: "x", mascot: { color: "vàng" } }).success).toBe(false);
+  });
+
+  it("định dạng giá kiểu Việt Nam", () => {
+    expect(formatPrice(159000)).toBe("159.000đ");
+    expect(formatPrice(1250000)).toBe("1.250.000đ");
+    expect(formatPrice(900)).toBe("900đ");
   });
 });

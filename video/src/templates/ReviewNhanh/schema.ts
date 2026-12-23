@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { POSES } from "../../mascot/pose";
+
 export const FPS = 30;
 export const WIDTH = 1080;
 export const HEIGHT = 1920;
@@ -23,8 +25,31 @@ export const scriptLineSchema = timed.refine((l) => l.end > l.start, {
   message: "end phải lớn hơn start",
 });
 
+export const SCENE_TEMPLATES = ["classic", "hook", "van_de", "san_pham", "so_sanh", "diem_noi_bat", "cta"] as const;
+export type SceneTemplate = (typeof SCENE_TEMPLATES)[number];
+
+/** Cảnh nền từ kho Pexels/Pixabay: làm mờ + tối phía sau mẫu cảnh. */
+export const backgroundSchema = z.object({
+  src: z.string().min(1),
+  kind: z.enum(["video", "image"]),
+  /** Thời lượng clip (giây) để lặp lại nếu ngắn hơn cảnh. */
+  duration: z.number().positive().nullish(),
+});
+
+export const mascotSchema = z.object({
+  name: z.string().max(40).default("Vẹt Vàng"),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#FAD85D"),
+  accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#2BB673"),
+  show: z.boolean().default(true),
+});
+
 /** Một cảnh do backend tạo (phân cảnh). `words` có mốc tương đối trong cảnh. */
 export const sceneSchema = z.object({
+  template: z.enum(SCENE_TEMPLATES).default("classic"),
+  pose: z.enum(POSES).nullish(),
+  /** Gạch đầu dòng (Điểm nổi bật) hoặc 2 vế so sánh (Trước / Sau). */
+  bullets: z.array(z.string().max(80)).max(3).nullish(),
+  background: backgroundSchema.nullish(),
   caption: z.string().default(""),
   narration: z.string().min(1, "Cảnh thiếu lời đọc"),
   visual: z.string().default(""),
@@ -43,6 +68,9 @@ export const reviewNhanhSchema = z
     productName: z.string().min(1, "Thiếu tên sản phẩm").max(80),
     productImage: z.string().min(1, "Thiếu ảnh sản phẩm"),
     aspect: z.enum(["9:16", "1:1", "16:9"]).default("9:16"),
+    /** Giá bán (VND) hiển thị ở mẫu Sản phẩm, nếu có. */
+    price: z.number().int().nonnegative().nullish(),
+    mascot: mascotSchema.optional(),
     /** Dòng công khai tiếp thị liên kết, luôn hiện trên video. */
     disclosure: z.string().default(DISCLOSURE),
     /** Phân cảnh (ưu tiên). Có `scenes` thì không cần `lines`. */
@@ -72,6 +100,12 @@ export const reviewNhanhSchema = z
 export type ReviewNhanhProps = z.input<typeof reviewNhanhSchema>;
 export type ReviewNhanhParsed = z.output<typeof reviewNhanhSchema>;
 export type SceneInput = z.input<typeof sceneSchema>;
+export type MascotInput = z.input<typeof mascotSchema>;
+
+/** Giá kiểu Việt Nam: 159000 -> "159.000đ". */
+export function formatPrice(vnd: number): string {
+  return `${vnd.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")}đ`;
+}
 export type TimedWord = z.infer<typeof timed>;
 export type TimedScene = SceneInput & { start: number; end: number };
 
