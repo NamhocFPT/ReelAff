@@ -314,3 +314,55 @@ def test_repair_table_pointing_to_old_temp_table(tmp_path: Path):
     with eng.begin() as c:
         sql = c.execute(text("SELECT sql FROM sqlite_master WHERE name='scene'")).scalar()
         assert "_old_" not in sql and "REFERENCES video" in sql
+
+
+def test_topic_script_suggestions_with_gemini_from_title(auth_client, gemini_box):
+    from reelaff.models import Integration, IntegrationProvider
+
+    prompts: list[str] = []
+
+    class FakeTopicGemini:
+        provider = "gemini"
+        model = "fake"
+
+        def parse(self, system, prompt, schema, effort="medium"):
+            prompts.append(prompt)
+            return schema(
+                variants=[
+                    {
+                        "title": "Bản chi tiết",
+                        "lines": [
+                            "Bạn muốn giảm cân bền vững mà không bị mệt?",
+                            "Thứ nhất, ăn đủ đạm và rau xanh ở đầu mỗi bữa để no lâu hơn.",
+                            "Thứ hai, ngủ đủ bảy tới tám tiếng mỗi đêm để giảm thèm ngọt.",
+                            "Thứ ba, đi bộ nhẹ mười lăm phút sau bữa tối giúp tiêu hoá tốt hơn.",
+                        ],
+                        "caption": "3 thói quen nhỏ giúp giảm cân bền vững",
+                        "hashtags": ["#giamcan", "#songkhoe"],
+                    }
+                ]
+            )
+
+    gemini_box["llm"] = FakeTopicGemini()
+    auth_client.app.state.ctx.gemini_factory = lambda _k: gemini_box["llm"]
+    uid = auth_client.get("/api/auth/me").json()["id"]
+    with Session(auth_client.app.state.engine) as s:
+        s.add(
+            Integration(
+                user_id=uid,
+                provider=IntegrationProvider.GEMINI,
+                public_id="",
+                secret_enc=auth_client.app.state.ctx.box.encrypt("AIzaFake123456"),
+            )
+        )
+        s.commit()
+    res = auth_client.post(
+        "/api/topics/script-suggestions",
+        json={"title": "Bí quyết giảm cân bền vững", "pillar": "Vẹt mách mẹo"},
+    )
+    assert res.status_code == 200, res.text
+    data = res.json()
+    assert data["source"] == "gemini" and data["source_label"] == "Gemini"
+    assert "Tiêu đề / chủ đề video" in prompts[0] and "bí quyết giảm cân bền vững" in prompts[0]
+    assert len(data["variants"][0]["lines"]) >= 5
+    assert "đủ đạm và rau xanh" in data["variants"][0]["script"]

@@ -121,7 +121,7 @@ export interface ManualProductInput {
 }
 
 export type IdeaStatus = "new" | "used" | "skipped";
-export type ContentSource = "claude" | "rules";
+export type ContentSource = "claude" | "gemini" | "rules";
 
 export interface Idea {
   id: number;
@@ -630,6 +630,7 @@ export interface AutoRun {
   video_id: number | null;
   video_status: string | null;
   title: string | null;
+  script?: string;
   idea: { pillar: string; hook: string; angle: string } | null;
   pick_reason: string | null;
   batch_id: string | null;

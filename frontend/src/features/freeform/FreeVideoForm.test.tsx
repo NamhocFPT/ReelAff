@@ -81,4 +81,36 @@ describe("Tạo video tự do (không cần sản phẩm)", () => {
     const call = f.mock.calls.find(([url]) => String(url).endsWith("/script-suggestions"));
     expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({ pillar: "Hỏi Vẹt đáp" });
   });
+
+  it("nhập tiêu đề, nhận nội dung chi tiết từ Gemini và hiện banner Gemini + caption", async () => {
+    const f = routeFetch({
+      "GET /api/freeform/options": OPTIONS,
+      "GET /api/voices": [],
+      "POST /api/topics/script-suggestions": {
+        ...SCRIPTS,
+        variants: [
+          {
+            title: "Bản 1: Chi tiết",
+            lines: ["Câu mở đầu chi tiết", "Ý một cụ thể rất dễ áp dụng cho bạn."],
+            script: "Câu mở đầu chi tiết.\nÝ một cụ thể rất dễ áp dụng cho bạn.",
+            caption: "Caption gợi ý từ Gemini",
+            hashtags: ["#giamcan"],
+            slots: [],
+          },
+        ],
+        source: "gemini",
+        source_label: "Gemini",
+      },
+      "POST /api/videos": storyboard([scene(1)], {}, { id: 55, kind: "free", affiliate: false, product_id: null }),
+    });
+    render(<FreeVideoForm />);
+    await userEvent.type(await screen.findByLabelText("Chủ đề video"), "Bí quyết giảm cân");
+    await userEvent.click(screen.getByRole("button", { name: "Gợi ý kịch bản ngay" }));
+    expect(await screen.findByText(/Do Gemini viết/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Caption bài đăng")).toHaveValue("Caption gợi ý từ Gemini\n\n#giamcan");
+    await userEvent.click(screen.getByRole("button", { name: "Chia cảnh" }));
+    await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/videos/55"));
+    const call = f.mock.calls.find(([url, init]) => String(url).endsWith("/api/videos") && init?.method === "POST");
+    expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({ title: "Bí quyết giảm cân", topic: "Bí quyết giảm cân" });
+  });
 });

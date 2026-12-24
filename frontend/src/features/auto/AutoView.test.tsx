@@ -78,3 +78,34 @@ it("lần lỗi cho chạy tiếp từ chỗ dừng", async () => {
   await userEvent.click(screen.getByRole("button", { name: /Chạy tiếp/ }));
   expect(fetch.mock.calls.some(([u]) => String(u).endsWith("/api/auto/runs/5/resume"))).toBe(true);
 });
+
+it("chế độ tiêu đề cho gợi ý xem trước nội dung AI và hiện kịch bản đã tạo", async () => {
+  const fetch = routeFetch({
+    ...base,
+    "GET /api/products": [],
+    "GET /api/auto/runs": [run(6, { product_id: null, product_name: null, topic: "Bí quyết giảm cân", script: "Câu 1.\nCâu 2." })],
+    "POST /api/topics/script-suggestions": {
+      source: "gemini",
+      source_label: "Gemini",
+      ai_error: null,
+      variants: [
+        {
+          title: "Bản 1",
+          lines: ["Mẹo 1 ăn đủ đạm.", "Mẹo 2 ngủ đủ giấc."],
+          script: "Mẹo 1 ăn đủ đạm.\nMẹo 2 ngủ đủ giấc.",
+          caption: "Bí quyết giảm cân",
+          hashtags: ["#giamcan"],
+          slots: [],
+        },
+      ],
+    },
+  });
+  ui(<AutoView />);
+  expect(await screen.findByText(/Nội dung kịch bản đã tạo/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("radio", { name: /Từ chủ đề/ }));
+  await userEvent.type(screen.getByLabelText("Chủ đề"), "Bí quyết giảm cân");
+  await userEvent.click(screen.getByRole("button", { name: /Gợi ý & xem trước nội dung AI/ }));
+  expect(await screen.findByText(/Mẹo 1 ăn đủ đạm/)).toBeInTheDocument();
+  expect(screen.getByText(/Do Gemini viết/)).toBeInTheDocument();
+  expect(fetch.mock.calls.some(([u]) => String(u).endsWith("/api/topics/script-suggestions"))).toBe(true);
+});

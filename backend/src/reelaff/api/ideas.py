@@ -65,6 +65,7 @@ class TopicIdeasIn(BaseModel):
 
 class TopicSuggestIn(BaseModel):
     topic: str = Field(default="", max_length=120)
+    title: str = Field(default="", max_length=120)
     pillar: str = Field(min_length=1, max_length=40)
     use_friend: bool = False
 
@@ -308,7 +309,15 @@ def _friend(session: Session, user: User, use_friend: bool) -> str:
     return (get_kit(session, user).friend_name or "Mây") if use_friend else ""
 
 
-def _topic_scripts(session, c, user, topic: str, idea: IdeaDraft, use_friend: bool) -> dict:
+def _topic_scripts(
+    session,
+    c,
+    user,
+    topic: str,
+    idea: IdeaDraft,
+    use_friend: bool,
+    fallback_idea: IdeaDraft | None = None,
+) -> dict:
     persona = _persona(session, user)
     friend = _friend(session, user, use_friend)
     ideator, source, ai_error = _ideator(session, c, user), "rules", None
@@ -320,7 +329,7 @@ def _topic_scripts(session, c, user, topic: str, idea: IdeaDraft, use_friend: bo
         except Exception as e:  # noqa: BLE001
             ai_error = _ai_failed(e)
     if not variants:
-        variants = fallback_topic_scripts(idea, topic, persona, friend)
+        variants = fallback_topic_scripts(fallback_idea or idea, topic, persona, friend)
     return {
         "variants": [variant_out(v) for v in variants],
         "source": source,
@@ -399,8 +408,17 @@ def suggest_topic_scripts(
     session: Session = Depends(get_session),
     c: AppContext = Depends(ctx),
 ) -> dict:
-    idea = topic_idea_for(body.pillar.strip(), body.topic)
-    return _topic_scripts(session, c, user, body.topic, idea, body.use_friend)
+    subject = (body.topic or body.title).strip()
+    pillar = body.pillar.strip()
+    return _topic_scripts(
+        session,
+        c,
+        user,
+        subject,
+        IdeaDraft(pillar, "", "", ""),
+        body.use_friend,
+        fallback_idea=topic_idea_for(pillar, subject),
+    )
 
 
 @router.post("/products/{product_id}/script-suggestions")

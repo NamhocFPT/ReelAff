@@ -97,6 +97,10 @@ def test_gemini_429_waits_then_falls_back_then_reports_seconds():
 def test_gemini_404_uses_fallback_model_and_errors_are_vietnamese():
     llm, _ = gemini(ApiErr(404), GOOD)
     assert llm.parse("s", "p", Out).hook
+    free_tier_msg = "The Gemini API free tier is not available for this project"
+    llm, _ = gemini(ApiErr(403, message=free_tier_msg))
+    with pytest.raises(AIError, match="chưa bật gói miễn phí"):
+        llm.parse("s", "p", Out)
     llm, _ = gemini(ApiErr(403))
     with pytest.raises(AIError, match="Khoá Gemini không có quyền"):
         llm.parse("s", "p", Out)
@@ -119,10 +123,13 @@ def test_claude_llm_refusal_and_success():
 
 
 def test_check_gemini_results():
-    llm, _ = gemini()
+    llm, _ = gemini(None, "ok")
     r = check_gemini(llm)
     assert r.ok and r.message == "Kết nối Gemini thành công"
     assert r.details[0] == {"label": "Model", "value": "gemini-3.8-flash"}
+    llm, _ = gemini(None, ApiErr(403, message="Gemini API free tier is not available"))
+    r = check_gemini(llm)
+    assert not r.ok and r.code == "billing_required" and "gói miễn phí" in r.hint
     llm, _ = gemini(ApiErr(400, message="API key not valid"))
     r = check_gemini(llm)
     assert not r.ok and r.code == "invalid_key" and "aistudio.google.com/apikey" in r.hint

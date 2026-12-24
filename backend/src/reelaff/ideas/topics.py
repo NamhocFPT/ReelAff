@@ -17,12 +17,15 @@ from reelaff.ideas.templates import IdeaDraft, ScriptVariant
 FREE_TEMPLATE_IDS = [t.value for t in FREE_TEMPLATES]
 
 TOPIC_GUARDRAILS = f"""Luật bắt buộc:
-- Không bịa số liệu, nghiên cứu, trích dẫn hay sự kiện. Mọi con số / khẳng định mà người xem
-  cần kiểm chứng phải để thành chỗ [{CHECK_LABEL}: điều cần kiểm tra] để người dùng tự xác nhận.
-- Không đưa lời khuyên y tế, tài chính, đầu tư hay pháp lý; chỉ chia sẻ mẹo đời thường an toàn.
+- Viết nội dung chi tiết, cụ thể, có giá trị thực tế bằng kiến thức phổ thông an toàn
+  (mẹo đời thường, giải thích rõ ràng, ví dụ gần gũi). KHÔNG thay các ý phổ thông thành chỗ trống.
+- Không bịa số liệu nghiên cứu, trích dẫn hay thống kê cụ thể; chỉ đặt
+  [{CHECK_LABEL}: điều cần kiểm tra] khi câu có con số nghiên cứu chưa xác minh.
+- Không đưa lời khuyên y tế, tài chính, đầu tư hay pháp lý chuyên sâu; chỉ chia sẻ thói quen
+  lành mạnh, mẹo đời thường an toàn.
 - Không nhắc tên người thật, không ghi link, không kêu gọi mua hàng hay xem link ở bình luận.
 - Không nhắc sản phẩm / thương hiệu cụ thể.
-- Tiếng Việt, văn nói tự nhiên, câu ngắn (đọc bằng giọng máy)."""
+- Tiếng Việt, văn nói tự nhiên, câu ngắn gọn rõ ý (đọc bằng giọng máy)."""
 
 _CTA = re.compile(r"bình luận|link|giỏ hàng|đặt mua|mua ngay", re.IGNORECASE)
 
@@ -268,15 +271,23 @@ def claude_topic_scripts(ideator, topic: str, persona: Persona, idea: IdeaDraft,
     from reelaff.ideas.ideator import IdeationError, ScriptsOut
 
     talk = (
-        f"Có thể viết dạng thoại, mỗi dòng bắt đầu bằng “{persona.mascot_name}:” hoặc “{friend}:”."
+        f"Có thể viết dạng thoại tự nhiên, mỗi dòng bắt đầu bằng "
+        f"“{persona.mascot_name}:” hoặc “{friend}:”."
         if friend
-        else "Chỉ một người nói (vẹt)."
+        else "Chỉ một người nói (linh vật)."
     )
+    subject = clean_topic(topic) or idea.hook or idea.pillar
     prompt = (
-        f"Chủ đề: {clean_topic(topic) or idea.pillar}. Chủ đề kênh: “{idea.pillar}”.\n"
-        f"Hook: {idea.hook or '(tự đặt)'}. Góc tiếp cận: {idea.angle or '(tự chọn)'}\n"
-        f"Viết 2 phương án kịch bản khác nhau, mỗi bản 15–30 giây (4–7 câu). {talk}\n"
-        f"Con số / khẳng định cần kiểm chứng ghi đúng dạng [{CHECK_LABEL}: điều cần kiểm tra]. "
+        f"Tiêu đề / chủ đề video: “{subject}”. Chủ đề kênh: “{idea.pillar}”.\n"
+        + (f"Hook gợi ý: {idea.hook}. " if idea.hook else "")
+        + (f"Góc tiếp cận: {idea.angle}\n" if idea.angle else "\n")
+        + "Từ tiêu đề trên, hãy viết 2 phương án kịch bản chi tiết, hấp dẫn và dễ hiểu "
+        "(mỗi bản 25–40 giây, gồm 6–9 câu nói ngắn).\n"
+        "Yêu cầu nội dung chi tiết: câu mở đầu thu hút bám sát tiêu đề; phần thân triển khai "
+        "3–5 ý / mẹo / lý do cụ thể kèm ví dụ đời thường để người xem nắm được thông tin thật sự, "
+        "không viết chung chung hay để trống.\n"
+        f"{talk}\n"
+        f"Chỉ dùng [{CHECK_LABEL}: ...] nếu bắt buộc nêu số liệu thống kê cụ thể chưa kiểm chứng. "
         "Kết bằng lời mời theo dõi kênh, không link, không nhắc bình luận."
     )
     out = ideator._parse(topic_system(persona, friend), prompt, ScriptsOut, "medium")

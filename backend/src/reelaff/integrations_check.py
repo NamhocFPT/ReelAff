@@ -336,23 +336,32 @@ def check_anthropic(client) -> CheckResult:
 
 
 def check_gemini(llm) -> CheckResult:
-    """Thử khoá Gemini bằng lệnh miễn phí: lấy thông tin model (không sinh nội dung).
-    `llm` là GeminiLLM (có `.client`, `.model`, `.fallback_model`)."""
+    """Thử khoá Gemini: kiểm tra model VÀ gọi sinh thử 1 lượt ngắn để chắc chắn dự án có
+    quyền `generateContent` (tránh trường hợp `models.get` qua nhưng sinh nội dung bị 403)."""
+    from google.genai import types
+
     from reelaff.ai.llm import retry_after_seconds
 
     start = time.perf_counter()
     models = [m for m in (llm.model, getattr(llm, "fallback_model", None)) if m]
-    found, last = None, None
+    found, working_name, last = None, None, None
     for name in models:
         try:
             found = llm.client.models.get(model=name)
+            llm.client.models.generate_content(
+                model=name,
+                contents="1",
+                config=types.GenerateContentConfig(max_output_tokens=4),
+            )
+            working_name = (getattr(found, "name", "") or name).removeprefix("models/")
             break
         except Exception as e:  # noqa: BLE001 — dịch lỗi SDK bên dưới
             last = e
             if getattr(e, "code", None) == 404:
+                found = None
                 continue
             break
-    if found is None:
+    if working_name is None:
         e = last
         code = getattr(e, "code", None)
         raw = str(e)[:500] if e else ""
@@ -368,6 +377,18 @@ def check_gemini(llm) -> CheckResult:
                 _ms(start),
             )
         if code in (400, 401, 403):
+            low = raw.lower()
+            if code == 403 and ("free tier" in low or "billing" in low):
+                return CheckResult(
+                    False,
+                    "error",
+                    "Khoá Gemini không dùng được trên dự án này",
+                    "Google báo dự án chưa bật gói miễn phí. Vào aistudio.google.com/apikey → "
+                    "tạo khoá ở dự án mới (hoặc bật billing cho dự án này), rồi dán lại.",
+                    "billing_required",
+                    raw,
+                    _ms(start),
+                )
             return CheckResult(
                 False,
                 "error",
@@ -408,14 +429,13 @@ def check_gemini(llm) -> CheckResult:
             _ms(start),
         )
     ms = _ms(start)
-    name = (getattr(found, "name", "") or models[0]).removeprefix("models/")
     return CheckResult(
         True,
         "ok",
         "Kết nối Gemini thành công",
         latency_ms=ms,
         details=[
-            {"label": "Model", "value": name},
+            {"label": "Model", "value": working_name},
             {"label": "Thời gian phản hồi", "value": f"{ms} ms"},
         ],
     )

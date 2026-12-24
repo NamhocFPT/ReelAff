@@ -202,6 +202,7 @@ def run_out(session: Session, run: AutoRun) -> dict:
         "video_id": run.video_id,
         "video_status": video.status.value if video else None,
         "title": (video.title if video else None) or st.get("hook") or run.topic,
+        "script": st.get("script") or "",
         "idea": st.get("idea"),
         "pick_reason": st.get("pick_reason"),
         "batch_id": run.batch_id,
@@ -363,6 +364,13 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
             )
         v = variants[0]
         lines = auto_script(v.lines)
+        if product is None and len(lines) < 4:
+            # Nếu mẫu fallback có chỗ [KIỂM TRA THÔNG TIN] bị bỏ hết, giữ mô tả của ý tưởng
+            extra = [
+                x for x in (auto_line(idea.angle), auto_line(idea.why)) if x and x not in lines
+            ]
+            if extra:
+                lines = lines[:-1] + extra + lines[-1:] if len(lines) >= 2 else lines + extra
         if len(lines) < 2:
             raise AutoError("Kịch bản tự động quá ngắn sau khi bỏ các chỗ cần trải nghiệm thật")
         set_state(

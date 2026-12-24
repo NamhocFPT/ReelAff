@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Check, CircleDashed, Clock3, ImageOff, Loader2, Play, RotateCcw, Wand2, XCircle } from "lucide-react";
+import { Ban, Check, CircleDashed, Clock3, ImageOff, Loader2, Play, RotateCcw, Sparkles, Wand2, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 
@@ -8,8 +8,9 @@ import { Button, Card } from "@/components/ui/Card";
 import { EmptyState, Skeleton } from "@/components/ui/Feedback";
 import { LoadError } from "@/components/ui/PageState";
 import { useToast } from "@/components/ui/Toast";
+import { AiSourceBanner } from "@/features/ideas/AiSourceBanner";
 import { api } from "@/lib/api";
-import type { AutoInput, AutoRun, AutoStage, Product } from "@/lib/types";
+import type { AutoInput, AutoRun, AutoStage, Product, ScriptsResult } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
 import { StockModeSelect } from "./StockModeSelect";
@@ -71,23 +72,32 @@ export function RunProgress({ run, onChange }: { run: AutoRun; onChange: (r: Aut
         <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${run.progress}%` }} />
       </div>
       <ol className="space-y-2" aria-label="Các giai đoạn">
-        {run.stages.map((s) => (
-          <li key={s.key} className="flex items-start gap-3 rounded-2xl bg-surface-2/50 px-3 py-2">
-            <span className="mt-0.5">
-              <StageIcon s={s.status} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="text-sm font-medium">{s.label}</span>
-              <span className="ml-2 text-[11px] uppercase tracking-wide text-muted">{WHO[s.who]}</span>
-              {s.detail && <span className="block text-xs text-muted">{s.detail}</span>}
-            </span>
-          </li>
-        ))}
+        {run.stages.map((s) => {
+          const isWarn = s.detail.startsWith("AI lỗi") || s.detail.startsWith("Đã chạm giới hạn");
+          return (
+            <li key={s.key} className="flex items-start gap-3 rounded-2xl bg-surface-2/50 px-3 py-2">
+              <span className="mt-0.5">
+                <StageIcon s={s.status} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="text-sm font-medium">{s.label}</span>
+                <span className="ml-2 text-[11px] uppercase tracking-wide text-muted">{WHO[s.who]}</span>
+                {s.detail && <span className={`block text-xs ${isWarn ? "text-amber" : "text-muted"}`}>{s.detail}</span>}
+              </span>
+            </li>
+          );
+        })}
       </ol>
       {run.pick_reason && (
         <p className="text-sm">
           <b>AI chọn ý tưởng:</b> {run.idea?.hook} <span className="text-muted">— {run.pick_reason}</span>
         </p>
+      )}
+      {run.script && (
+        <div className="space-y-1.5 rounded-2xl bg-surface-2/60 p-3 text-sm">
+          <p className="text-xs font-semibold text-muted">Nội dung kịch bản đã tạo</p>
+          <p className="whitespace-pre-line text-sm leading-relaxed">{run.script}</p>
+        </div>
       )}
       {run.error && (
         <p role="alert" className="rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">
@@ -105,6 +115,11 @@ export function RunProgress({ run, onChange }: { run: AutoRun; onChange: (r: Aut
             Mở bảng phân cảnh
           </Link>
         )}
+        {run.video_id && run.status === "done" && (
+          <Link href={`/videos/${run.video_id}/edit`} className="inline-flex items-center gap-2 rounded-full bg-surface-2 px-4 py-2 text-sm">
+            Chỉnh sửa video
+          </Link>
+        )}
         {canCancel && (
           <Button disabled={busy} onClick={() => act(api.cancelAuto, "Đã huỷ")}>
             <Ban size={15} aria-hidden /> Huỷ
@@ -114,11 +129,6 @@ export function RunProgress({ run, onChange }: { run: AutoRun; onChange: (r: Aut
           <Button variant="primary" disabled={busy} onClick={() => act(api.resumeAuto, "Đang chạy tiếp")}>
             <RotateCcw size={15} aria-hidden /> Chạy tiếp từ chỗ dừng
           </Button>
-        )}
-        {run.video_id && run.status === "done" && (
-          <Link href={`/videos/${run.video_id}/edit`} className="inline-flex items-center gap-2 rounded-full bg-surface-2 px-4 py-2 text-sm">
-            Chỉnh sửa video
-          </Link>
         )}
       </div>
     </div>
@@ -133,8 +143,24 @@ function StartForm({ productId, onStarted }: { productId?: number; onStarted: (r
   const ai = useApi(api.aiSettings);
   const [mode, setMode] = useState<"product" | "topic">("product");
   const [form, setForm] = useState<AutoInput>({ product_id: productId ?? null, topic: "", series_id: null, host_id: null, guest_id: null, pillar: "", stock_mode: "auto" });
+  const [preview, setPreview] = useState<ScriptsResult | null>(null);
+  const [previewBusy, setPreviewBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  async function previewContent() {
+    const t = form.topic?.trim();
+    if (!t) return;
+    setPreviewBusy(true);
+    setError(null);
+    try {
+      setPreview(await api.suggestTopicScripts(t, form.pillar?.trim() || "Vẹt mách mẹo", !!form.guest_id));
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setPreviewBusy(false);
+    }
+  }
 
   const chosen = products.data?.find((p) => p.id === form.product_id);
   const noPhoto = mode === "product" && chosen && !hasPhoto(chosen);
@@ -199,10 +225,44 @@ function StartForm({ productId, onStarted }: { productId?: number; onStarted: (r
             </label>
           )
         ) : (
-          <label className="block space-y-2">
-            <span className="text-sm text-muted">Chủ đề</span>
-            <input aria-label="Chủ đề" className={fieldCls} maxLength={120} value={form.topic} onChange={(e) => setForm({ ...form, topic: e.target.value })} placeholder="Ví dụ: mẹo ngủ trưa cho dân văn phòng" />
-          </label>
+          <div className="space-y-3">
+            <label className="block space-y-2">
+              <span className="text-sm text-muted">Tiêu đề / chủ đề video</span>
+              <input
+                aria-label="Chủ đề"
+                className={fieldCls}
+                maxLength={120}
+                value={form.topic}
+                onChange={(e) => {
+                  setForm({ ...form, topic: e.target.value });
+                  setPreview(null);
+                }}
+                placeholder="Ví dụ: Bí quyết giảm cân bền vững, Mẹo ngủ trưa cho dân văn phòng"
+              />
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button disabled={!form.topic?.trim() || previewBusy} onClick={() => void previewContent()}>
+                {previewBusy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Sparkles size={14} className="text-primary" aria-hidden />}
+                {previewBusy ? "AI đang gợi ý..." : "Gợi ý & xem trước nội dung AI"}
+              </Button>
+              <span className="text-xs text-muted">Kiểm tra nội dung chi tiết từ tiêu đề trước khi dựng video.</span>
+            </div>
+            {preview && (
+              <div className="space-y-2 rounded-2xl border border-surface-2 bg-surface-2/50 p-3 text-sm">
+                <AiSourceBanner source={preview.source} error={preview.ai_error} />
+                {preview.variants[0] && (
+                  <>
+                    <p className="whitespace-pre-line leading-relaxed">{preview.variants[0].script}</p>
+                    {preview.variants[0].caption && (
+                      <p className="border-t border-surface-2 pt-2 text-xs text-muted">
+                        Caption: {preview.variants[0].caption} {preview.variants[0].hashtags.join(" ")}
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
         )}
 
         {noPhoto && (

@@ -192,6 +192,11 @@ def explain_gemini(e: Exception) -> str:
     if code in (400,) and "API key" in msg:
         return "Khoá Gemini không hợp lệ. Tạo lại khoá ở aistudio.google.com/apikey."
     if code in (401, 403):
+        if "free tier" in msg.lower() or "billing" in msg.lower():
+            return (
+                "Dự án của khoá Gemini này chưa bật gói miễn phí (free tier). "
+                "Tạo khoá ở dự án mới tại aistudio.google.com/apikey hoặc bật billing."
+            )
         return "Khoá Gemini không có quyền (sai khoá hoặc dự án bị chặn). Kiểm tra lại khoá."
     if code == 404:
         return f"Không tìm thấy model Gemini ({msg})."
