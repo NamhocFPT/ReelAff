@@ -36,6 +36,12 @@
 | video | vitest / tsc | 28 passed / sạch |
 | thử thật | tài khoản tạm, mẫu có sẵn (chưa có khoá Gemini) | 1 video tự động từ sản phẩm có ảnh: 200 giây tới Chờ duyệt; ảnh khung hình ở docs/screenshots/2026-12-24-auto-video-frames.png |
 
+## Giai đoạn 2 — tạo hàng loạt (cùng ngày)
+
+- API `/api/auto/batches`: tạo lô (≤ 20 mục, bỏ trùng, sản phẩm không ảnh bị bỏ qua kèm lý do), danh sách/chi tiết lô, huỷ phần chưa xong (video đang dựng để dựng nốt), duyệt cả lô hoặc duyệt & xếp lịch vào khung giờ vàng còn trống theo giới hạn Reel/ngày + khoảng cách (video thiếu link tiếp thị thì báo, không xếp). Không đăng ngay.
+- Trang `/auto?tab=batch`: chọn nhiều sản phẩm có ảnh + nhiều chủ đề (mỗi dòng một chủ đề), chuỗi dùng chung, bảng các lô tự cập nhật, hộp xác nhận trước khi xếp lịch.
+- Test: backend 203 passed, frontend 123 passed. Thử thật: lô 3 video (2 sản phẩm + 1 chủ đề, 1 sản phẩm không ảnh bị bỏ qua) xong sau 7 phút; duyệt & xếp lịch: 2 video vào 20:00 hôm nay và 11:30 ngày mai, 1 video báo thiếu link tiếp thị.
+
 ## Vấn đề còn mở
 
 - Chưa thử với khoá Gemini thật (chủ dự án chưa lưu khoá).

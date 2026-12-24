@@ -5,7 +5,9 @@
 import type {
   AiChoice,
   AiSettings,
+  AutoBatch,
   AutoInput,
+  BatchInput,
   AutoRun,
   Character,
   CharacterInput,
@@ -352,6 +354,10 @@ export const api = {
   startAuto: (body: AutoInput) => request<AutoRun>("POST", "/api/auto/runs", body),
   cancelAuto: (id: number) => request<AutoRun>("POST", `/api/auto/runs/${id}/cancel`),
   resumeAuto: (id: number) => request<AutoRun>("POST", `/api/auto/runs/${id}/resume`),
+  autoBatches: () => request<AutoBatch[]>("GET", "/api/auto/batches"),
+  startBatch: (body: BatchInput) => request<AutoBatch>("POST", "/api/auto/batches", body),
+  cancelBatch: (id: string) => request<AutoBatch>("POST", `/api/auto/batches/${id}/cancel`),
+  approveBatch: (id: string, schedule: boolean) => request<AutoBatch>("POST", `/api/auto/batches/${id}/approve`, { schedule }),
 
   // Báo cáo
   dashboard: () => request<DashboardData>("GET", "/api/dashboard"),

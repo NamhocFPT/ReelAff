@@ -632,3 +632,29 @@ export interface AutoInput {
   guest_id?: number | null;
   pillar?: string;
 }
+
+export interface AutoBatch {
+  id: string;
+  created_at: string;
+  total: number;
+  active: number;
+  done: number;
+  failed: number;
+  cancelled: number;
+  ready_for_review: number;
+  progress: number;
+  runs: AutoRun[];
+  skipped?: { product_id?: number; video_id?: number; name?: string | null; title?: string; reason: string }[];
+  kept_rendering?: number;
+  approved?: number[];
+  scheduled?: { video_id: number; title: string; at: string }[];
+}
+
+export interface BatchInput {
+  product_ids: number[];
+  topics: string[];
+  series_id?: number | null;
+  host_id?: number | null;
+  guest_id?: number | null;
+  pillar?: string;
+}

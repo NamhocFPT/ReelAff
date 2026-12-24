@@ -1,8 +1,10 @@
-"""API "Tự động tạo video": bắt đầu, xem tiến trình từng giai đoạn, huỷ, chạy tiếp."""
+"""API "Tự động tạo video": một video hoặc hàng loạt; tiến trình, huỷ, chạy tiếp, duyệt cả lô."""
+
+import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field, model_validator
-from sqlmodel import Session, select
+from sqlmodel import Session, func, select
 
 from reelaff.api.deps import current_user, get_session
 from reelaff.auto import (
@@ -20,7 +22,8 @@ from reelaff.models import AutoRun, Product, User
 from reelaff.storyboard.split import strip_links
 
 router = APIRouter(prefix="/api/auto", tags=["auto"])
-MAX_ACTIVE = 10
+MAX_ACTIVE = 30  # tổng số video tự động chưa xong (cả hàng loạt)
+MAX_BATCH = 20
 
 
 class AutoIn(BaseModel):
@@ -131,3 +134,204 @@ def resume(
     run_id: int, user: User = Depends(current_user), session: Session = Depends(get_session)
 ) -> dict:
     return _act(session, _owned_run(session, user, run_id), resume_run)
+
+
+# ---------- Hàng loạt ----------
+
+
+class BatchIn(BaseModel):
+    product_ids: list[int] = Field(default_factory=list, max_length=MAX_BATCH)
+    topics: list[str] = Field(default_factory=list, max_length=MAX_BATCH)
+    series_id: int | None = None
+    host_id: int | None = None
+    guest_id: int | None = None
+    pillar: str = Field(default="", max_length=40)
+
+    @model_validator(mode="after")
+    def _clean(self):
+        self.product_ids = list(dict.fromkeys(self.product_ids))
+        topics = [strip_links(t.strip())[:120] for t in self.topics]
+        self.topics = list(dict.fromkeys(t for t in topics if t))
+        n = len(self.product_ids) + len(self.topics)
+        if n == 0:
+            raise ValueError("Chọn ít nhất một sản phẩm hoặc nhập một chủ đề")
+        if n > MAX_BATCH:
+            raise ValueError(f"Mỗi lần tối đa {MAX_BATCH} video")
+        return self
+
+
+def _batch_runs(session: Session, user: User, batch_id: str) -> list[AutoRun]:
+    rows = session.exec(
+        select(AutoRun)
+        .where(AutoRun.user_id == user.id, AutoRun.batch_id == batch_id)
+        .order_by(AutoRun.id)
+    ).all()
+    if not rows:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy lô video này")
+    return list(rows)
+
+
+def batch_out(session: Session, batch_id: str, runs: list[AutoRun]) -> dict:
+    items = [run_out(session, r) for r in runs]
+    count = lambda *st: sum(1 for r in runs if r.status in st)  # noqa: E731
+    review = sum(
+        1 for i in items if i["status"] == "done" and i["video_status"] == "pending_review"
+    )
+    return {
+        "id": batch_id,
+        "created_at": runs[0].created_at.isoformat(),
+        "total": len(runs),
+        "active": count(*ACTIVE),
+        "done": count("done"),
+        "failed": count("failed"),
+        "cancelled": count("cancelled"),
+        "ready_for_review": review,
+        "progress": round(sum(i["progress"] for i in items) / len(items)),
+        "runs": items,
+    }
+
+
+@router.post("/batches", status_code=status.HTTP_201_CREATED)
+def create_batch(
+    body: BatchIn, user: User = Depends(current_user), session: Session = Depends(get_session)
+) -> dict:
+    """Tạo nhiều video một lần. Sản phẩm chưa có ảnh thật bị bỏ qua (kèm lý do), không chặn cả lô.
+    Worker chạy lần lượt từng việc nên máy CPU không bị quá tải."""
+    shared = {
+        "series_id": body.series_id,
+        "host_id": body.host_id,
+        "guest_id": body.guest_id,
+        "pillar": body.pillar,
+    }
+    validate_subject(session, user, AutoIn(topic="x", **shared))
+    active = session.exec(
+        select(AutoRun.id).where(AutoRun.user_id == user.id, AutoRun.status.in_(ACTIVE))
+    ).all()
+    n = len(body.product_ids) + len(body.topics)
+    if len(active) + n > MAX_ACTIVE:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"Đang có {len(active)} video tự động chưa xong; lô này thêm {n} sẽ vượt {MAX_ACTIVE}. "
+            "Đợi bớt hoặc chọn ít hơn.",
+        )
+    skipped: list[dict] = []
+    subjects: list[AutoIn] = []
+    for pid in body.product_ids:
+        product = session.get(Product, pid)
+        if product is None or product.user_id != user.id:
+            skipped.append({"product_id": pid, "name": None, "reason": "Không tìm thấy sản phẩm"})
+        elif not has_real_photo(product):
+            skipped.append({"product_id": pid, "name": product.name, "reason": NO_PHOTO})
+        else:
+            subjects.append(AutoIn(product_id=pid, **shared))
+    subjects += [AutoIn(topic=t, **shared) for t in body.topics]
+    if not subjects:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            {"code": "no_photo", "message": "Không có mục nào chạy được. " + NO_PHOTO},
+        )
+    batch_id = uuid.uuid4().hex[:12]
+    runs = [new_run(session, user, s, batch_id=batch_id) for s in subjects]
+    return {**batch_out(session, batch_id, runs), "skipped": skipped}
+
+
+@router.get("/batches")
+def list_batches(
+    limit: int = 10, user: User = Depends(current_user), session: Session = Depends(get_session)
+) -> list[dict]:
+    ids = session.exec(
+        select(AutoRun.batch_id)
+        .where(AutoRun.user_id == user.id, AutoRun.batch_id.is_not(None))
+        .group_by(AutoRun.batch_id)
+        .order_by(func.max(AutoRun.id).desc())
+        .limit(max(1, min(limit, 50)))
+    ).all()
+    return [batch_out(session, b, _batch_runs(session, user, b)) for b in ids]
+
+
+@router.get("/batches/{batch_id}")
+def get_batch(
+    batch_id: str, user: User = Depends(current_user), session: Session = Depends(get_session)
+) -> dict:
+    return batch_out(session, batch_id, _batch_runs(session, user, batch_id))
+
+
+@router.post("/batches/{batch_id}/cancel")
+def cancel_batch(
+    batch_id: str, user: User = Depends(current_user), session: Session = Depends(get_session)
+) -> dict:
+    """Huỷ các video chưa xong (video đang dựng dở thì để dựng nốt)."""
+    runs = _batch_runs(session, user, batch_id)
+    kept = 0
+    for r in runs:
+        if r.status in ACTIVE:
+            try:
+                cancel_run(session, r)
+            except AutoError:
+                kept += 1
+    out = batch_out(session, batch_id, _batch_runs(session, user, batch_id))
+    return {**out, "kept_rendering": kept}
+
+
+class BatchApproveIn(BaseModel):
+    schedule: bool = False
+
+
+@router.post("/batches/{batch_id}/approve")
+def approve_batch(
+    batch_id: str,
+    body: BatchApproveIn,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Bạn bấm duyệt cả lô (đây là bước duyệt của người dùng). Tuỳ chọn xếp lịch vào khung giờ vàng
+    còn trống — vẫn theo giới hạn Reel/ngày và khoảng cách tối thiểu; không đăng ngay."""
+    from reelaff.api.brand import get_kit
+    from reelaff.api.queue import _check_publishable, _policy, _taken
+    from reelaff.models import Video, VideoStatus, utcnow
+    from reelaff.publishing.schedule import aware
+
+    runs = _batch_runs(session, user, batch_id)
+    approved: list[int] = []
+    scheduled: list[dict] = []
+    skipped: list[dict] = []
+    videos = [session.get(Video, r.video_id) for r in runs if r.status == "done" and r.video_id]
+    for v in videos:
+        if v is None or v.archived:
+            continue
+        if v.status == VideoStatus.PENDING_REVIEW:
+            v.status = VideoStatus.APPROVED
+            v.approved_at = utcnow()
+            session.add(v)
+            approved.append(v.id)
+    session.commit()
+    if body.schedule:
+        policy = _policy(get_kit(session, user))
+        for v in videos:
+            if v is None or v.status != VideoStatus.APPROVED:
+                continue
+            try:
+                _check_publishable(session, user, v)
+            except HTTPException as e:
+                skipped.append({"video_id": v.id, "title": v.title, "reason": str(e.detail)})
+                continue
+            slots = policy.suggest(_taken(session, user), utcnow(), count=1)
+            if not slots:
+                skipped.append(
+                    {
+                        "video_id": v.id,
+                        "title": v.title,
+                        "reason": "Hết khung giờ trống 30 ngày tới",
+                    }
+                )
+                continue
+            v.scheduled_at = aware(slots[0])
+            v.status = VideoStatus.SCHEDULED
+            v.publish_error = None
+            v.publish_attempts = 0
+            v.next_attempt_at = None
+            session.add(v)
+            session.commit()
+            scheduled.append({"video_id": v.id, "title": v.title, "at": v.scheduled_at.isoformat()})
+    out = batch_out(session, batch_id, _batch_runs(session, user, batch_id))
+    return {**out, "approved": approved, "scheduled": scheduled, "skipped": skipped}

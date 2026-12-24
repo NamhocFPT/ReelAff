@@ -238,3 +238,37 @@ export const idea = (id: number, over: Partial<import("@/lib/types").Idea> = {})
   created_at: "2026-12-23T03:00:00Z",
   ...over,
 });
+
+const AUTO_STAGES: [string, string, import("@/lib/types").AutoRun["stages"][number]["who"]][] = [
+  ["ideas", "Lên ý tưởng", "ai"],
+  ["pick", "Chọn ý tưởng hay nhất", "ai"],
+  ["script", "Viết kịch bản", "ai"],
+  ["render", "Dựng video", "auto"],
+  ["review", "Chờ bạn duyệt", "you"],
+];
+
+export const autoRun = (id: number, over: Partial<import("@/lib/types").AutoRun> = {}): import("@/lib/types").AutoRun => ({
+  id,
+  status: "done",
+  stage: "review",
+  error: null,
+  source: "gemini",
+  product_id: 1,
+  product_name: "Bình giữ nhiệt",
+  topic: "",
+  series_id: null,
+  host_id: null,
+  guest_id: null,
+  video_id: 9,
+  video_status: "pending_review",
+  title: "So với bình thường?",
+  idea: { pillar: "Vẹt so sánh", hook: "So với bình thường?", angle: "" },
+  pick_reason: "Hook so sánh dễ hiểu",
+  batch_id: null,
+  progress: 80,
+  stages: AUTO_STAGES.map(([key, label, who]) => ({ key, label, who, status: key === "review" ? "waiting" : "done", detail: "" })),
+  created_at: "2026-12-24T03:00:00Z",
+  updated_at: "2026-12-24T03:05:00Z",
+  ...over,
+});
+

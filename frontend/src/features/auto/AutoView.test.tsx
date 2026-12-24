@@ -3,45 +3,12 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, vi } from "vitest";
 
 import { ToastProvider } from "@/components/ui/Toast";
-import type { AutoRun, CharacterLibrary } from "@/lib/types";
-import { product, routeFetch } from "@/test/fixtures";
+import type { CharacterLibrary } from "@/lib/types";
+import { autoRun as run, product, routeFetch } from "@/test/fixtures";
 
 import { AutoView, hasPhoto } from "./AutoView";
 
 afterEach(() => vi.unstubAllGlobals());
-
-const STAGES: [string, string, AutoRun["stages"][number]["who"]][] = [
-  ["ideas", "Lên ý tưởng", "ai"],
-  ["pick", "Chọn ý tưởng hay nhất", "ai"],
-  ["script", "Viết kịch bản", "ai"],
-  ["render", "Dựng video", "auto"],
-  ["review", "Chờ bạn duyệt", "you"],
-];
-
-export const run = (id: number, over: Partial<AutoRun> = {}): AutoRun => ({
-  id,
-  status: "done",
-  stage: "review",
-  error: null,
-  source: "gemini",
-  product_id: 1,
-  product_name: "Bình giữ nhiệt",
-  topic: "",
-  series_id: null,
-  host_id: null,
-  guest_id: null,
-  video_id: 9,
-  video_status: "pending_review",
-  title: "So với bình thường?",
-  idea: { pillar: "Vẹt so sánh", hook: "So với bình thường?", angle: "" },
-  pick_reason: "Hook so sánh dễ hiểu",
-  batch_id: null,
-  progress: 80,
-  stages: STAGES.map(([key, label, who]) => ({ key, label, who, status: key === "review" ? "waiting" : "done", detail: "" })),
-  created_at: "2026-12-24T03:00:00Z",
-  updated_at: "2026-12-24T03:05:00Z",
-  ...over,
-});
 
 const LIB: CharacterLibrary = {
   characters: [
