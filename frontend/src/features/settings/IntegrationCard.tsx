@@ -66,7 +66,7 @@ export const PROVIDER_COPY: Record<
     idLabel: "",
     secretLabel: "API key",
     helpUrl: "https://aistudio.google.com/apikey",
-    help: "Tạo miễn phí ở aistudio.google.com/apikey (khoá thường bắt đầu bằng AIza). Gói miễn phí có giới hạn số lần gọi mỗi phút / mỗi ngày.",
+    help: "Tạo miễn phí ở aistudio.google.com/apikey (khoá mới bắt đầu bằng AQ., khoá cũ bắt đầu bằng AIza; khoá vừa tạo cần ~1 phút để kích hoạt). Gói miễn phí có giới hạn số lần gọi mỗi phút / mỗi ngày.",
     keyOnly: true,
   },
 };

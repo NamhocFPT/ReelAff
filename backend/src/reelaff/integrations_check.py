@@ -378,6 +378,18 @@ def check_gemini(llm) -> CheckResult:
             )
         if code in (400, 401, 403):
             low = raw.lower()
+            if code == 401 or "access_token_type_unsupported" in low:
+                from reelaff.ai.llm import explain_gemini
+
+                return CheckResult(
+                    False,
+                    "error",
+                    "Gemini chưa nhận khoá",
+                    explain_gemini(e),
+                    "unauthenticated",
+                    raw,
+                    _ms(start),
+                )
             if code == 403 and ("free tier" in low or "billing" in low):
                 return CheckResult(
                     False,
@@ -393,7 +405,8 @@ def check_gemini(llm) -> CheckResult:
                 False,
                 "error",
                 "Gemini từ chối khoá API",
-                "Kiểm tra lại khoá (thường bắt đầu bằng AIza, không thừa dấu cách). "
+                "Kiểm tra lại khoá (khoá cũ bắt đầu bằng AIza, khoá mới bắt đầu bằng AQ.; "
+                "không thừa dấu cách). "
                 "Tạo khoá miễn phí ở aistudio.google.com/apikey.",
                 "invalid_key",
                 raw,

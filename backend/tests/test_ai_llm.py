@@ -136,3 +136,34 @@ def test_check_gemini_results():
     llm, _ = gemini(ApiErr(429, QUOTA))
     r = check_gemini(llm)
     assert r.ok and r.status == "warning" and "37 giây" in r.hint
+
+
+def test_gemini_auth_key_errors_and_check():
+    # Khoá kiểu mới (auth key, bắt đầu bằng "AQ."): 401 khi chưa kích hoạt / gửi sai kiểu
+    llm, _ = gemini(ApiErr(401, message="UNAUTHENTICATED"))
+    with pytest.raises(AIError, match="khoảng 1 phút"):
+        llm.parse("s", "p", Out)
+    llm, _ = gemini(ApiErr(401, message="ACCESS_TOKEN_TYPE_UNSUPPORTED"))
+    with pytest.raises(AIError, match="AQ. vẫn dùng được"):
+        llm.parse("s", "p", Out)
+    llm, _ = gemini(ApiErr(401, message="UNAUTHENTICATED"))
+    r = check_gemini(llm)
+    assert not r.ok and r.code == "unauthenticated" and "1 phút" in r.hint
+
+
+def test_saving_auth_key_format_is_accepted(auth_client, gemini_box):
+    """Khoá "AQ." không bị chặn vì định dạng; được mã hoá và che khi trả về."""
+    import reelaff.api.integrations as integ
+    from reelaff.integrations_check import CheckResult
+
+    fake_key = "AQ.FakeAuthKeyForTests_0123456789abcdefghijklmnop"
+    gemini_box["llm"] = SimpleNamespace(provider="gemini", model="fake", parse=lambda *a, **k: None)
+    orig = integ.check_gemini
+    integ.check_gemini = lambda llm: CheckResult(True, "ok", "Kết nối Gemini thành công")
+    try:
+        res = auth_client.put("/api/integrations/gemini", json={"secret": fake_key})
+    finally:
+        integ.check_gemini = orig
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["saved"] and fake_key not in res.text

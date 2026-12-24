@@ -191,6 +191,16 @@ def explain_gemini(e: Exception) -> str:
     msg = (getattr(e, "message", None) or str(e) or e.__class__.__name__)[:200]
     if code in (400,) and "API key" in msg:
         return "Khoá Gemini không hợp lệ. Tạo lại khoá ở aistudio.google.com/apikey."
+    if code == 401 or "ACCESS_TOKEN_TYPE_UNSUPPORTED" in msg:
+        if "ACCESS_TOKEN_TYPE_UNSUPPORTED" in msg:
+            return (
+                "Google không nhận loại khoá này. Hãy copy đúng khoá ở cột API key trên "
+                "aistudio.google.com/apikey (khoá kiểu mới bắt đầu bằng AQ. vẫn dùng được)."
+            )
+        return (
+            "Gemini chưa nhận khoá (401). Khoá vừa tạo cần khoảng 1 phút để kích hoạt — "
+            "đợi một chút rồi bấm Lưu & kiểm tra lại."
+        )
     if code in (401, 403):
         if "free tier" in msg.lower() or "billing" in msg.lower():
             return (
