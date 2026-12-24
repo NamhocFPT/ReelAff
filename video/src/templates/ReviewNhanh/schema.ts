@@ -81,6 +81,14 @@ export const mascotSchema = z.object({
 });
 
 /** Một cảnh do backend tạo (phân cảnh). `words` có mốc tương đối trong cảnh. */
+/** Nhãn dán trên cảnh (chữ / emoji), vị trí theo % khung hình. */
+export const stickerSchema = z.object({
+  text: z.string().min(1).max(40),
+  x: z.number().min(0).max(100).default(50),
+  y: z.number().min(0).max(100).default(30),
+  size: z.number().min(0.5).max(3).default(1),
+});
+
 export const sceneSchema = z.object({
   template: z.enum(SCENE_TEMPLATES).default("classic"),
   pose: z.enum(POSES).nullish(),
@@ -100,6 +108,7 @@ export const sceneSchema = z.object({
   /** Tên file trong public dir (staticFile) hoặc URL tới giọng đọc của cảnh. */
   audio: z.string().nullish(),
   words: z.array(timed).nullish(),
+  stickers: z.array(stickerSchema).max(4).nullish(),
 });
 
 export const reviewNhanhSchema = z
@@ -127,6 +136,9 @@ export const reviewNhanhSchema = z
       .regex(/^#[0-9a-fA-F]{6}$/)
       .default("#FFD400"),
     ctaText: z.string().default("Link ở bình luận đầu tiên 👇"),
+    /** Nhạc nền do người dùng tải lên (file của họ), lặp suốt video. */
+    music: z.string().nullish(),
+    musicVolume: z.number().min(0).max(1).default(0.15),
   })
   .superRefine((p, ctx) => {
     if (!p.scenes?.length && !p.lines?.length) {

@@ -397,6 +397,15 @@ export interface Scene {
   bullets: string[];
   speaker: Speaker;
   background: SceneBackground | null;
+  stickers: Sticker[];
+}
+
+/** Nhãn dán (chữ / emoji) trên cảnh; x, y theo % khung hình, size 0.5–3. */
+export interface Sticker {
+  text: string;
+  x: number;
+  y: number;
+  size: number;
 }
 
 export type SceneTemplate =
@@ -506,6 +515,10 @@ export interface Storyboard {
     render_url: string | null;
     download_url: string | null;
     render_error: string | null;
+    music_name?: string;
+    music_url?: string | null;
+    music_volume?: number;
+    rebuild_pending?: boolean;
   };
   scenes: Scene[];
   summary: StoryboardSummary;
@@ -520,7 +533,7 @@ export type SceneEdit = Partial<
     Scene,
     "narration" | "caption" | "visual" | "asset" | "icon" | "duration" | "approved" | "template" | "bullets" | "speaker"
   >
-> & { image?: string | null; pose?: MascotPose | null };
+> & { image?: string | null; pose?: MascotPose | null; stickers?: Sticker[] };
 
 // ---------- Thư viện nhân vật, chuỗi, nhà cung cấp AI, tự động tạo video ----------
 

@@ -115,6 +115,11 @@ export function RunProgress({ run, onChange }: { run: AutoRun; onChange: (r: Aut
             <RotateCcw size={15} aria-hidden /> Chạy tiếp từ chỗ dừng
           </Button>
         )}
+        {run.video_id && run.status === "done" && (
+          <Link href={`/videos/${run.video_id}/edit`} className="inline-flex items-center gap-2 rounded-full bg-surface-2 px-4 py-2 text-sm">
+            Chỉnh sửa video
+          </Link>
+        )}
       </div>
     </div>
   );

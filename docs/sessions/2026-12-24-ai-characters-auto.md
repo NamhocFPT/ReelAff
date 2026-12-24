@@ -51,6 +51,16 @@
 - Thử với khoá thật trên tài khoản tạm (khoá chép dạng mã hoá, không giải mã/in ra; đã xoá cùng tài khoản và 7 file tải về): nút chọn 4/4 cảnh; video tự động có nền 3/3 cảnh, dựng xong sau 251 giây. Khung hình: docs/screenshots/2026-12-24-bg-video-frames.png.
 - Test: backend 208 passed, frontend 124 passed.
 
+## Giai đoạn 3: trình chỉnh sửa video (`/videos/{id}/edit`)
+
+- Bố cục: khung xem trước Remotion Player (dùng URL nội bộ thay data URL, `GET /api/videos/{id}/editor-props`), bảng chỉnh cảnh, dòng thời gian (khối cảnh theo thời lượng, vạch phát, kéo thả đổi thứ tự, hàng nhạc nền).
+- Sửa được: chữ trên màn hình, lời đọc, mẫu cảnh, tư thế, thời lượng (không ngắn hơn giọng đọc), nhãn dán chữ/emoji (tối đa 4, vị trí/cỡ), cảnh nền, nhân bản/tách/gộp/xoá/dời cảnh, nhạc nền của người dùng (MP3/WAV/M4A/OGG ≤15 MB) + âm lượng. Sửa chữ/nhãn hiện ngay trên xem trước trước khi lưu.
+- Phím tắt: Space phát/dừng, ←/→ chọn cảnh, Ctrl+D nhân bản, Delete xoá (có hỏi lại).
+- "Lưu & dựng lại" (`POST /api/videos/{id}/rebuild`): coi như người dùng duyệt nội dung đã sửa; chỉ tạo lại cảnh đã đổi (đổi phần hình giữ giọng đọc), worker `rebuild.advance_rebuilds` dựng video khi mọi cảnh xong. Video về Chờ duyệt, không tự đăng.
+- Lỗi tìm ra khi thử thật và đã sửa: (1) nhạc nền làm Remotion lỗi ECONNREFUSED ::1 trên Windows -> nhúng nhạc dạng data URL như giọng đọc; (2) mẫu Vẹt nói/Mẹo… bỏ qua "Chữ trên màn hình" -> chữ người dùng tự viết giờ thắng, chữ tự cắt "…" vẫn dùng câu đầy đủ.
+- Thử thật (tài khoản tạm, đã xoá): video 3 cảnh, sửa chữ + 2 nhãn + nhạc, dựng lại 35–41 giây (chỉ cảnh đổi được tạo lại); kiểm tra đuôi video có nhạc (−44 dB so với −91 dB khi không nhạc). Ảnh: docs/screenshots/2026-12-24-editor-*.png.
+- Test: backend 215, frontend 130, video 33.
+
 ## Vấn đề còn mở
 
 - Chưa thử với khoá Gemini thật (chủ dự án chưa lưu khoá).

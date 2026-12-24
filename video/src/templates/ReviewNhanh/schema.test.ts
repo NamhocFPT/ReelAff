@@ -148,3 +148,28 @@ describe("Video nội dung tự do (không sản phẩm)", () => {
     expect(() => parseProps({ ...free, setting: "moon" })).toThrow();
   });
 });
+
+describe("ReviewNhanh nhãn dán và nhạc nền", () => {
+  const base = { productName: "Bình", scenes: [{ narration: "Xin chào", duration: 3 }] };
+  it("nhận nhãn dán + nhạc nền, điền mặc định", () => {
+    const p = parseProps({ ...base, music: "music-1.mp3", scenes: [{ ...base.scenes[0], stickers: [{ text: "🔥 Hot" }] }] });
+    expect(p.musicVolume).toBe(0.15);
+    expect(p.scenes?.[0].stickers?.[0]).toEqual({ text: "🔥 Hot", x: 50, y: 30, size: 1 });
+  });
+  it.each([
+    ["quá 4 nhãn", { scenes: [{ ...base.scenes[0], stickers: Array(5).fill({ text: "a" }) }] }],
+    ["nhãn trống", { scenes: [{ ...base.scenes[0], stickers: [{ text: "" }] }] }],
+    ["âm lượng > 1", { musicVolume: 2 }],
+  ])("từ chối khi %s", (_n, extra) => {
+    expect(() => parseProps({ ...base, ...extra })).toThrow();
+  });
+});
+
+describe("chữ chính của cảnh", () => {
+  it("chữ tự viết thắng, chữ cắt cụt thì dùng câu đầy đủ", async () => {
+    const { shortLine } = await import("./scenes");
+    expect(shortLine({ narration: "Uống một ly nước ngay khi thức dậy.", caption: "Uống nước đúng cách 💧" })).toBe("Uống nước đúng cách 💧");
+    expect(shortLine({ narration: "Đặt chai nước trên bàn làm việc.", caption: "Đặt chai nước trên bàn làm…" })).toBe("Đặt chai nước trên bàn làm việc.");
+    expect(shortLine({ narration: "Một câu rất dài ".repeat(5), caption: "" })).toMatch(/^Một câu/);
+  });
+});

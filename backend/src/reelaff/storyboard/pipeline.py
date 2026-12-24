@@ -157,7 +157,16 @@ class RemotionCli:
                 data = base64.b64encode((public_dir / audio).read_bytes()).decode()
                 sc = {**sc, "audio": f"data:audio/wav;base64,{data}"}
             scenes.append(sc)
-        return {**props, "scenes": scenes}
+        out = {**props, "scenes": scenes}
+        music = props.get("music")
+        if music and not music.startswith(("data:", "http")) and (public_dir / music).is_file():
+            ext = music.rsplit(".", 1)[-1].lower()
+            mime = {"mp3": "audio/mpeg", "wav": "audio/wav", "ogg": "audio/ogg"}.get(
+                ext, "audio/mp4"
+            )
+            data = base64.b64encode((public_dir / music).read_bytes()).decode()
+            out["music"] = f"data:{mime};base64,{data}"
+        return out
 
     def still(self, props: dict, out_path: Path, public_dir: Path, frame: int) -> Path:
         out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -332,6 +341,27 @@ def brand_props(session: Session | None, user_id: int | None) -> dict:
     }
 
 
+def scene_stickers(scene: Scene) -> list[dict]:
+    try:
+        items = json.loads(scene.stickers_json or "[]")
+    except ValueError:
+        return []
+    out = []
+    for it in items[:4]:
+        text = str(it.get("text", "")).strip()[:40] if isinstance(it, dict) else ""
+        if not text:
+            continue
+        out.append(
+            {
+                "text": text,
+                "x": min(100.0, max(0.0, float(it.get("x", 50)))),
+                "y": min(100.0, max(0.0, float(it.get("y", 30)))),
+                "size": min(3.0, max(0.5, float(it.get("size", 1)))),
+            }
+        )
+    return out
+
+
 def scene_bullets(scene: Scene) -> list[str]:
     try:
         items = json.loads(scene.bullets_json or "[]")
@@ -365,6 +395,7 @@ def scene_props(
         "duration": effective_duration(scene),
         "audio": scene.audio_path,
         "words": json.loads(scene.timing_json) if scene.timing_json else None,
+        "stickers": scene_stickers(scene) or None,
     }
 
 
@@ -411,6 +442,9 @@ def video_props(
         "disclosure": DISCLOSURE if affiliate else "",
         "ctaText": CTA_CAPTION if affiliate else "",
         "scenes": [scene_props(s, product, media_root, session, affiliate) for s in scenes],
+        # Nhạc nền: tên file trong thư mục video (public dir khi dựng) — file của chính người dùng
+        "music": video.music_path,
+        "musicVolume": video.music_volume,
     }
 
 

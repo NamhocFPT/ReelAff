@@ -1,0 +1,107 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { forwardRef } from "react";
+import { afterEach, vi } from "vitest";
+
+import { ToastProvider } from "@/components/ui/Toast";
+import { routeFetch, scene, storyboard } from "@/test/fixtures";
+
+import { EditorView } from "./EditorView";
+import { applyDrafts, withOrigin } from "./props";
+
+// Trình phát Remotion cần canvas/video thật: thay bằng bản ghi props để kiểm tra
+const played: Record<string, unknown>[] = [];
+vi.mock("@remotion/player", () => ({
+  Player: forwardRef(function FakePlayer(p: { inputProps: Record<string, unknown> }) {
+    played.push(p.inputProps);
+    return <div data-testid="player" />;
+  }),
+}));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  played.length = 0;
+});
+
+const props = (n = 2) => ({
+  productName: "Bình giữ nhiệt",
+  productImage: "/api/products/1/images/img-aaaaaaaaaaaa.png",
+  scenes: Array.from({ length: n }, (_, i) => ({ narration: `Lời ${i + 1}`, caption: `Chữ ${i + 1}`, duration: 4, audio: `/api/videos/7/media/s${i + 1}.wav`, stickers: null })),
+  music: null,
+});
+
+const view = () =>
+  render(
+    <ToastProvider>
+      <EditorView videoId={7} pollMs={20} />
+    </ToastProvider>,
+  );
+
+const lastScenes = () => (played[played.length - 1].scenes as { caption: string; stickers?: { text: string }[] | null }[]);
+const bodyOf = (f: ReturnType<typeof routeFetch>, method: string, url: string) =>
+  f.mock.calls.filter(([u, i]) => String(u) === url && (i?.method ?? "GET") === method).map(([, i]) => JSON.parse(String(i?.body ?? "null")));
+
+describe("EditorView", () => {
+  it("sửa chữ hiện ngay trên xem trước, chỉ lưu khi rời ô", async () => {
+    const sb = storyboard([scene(1, { status: "done" }), scene(2, { status: "done" })], {}, { status: "pending_review", render_url: "/x.mp4" });
+    const f = routeFetch({ "GET /api/videos/7/storyboard": sb, "GET /api/videos/7/editor-props": props(), "PATCH /api/scenes/1": sb });
+    view();
+    expect(await screen.findByRole("button", { name: /Cảnh 1:/ })).toBeInTheDocument();
+    await waitFor(() => expect(played.length).toBeGreaterThan(0));
+    expect(String((played.at(-1) as { productImage: string }).productImage)).toMatch(/^http:\/\/localhost.*\/api\/products/);
+    const box = screen.getByLabelText("Chữ trên màn hình");
+    await userEvent.clear(box);
+    await userEvent.type(box, "Mới toanh");
+    expect(lastScenes()[0].caption).toBe("Mới toanh");
+    expect(bodyOf(f, "PATCH", "/api/scenes/1")).toHaveLength(0);
+    fireEvent.blur(box);
+    await waitFor(() => expect(bodyOf(f, "PATCH", "/api/scenes/1")).toEqual([{ caption: "Mới toanh" }]));
+    // Chưa đổi gì sau lần dựng trước -> nút dựng lại tắt
+    expect(screen.getByRole("button", { name: /Lưu & dựng lại/ })).toBeDisabled();
+  });
+
+  it("thêm nhãn dán và dựng lại phần đã đổi", async () => {
+    const sb = storyboard([scene(1), scene(2)]);
+    const f = routeFetch({
+      "GET /api/videos/7/storyboard": sb,
+      "GET /api/videos/7/editor-props": props(),
+      "PATCH /api/scenes/1": sb,
+      "POST /api/videos/7/rebuild": storyboard([scene(1, { status: "queued" }), scene(2, { status: "done" })], {}, { rebuild_pending: true }),
+    });
+    view();
+    await userEvent.click(await screen.findByRole("button", { name: "🔥 Hot" }));
+    await waitFor(() => expect(bodyOf(f, "PATCH", "/api/scenes/1")).toEqual([{ stickers: [{ text: "🔥 Hot", x: 50, y: 40, size: 1 }] }]));
+    await userEvent.click(screen.getByRole("button", { name: /Lưu & dựng lại/ }));
+    expect(await screen.findByText(/Đang tạo lại cảnh đã đổi \(1\/2 cảnh xong\)/)).toBeInTheDocument();
+  });
+
+  it("phím tắt: Ctrl+D nhân bản, Delete hỏi trước khi xoá", async () => {
+    const sb = storyboard([scene(1), scene(2)]);
+    const f = routeFetch({
+      "GET /api/videos/7/storyboard": sb,
+      "GET /api/videos/7/editor-props": props(),
+      "POST /api/scenes/1/duplicate": storyboard([scene(1), scene(3), scene(2)]),
+      "DELETE /api/scenes/1": storyboard([scene(2)]),
+    });
+    view();
+    await screen.findByRole("button", { name: /Cảnh 1:/ });
+    fireEvent.keyDown(window, { key: "d", ctrlKey: true });
+    await waitFor(() => expect(f.mock.calls.some(([u]) => String(u) === "/api/scenes/1/duplicate")).toBe(true));
+    expect(await screen.findAllByRole("button", { name: /Cảnh \d:/ })).toHaveLength(3);
+    fireEvent.keyDown(window, { key: "Delete" });
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(/Xoá cảnh 1/);
+    await userEvent.click(screen.getByRole("button", { name: "Xoá cảnh" }));
+    await waitFor(() => expect(f.mock.calls.some(([u, i]) => String(u) === "/api/scenes/1" && i?.method === "DELETE")).toBe(true));
+  });
+});
+
+describe("props xem trước", () => {
+  it("đổi /api/ thành URL đầy đủ và ghép bản nháp", () => {
+    const p = withOrigin({ ...props(1), music: "/api/videos/7/media/music-1.mp3" }, "http://h");
+    expect(p.productImage).toBe("http://h/api/products/1/images/img-aaaaaaaaaaaa.png");
+    expect(p.music).toBe("http://h/api/videos/7/media/music-1.mp3");
+    expect(p.scenes?.[0].audio).toBe("http://h/api/videos/7/media/s1.wav");
+    const d = applyDrafts(p, [11], { 11: { caption: "X", stickers: [{ text: "⭐", x: 1, y: 2, size: 1 }], narration: "  " } });
+    expect(d.scenes?.[0]).toMatchObject({ caption: "X", narration: "Lời 1", stickers: [{ text: "⭐" }] });
+  });
+});

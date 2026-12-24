@@ -146,6 +146,10 @@ class Video(SQLModel, table=True):
     audio_path: str | None = None
     subtitle_path: str | None = None
     render_path: str | None = None
+    music_path: str | None = None  # nhạc nền người dùng tải lên (file trong thư mục video)
+    music_name: str = ""  # tên gốc của file nhạc, chỉ để hiển thị
+    music_volume: float = 0.15
+    rebuild_pending: bool = False  # "Lưu & dựng lại": dựng video khi mọi cảnh xong
     status: VideoStatus = Field(default=VideoStatus.DRAFT, index=True)
     review_note: str | None = None
     scheduled_at: datetime | None = None
@@ -194,6 +198,7 @@ class Scene(SQLModel, table=True):
     pose: MascotPose | None = None  # None = tư thế mặc định của mẫu cảnh
     speaker: str = "mascot"  # mascot | friend (ai đang nói trong cảnh)
     bullets_json: str = "[]"  # gạch đầu dòng (Điểm nổi bật) / 2 vế (So sánh)
+    stickers_json: str = "[]"  # nhãn dán [{text,x,y,size}] thêm trong trình chỉnh sửa
     background_id: int | None = Field(default=None, foreign_key="stockasset.id")
     approved: bool = False
     status: SceneStatus = Field(default=SceneStatus.DRAFT, index=True)

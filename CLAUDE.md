@@ -70,6 +70,7 @@ backend/src/reelaff/
   api/                 # router: auth, integrations, catalog (sản phẩm thủ công), shopee, content, ideas (Vẹt lên ý tưởng + nháp bài đăng), storyboard (phân cảnh), brand (bộ nhận diện + hồ sơ kênh), stock (cảnh nền), reports
   ai/llm.py            # nhà cung cấp AI: GeminiLLM (JSON theo schema, thử lại khi sai JSON, 429 -> chờ / model nhẹ / báo số giây) + ClaudeLLM; chọn ở Cài đặt (api/deps.ai_client)
   characters.py        # thư viện nhân vật (loài, phụ kiện, biểu cảm), người dẫn mặc định, chuỗi video + đánh số tập; api/characters.py
+  rebuild.py           # worker: "Lưu & dựng lại" -> mọi cảnh xong thì dựng video; api/editor.py (props xem trước, nhân bản cảnh, nhạc nền, dựng lại)
   auto.py              # "Tự động tạo video": ý tưởng -> chọn -> kịch bản (chế độ AUTO, không bịa trải nghiệm) -> cảnh -> giọng -> phụ đề -> dựng -> dừng ở Chờ duyệt; lưu tiến độ để chạy tiếp; api/auto.py
   stock/               # Pexels/Pixabay: providers.py (tìm/lấy theo id), keywords.py (gợi ý từ khoá), store.py (tải + cache + ghi công)
   storyboard/split.py  # kịch bản -> 4–8 cảnh (Claude, lỗi thì chia bằng luật) + luật cứng + tự gán mẫu cảnh / tư thế vẹt

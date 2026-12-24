@@ -1,6 +1,6 @@
-import { AbsoluteFill, Audio, Sequence, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Audio, Loop, Sequence, spring, useCurrentFrame, useVideoConfig } from "remotion";
 
-import { Background, type Brand, hasOwnTitle, LAYOUTS, resolveSrc } from "./scenes";
+import { Background, type Brand, hasOwnTitle, LAYOUTS, resolveSrc, Stickers } from "./scenes";
 import {
   activeIndex,
   DISCLOSURE,
@@ -31,6 +31,8 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
   disclosure = DISCLOSURE,
   accentColor = "#FFD400",
   ctaText = "Link ở bình luận đầu tiên 👇",
+  music,
+  musicVolume = 0.15,
 }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
@@ -82,6 +84,11 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
   return (
     <AbsoluteFill style={{ backgroundColor: "#111827", fontFamily: "Inter, 'Segoe UI', sans-serif" }}>
       {voiceAudio && !scenes?.length ? <Audio src={resolveSrc(voiceAudio)} /> : null}
+      {music ? (
+        <Loop durationInFrames={Math.max(1, Math.round(total * fps))}>
+          <Audio src={resolveSrc(music)} volume={musicVolume} loop />
+        </Loop>
+      ) : null}
 
       {timeline.map((s, i) => {
         const template = (s.template ?? "classic") as SceneTemplate;
@@ -92,6 +99,7 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
             <Background scene={s} accent={brand.accent} color={brand.color} setting={backdrop} />
             {s.audio ? <Audio src={resolveSrc(s.audio)} /> : null}
             <Layout scene={s} productName={productName} productImage={productImage ?? ""} price={price} brand={brand} ctaText={ctaText} words={s.words} friend={friendProps} tipNo={tipNo} />
+            {s.stickers?.length ? <Stickers items={s.stickers} /> : null}
           </Sequence>
         );
       })}

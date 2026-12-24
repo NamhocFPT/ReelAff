@@ -1,0 +1,309 @@
+"use client";
+
+import { Player, type PlayerRef } from "@remotion/player";
+import { ReviewNhanh } from "@video/templates/ReviewNhanh/ReviewNhanh";
+import { dimensions, durationInFrames, FPS, sceneTimeline } from "@video/templates/ReviewNhanh/schema";
+import { ArrowLeft, Download, Film, Keyboard, Pause, Play } from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import { Button } from "@/components/ui/Card";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { LoadError, PageSkeleton } from "@/components/ui/PageState";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { useToast } from "@/components/ui/Toast";
+import { BackgroundPicker } from "@/features/storyboard/BackgroundPicker";
+import { isBusy } from "@/features/storyboard/labels";
+import { api, ApiError } from "@/lib/api";
+import type { SceneEdit, Storyboard } from "@/lib/types";
+import { useApi } from "@/lib/useApi";
+
+import { Inspector } from "./Inspector";
+import { applyDrafts, type SceneDraft, withOrigin } from "./props";
+import { type Clip, Timeline } from "./Timeline";
+
+const typing = (el: EventTarget | null) => el instanceof HTMLElement && (["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || el.isContentEditable);
+
+/** Trình chỉnh sửa video: xem trước (Remotion Player) + dòng thời gian + bảng chỉnh cảnh. */
+export function EditorView({ videoId, pollMs = 3000 }: { videoId: number; pollMs?: number }) {
+  const toast = useToast();
+  const sb = useApi(() => api.storyboard(videoId), [videoId]);
+  const [rev, setRev] = useState(0);
+  const pr = useApi(() => api.editorProps(videoId), [videoId, rev]);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [drafts, setDrafts] = useState<Record<number, SceneDraft>>({});
+  const [pending, setPending] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const playerRef = useRef<PlayerRef>(null);
+
+  const data = sb.data;
+  const scenes = useMemo(() => data?.scenes ?? [], [data]);
+  const sel = scenes.find((s) => s.id === selected) ?? scenes[0];
+  const index = sel ? scenes.indexOf(sel) : -1;
+  const video = data?.video;
+  const working = !!video && (video.status === "rendering" || !!video.rebuild_pending || scenes.some((s) => isBusy(s.status)));
+  const locked = working || pending || !!(video && !["draft", "failed", "pending_review", "rejected"].includes(video.status));
+
+  const apply = useCallback(
+    (d: Storyboard) => {
+      sb.setData(() => d);
+      setRev((r) => r + 1);
+    },
+    [sb],
+  );
+
+  // Đang tạo lại / dựng: hỏi lại tiến độ, xong thì tải lại khung xem trước.
+  useEffect(() => {
+    if (!working) return;
+    const t = setInterval(() => {
+      api.storyboard(videoId).then((d) => {
+        const still = d.video.status === "rendering" || d.video.rebuild_pending || d.scenes.some((s) => isBusy(s.status));
+        sb.setData(() => d);
+        if (!still) {
+          setRev((r) => r + 1);
+          if (d.video.status === "pending_review") toast({ kind: "success", title: "Đã dựng lại video", body: "Video về Chờ duyệt, xem lại rồi duyệt trong Hàng đợi đăng." });
+        }
+      }, () => undefined);
+    }, pollMs);
+    return () => clearInterval(t);
+  }, [working, videoId, pollMs, sb, toast]);
+
+  const run = useCallback(
+    async (fn: () => Promise<Storyboard>, success?: string) => {
+      setPending(true);
+      try {
+        apply(await fn());
+        if (success) toast({ kind: "success", title: success });
+        return true;
+      } catch (e) {
+        toast({ kind: "error", title: e instanceof ApiError ? e.message : "Có lỗi xảy ra" });
+        if (e instanceof ApiError && e.status === 409) void sb.reload();
+        return false;
+      } finally {
+        setPending(false);
+      }
+    },
+    [apply, toast, sb],
+  );
+
+  const save = useCallback(
+    async (id: number, edit: SceneEdit) => {
+      const ok = await run(() => api.updateScene(id, edit));
+      if (ok)
+        setDrafts((d) => {
+          const rest = { ...d };
+          delete rest[id];
+          return rest;
+        });
+    },
+    [run],
+  );
+
+  const ids = useMemo(() => scenes.map((s) => s.id), [scenes]);
+  const live = useMemo(() => {
+    if (!pr.data || typeof window === "undefined") return null;
+    // Props có thể cũ hơn danh sách cảnh vài trăm ms sau khi đổi thứ tự: chỉ ghép nháp khi khớp số cảnh.
+    const p = withOrigin(pr.data, window.location.origin);
+    return p.scenes?.length === ids.length ? applyDrafts(p, ids, drafts) : p;
+  }, [pr.data, ids, drafts]);
+
+  const clips: Clip[] = useMemo(() => {
+    if (!live?.scenes || live.scenes.length !== scenes.length) return scenes.map((s, i, a) => ({ scene: s, start: a.slice(0, i).reduce((t, x) => t + x.effective_duration, 0), duration: s.effective_duration }));
+    return sceneTimeline(live.scenes).map((t, i) => ({ scene: scenes[i], start: t.start, duration: t.end - t.start }));
+  }, [live, scenes]);
+
+  const select = useCallback(
+    (id: number) => {
+      setSelected(id);
+      const c = clips.find((x) => x.scene.id === id);
+      if (c) playerRef.current?.seekTo(Math.round(c.start * FPS) + 1);
+    },
+    [clips],
+  );
+
+  const action = useCallback(
+    async (a: "duplicate" | "split" | "merge" | "delete" | "left" | "right" | "clear-bg") => {
+      if (!sel || !video) return;
+      if (a === "delete") return setConfirmDelete(true);
+      if (a === "left" || a === "right") {
+        const next = [...ids];
+        const j = index + (a === "left" ? -1 : 1);
+        [next[index], next[j]] = [next[j], next[index]];
+        return void run(() => api.reorderScenes(video.id, next));
+      }
+      const fns = {
+        duplicate: () => api.duplicateScene(sel.id),
+        split: () => api.splitScene(sel.id),
+        merge: () => api.mergeNext(sel.id),
+        "clear-bg": () => api.clearBackground(sel.id),
+      } as const;
+      const label = { duplicate: "Đã nhân bản cảnh", split: "Đã tách đôi cảnh", merge: "Đã gộp với cảnh sau", "clear-bg": "Đã bỏ cảnh nền" }[a];
+      await run(fns[a], label);
+      if (a === "duplicate" && sel) setSelected(null);
+    },
+    [sel, video, ids, index, run],
+  );
+
+  // Phím tắt
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (typing(e.target) || picking || confirmDelete) return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        playerRef.current?.toggle();
+      } else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.altKey && index >= 0) {
+        const j = index + (e.key === "ArrowLeft" ? -1 : 1);
+        if (scenes[j]) select(scenes[j].id);
+      } else if (e.key.toLowerCase() === "d" && (e.ctrlKey || e.metaKey) && !locked) {
+        e.preventDefault();
+        void action("duplicate");
+      } else if (e.key === "Delete" && !locked && scenes.length > 1) {
+        setConfirmDelete(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [index, scenes, select, action, locked, picking, confirmDelete]);
+
+  useEffect(() => {
+    const p = playerRef.current;
+    if (!p) return;
+    const on = () => setPlaying(true);
+    const off = () => setPlaying(false);
+    p.addEventListener("play", on);
+    p.addEventListener("pause", off);
+    p.addEventListener("ended", off);
+    return () => {
+      p.removeEventListener("play", on);
+      p.removeEventListener("pause", off);
+      p.removeEventListener("ended", off);
+    };
+  }, [live]);
+
+  if (sb.error) return <LoadError error={sb.error} onRetry={sb.reload} />;
+  if (!data || !video) return <PageSkeleton />;
+
+  const { width, height } = dimensions(video.aspect);
+  const changed = !(video.status === "pending_review" && video.render_url);
+  const done = scenes.filter((s) => s.status === "done").length;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <Link href={`/videos/${video.id}`} className="inline-flex items-center gap-1 text-sm text-muted hover:text-text">
+          <ArrowLeft size={14} /> Phân cảnh
+        </Link>
+        <h2 className="min-w-0 flex-1 truncate text-lg font-semibold">{video.title}</h2>
+        <StatusBadge status={video.status} />
+        {video.render_url && video.status === "pending_review" && (
+          <a href={video.download_url ?? video.render_url} className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-4 py-2 text-sm hover:brightness-125">
+            <Download size={14} /> Tải video
+          </a>
+        )}
+        <Button variant="primary" disabled={locked || !changed} onClick={() => void run(() => api.rebuild(video.id), "Đang dựng lại: chỉ tạo lại cảnh đã đổi")}>
+          <Film size={16} /> Lưu &amp; dựng lại
+        </Button>
+      </div>
+
+      {working && (
+        <p role="status" className="rounded-2xl bg-amber/10 px-4 py-3 text-sm">
+          {video.status === "rendering" ? "Remotion đang dựng video cuối…" : `Đang tạo lại cảnh đã đổi (${done}/${scenes.length} cảnh xong), xong sẽ tự dựng video. Cảnh không đổi giữ nguyên.`}
+        </p>
+      )}
+      {!working && changed && video.status === "draft" && (
+        <p className="rounded-2xl bg-primary/10 px-4 py-3 text-sm">Có thay đổi chưa dựng. Bấm “Lưu &amp; dựng lại” khi sửa xong — video về Chờ duyệt, không tự đăng.</p>
+      )}
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(260px,380px)_1fr]">
+        <div className="space-y-2 lg:sticky lg:top-4 lg:self-start">
+          <div className="mx-auto w-full max-w-[380px] overflow-hidden rounded-3xl bg-black" data-testid="editor-player">
+            {live ? (
+              <Player
+                ref={playerRef}
+                component={ReviewNhanh}
+                inputProps={live}
+                durationInFrames={Math.max(1, durationInFrames(live))}
+                fps={FPS}
+                compositionWidth={width}
+                compositionHeight={height}
+                style={{ width: "100%", aspectRatio: `${width} / ${height}` }}
+                controls
+                acknowledgeRemotionLicense
+              />
+            ) : (
+              <div className="flex items-center justify-center text-sm text-muted" style={{ aspectRatio: `${width} / ${height}` }}>
+                Đang tải xem trước…
+              </div>
+            )}
+          </div>
+          <div className="flex items-center justify-center gap-3 text-xs text-muted">
+            <button type="button" onClick={() => playerRef.current?.toggle()} className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-3 py-1 text-text">
+              {playing ? <Pause size={12} /> : <Play size={12} />} {playing ? "Dừng" : "Phát"}
+            </button>
+            <span className="inline-flex items-center gap-1">
+              <Keyboard size={12} /> Space phát/dừng · ←/→ chọn cảnh · Ctrl+D nhân bản · Delete xoá
+            </span>
+          </div>
+        </div>
+
+        {sel && (
+          <Inspector
+            key={sel.id}
+            scene={sel}
+            index={index}
+            count={scenes.length}
+            draft={drafts[sel.id] ?? {}}
+            templates={data.templates}
+            disabled={locked}
+            onDraft={(d) => setDrafts((all) => ({ ...all, [sel.id]: d }))}
+            onSave={(edit) => void save(sel.id, edit)}
+            onAction={(a) => void action(a)}
+            onPickBackground={() => setPicking(true)}
+          />
+        )}
+      </div>
+
+      <Timeline
+        clips={clips}
+        selectedId={sel?.id ?? null}
+        onSelect={select}
+        onReorder={(next) => void run(() => api.reorderScenes(video.id, next), "Đã đổi thứ tự cảnh")}
+        playerRef={playerRef}
+        disabled={locked}
+        music={{
+          name: video.music_name ?? "",
+          volume: video.music_volume ?? 0.15,
+          onUpload: (f) => void run(() => api.uploadMusic(video.id, f), "Đã thêm nhạc nền"),
+          onVolume: (v) => void run(() => api.setMusicVolume(video.id, v)),
+          onRemove: () => void run(() => api.deleteMusic(video.id), "Đã bỏ nhạc nền"),
+        }}
+      />
+
+      {picking && sel && (
+        <BackgroundPicker
+          sceneId={sel.id}
+          onClose={() => setPicking(false)}
+          onPick={async (item, query) => {
+            if (await run(() => api.pickBackground(sel.id, item, query), "Đã đặt cảnh nền")) setPicking(false);
+          }}
+        />
+      )}
+      <ConfirmDialog
+        open={confirmDelete}
+        title={`Xoá cảnh ${index + 1}?`}
+        confirmLabel="Xoá cảnh"
+        danger
+        busy={pending}
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => {
+          setConfirmDelete(false);
+          if (sel) void run(() => api.deleteScene(sel.id), "Đã xoá cảnh").then(() => setSelected(null));
+        }}
+      >
+        Lời đọc, giọng và nhãn dán của cảnh này sẽ mất. Các cảnh khác giữ nguyên.
+      </ConfirmDialog>
+    </div>
+  );
+}

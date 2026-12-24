@@ -290,10 +290,15 @@ const Classic: React.FC<LayoutProps> = ({ scene, brand, productImage, words }) =
 
 // ---------- Mẫu cảnh không cần sản phẩm (video nội dung tự do) ----------
 
-/** Câu ngắn thì hiện nguyên câu (bỏ "…" cụt), dài thì dùng chữ trên màn hình. */
-const shortLine = (scene: TimedScene, max = 42) => {
+/**
+ * Chữ chính của cảnh: chữ trên màn hình người dùng tự viết thắng; chữ tự cắt từ lời đọc ("…" cụt)
+ * thì hiện nguyên câu nếu đủ ngắn.
+ */
+export const shortLine = (scene: Pick<TimedScene, "narration" | "caption">, max = 42) => {
   const full = scene.narration.trim();
-  return full && full.length <= max ? full : scene.caption || full;
+  const cap = (scene.caption ?? "").trim();
+  if (cap && !cap.endsWith("…")) return cap;
+  return full && full.length <= max ? full : cap || full;
 };
 
 /** Chân nhân vật ở các mẫu nội dung tự do: đủ cao để phụ đề 3 dòng không đè lên. */
@@ -450,3 +455,41 @@ export const LAYOUTS: Record<SceneTemplate, React.FC<LayoutProps>> = {
 
 /** Mẫu cảnh có tự hiện tiêu đề không (để ReviewNhanh không vẽ tiêu đề lần nữa). */
 export const hasOwnTitle = (template: SceneTemplate) => template !== "classic";
+
+
+/** Nhãn dán (chữ / emoji) người dùng thêm trong trình chỉnh sửa; bật lên nhẹ khi vào cảnh. */
+export const Stickers: React.FC<{ items: { text: string; x?: number; y?: number; size?: number }[] }> = ({ items }) => {
+  const frame = useCurrentFrame();
+  const { fps, width, height } = useVideoConfig();
+  const u = Math.min(width, height) / 1080;
+  return (
+    <AbsoluteFill style={{ pointerEvents: "none" }}>
+      {items.map((it, i) => {
+        const pop = spring({ frame: frame - i * 4, fps, config: { damping: 11 } });
+        const size = it.size ?? 1;
+        return (
+          <div
+            key={i}
+            data-testid="sticker"
+            style={{
+              position: "absolute",
+              left: `${it.x ?? 50}%`,
+              top: `${it.y ?? 30}%`,
+              transform: `translate(-50%, -50%) scale(${pop}) rotate(${i % 2 ? 4 : -4}deg)`,
+              padding: `${14 * u * size}px ${26 * u * size}px`,
+              borderRadius: 28 * u * size,
+              background: "rgba(255,255,255,0.94)",
+              color: "#111",
+              fontWeight: 900,
+              fontSize: 54 * u * size,
+              whiteSpace: "nowrap",
+              boxShadow: "0 12px 30px rgba(0,0,0,0.35)",
+            }}
+          >
+            {it.text}
+          </div>
+        );
+      })}
+    </AbsoluteFill>
+  );
+};

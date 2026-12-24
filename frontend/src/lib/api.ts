@@ -2,6 +2,7 @@
  * API client. Mọi trang chỉ gọi qua đây — không fetch trực tiếp trong component.
  * Gọi đường dẫn tương đối /api/* (Next chuyển tiếp sang backend), cookie phiên tự đi kèm.
  */
+import type { ReviewNhanhProps } from "@video/templates/ReviewNhanh/schema";
 import type {
   AiChoice,
   AiSettings,
@@ -327,6 +328,16 @@ export const api = {
   deleteScene: (id: number) => request<Storyboard>("DELETE", `/api/scenes/${id}`),
   reorderScenes: (videoId: number, scene_ids: number[]) =>
     request<Storyboard>("POST", `/api/videos/${videoId}/reorder`, { scene_ids }),
+  duplicateScene: (id: number) => request<Storyboard>("POST", `/api/scenes/${id}/duplicate`),
+  editorProps: (videoId: number) => request<ReviewNhanhProps>("GET", `/api/videos/${videoId}/editor-props`),
+  uploadMusic: (videoId: number, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return requestForm<Storyboard>(`/api/videos/${videoId}/music`, form);
+  },
+  setMusicVolume: (videoId: number, volume: number) => request<Storyboard>("PATCH", `/api/videos/${videoId}/music`, { volume }),
+  deleteMusic: (videoId: number) => request<Storyboard>("DELETE", `/api/videos/${videoId}/music`),
+  rebuild: (videoId: number) => request<Storyboard>("POST", `/api/videos/${videoId}/rebuild`),
   splitScene: (id: number) => request<Storyboard>("POST", `/api/scenes/${id}/split`),
   mergeNext: (id: number) => request<Storyboard>("POST", `/api/scenes/${id}/merge-next`),
   approveAll: (videoId: number) => request<Storyboard>("POST", `/api/videos/${videoId}/approve-all`),

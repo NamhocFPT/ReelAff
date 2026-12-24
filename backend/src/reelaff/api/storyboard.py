@@ -51,6 +51,7 @@ from reelaff.storyboard.pipeline import (
     ordered_scenes,
     queue_scene,
     scene_bullets,
+    scene_stickers,
     transition,
 )
 from reelaff.storyboard.split import (
@@ -123,6 +124,13 @@ class ResplitIn(BaseModel):
     script: str = Field(min_length=20, max_length=4000)
 
 
+class StickerIn(BaseModel):
+    text: str = Field(min_length=1, max_length=40)
+    x: float = Field(default=50, ge=0, le=100)
+    y: float = Field(default=30, ge=0, le=100)
+    size: float = Field(default=1, ge=0.5, le=3)
+
+
 class SceneIn(BaseModel):
     narration: str | None = Field(default=None, max_length=400)
     caption: str | None = Field(default=None, max_length=80)
@@ -135,6 +143,7 @@ class SceneIn(BaseModel):
     pose: MascotPose | None = None
     bullets: list[str] | None = Field(default=None, max_length=3)
     speaker: str | None = Field(default=None, pattern="^(mascot|friend)$")
+    stickers: list[StickerIn] | None = Field(default=None, max_length=4)
     approved: bool | None = None
 
     @field_validator("bullets")
@@ -321,6 +330,7 @@ def scene_out(s: Scene, session: Session | None = None) -> dict:
         "pose": s.pose or DEFAULT_POSE[s.template],
         "pose_is_default": s.pose is None,
         "bullets": scene_bullets(s),
+        "stickers": scene_stickers(s),
         "speaker": s.speaker,
         "background": background_out(session, s),
         "effective_duration": effective_duration(s),
@@ -408,6 +418,10 @@ def storyboard_out(session: Session, video: Video, product: Product | None) -> d
             "render_url": media_url(video.id, video.render_path),
             "download_url": download_url(video),
             "render_error": video.render_error,
+            "music_name": video.music_name if video.music_path else "",
+            "music_url": media_url(video.id, video.music_path),
+            "music_volume": video.music_volume,
+            "rebuild_pending": video.rebuild_pending,
         },
         "scenes": [scene_out(s, session) for s in scenes],
         "summary": summarize(scenes),
@@ -653,6 +667,8 @@ def update_scene(
             )
     if "bullets" in changes:
         changes["bullets_json"] = json.dumps(changes.pop("bullets") or [], ensure_ascii=False)
+    if "stickers" in changes:
+        changes["stickers_json"] = json.dumps(changes.pop("stickers") or [], ensure_ascii=False)
     # Đổi lời đọc -> tạo lại giọng; chỉ đổi phần hình -> giữ giọng, dựng lại ảnh xem trước.
     visual_fields = {
         "caption",
@@ -664,6 +680,7 @@ def update_scene(
         "template",
         "pose",
         "bullets_json",
+        "stickers_json",
     }
     changed = {k for k in changes if k != "approved" and changes[k] != getattr(scene, k)}
     if "narration" in changed or "speaker" in changed:  # lời / người nói đổi -> đọc lại

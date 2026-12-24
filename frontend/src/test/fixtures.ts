@@ -114,6 +114,7 @@ export const scene = (id: number, over: Partial<import("@/lib/types").Scene> = {
   bullets: [],
   speaker: "mascot",
   background: null,
+  stickers: [],
   ...over,
 });
 

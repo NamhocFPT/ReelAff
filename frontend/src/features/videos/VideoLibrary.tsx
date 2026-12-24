@@ -107,6 +107,9 @@ function VideoCard({
           <Link href={`/videos/${v.id}`} className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary hover:text-on-accent">
             Mở tiến trình
           </Link>
+          <Link href={`/videos/${v.id}/edit`} className={pill} aria-label={`Chỉnh sửa ${v.title}`}>
+            Chỉnh sửa
+          </Link>
           <div className="flex flex-wrap items-center gap-1.5">
             {v.download_url && (
               <a href={v.download_url} download className={pill} aria-label={`Tải ${v.title}`}>

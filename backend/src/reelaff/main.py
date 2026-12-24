@@ -20,6 +20,7 @@ from reelaff.api import (
     catalog,
     characters,
     content,
+    editor,
     ideas,
     integrations,
     queue,
@@ -134,12 +135,14 @@ def default_ideator_factory(settings: Settings):
 def worker_loop(engine, deps: PipelineDeps, stop: threading.Event) -> None:
     """Một worker chạy nền cùng backend: lần lượt tạo từng cảnh / ghép video / tự động tạo video."""
     from reelaff.auto import advance_runs
+    from reelaff.rebuild import advance_rebuilds
 
     while not stop.is_set():
         try:
             with Session(engine) as session:
                 did = process_next(session, deps)
                 did = bool(advance_runs(session)) or did
+                did = bool(advance_rebuilds(session)) or did
         except Exception:  # noqa: BLE001 — worker không được chết vì một job lỗi
             log.exception("Lỗi worker")
             did = False
@@ -253,6 +256,7 @@ def create_app(
         queue,
         characters,
         auto,
+        editor,
     ):
         app.include_router(module.router)
     return app
