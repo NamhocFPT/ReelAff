@@ -167,3 +167,14 @@ def test_saving_auth_key_format_is_accepted(auth_client, gemini_box):
     assert res.status_code == 200, res.text
     body = res.json()
     assert body["saved"] and fake_key not in res.text
+
+
+def test_gemini_503_retries_then_uses_fallback_and_check_saves_key():
+    llm, models = gemini(ApiErr(503), ApiErr(503), GOOD)
+    assert llm.parse("s", "p", Out).hook  # thử lại rồi thành công
+    llm, _ = gemini(*[ApiErr(503)] * 30)
+    with pytest.raises(AIError, match="quá tải"):
+        llm.parse("s", "p", Out)
+    llm, _ = gemini(None, ApiErr(503, message="high demand"), None, ApiErr(503))
+    r = check_gemini(llm)
+    assert r.ok and r.status == "warning" and r.code == "overloaded"

@@ -174,6 +174,17 @@ class GeminiLLM:
                 if code == 404 and self.fallback_model and model != self.fallback_model:
                     model = self.fallback_model
                     continue
+                if code is not None and code >= 500:
+                    # quá tải tạm thời: đợi ngắn rồi thử lại, sau đó đổi sang model dự phòng
+                    delay = min(5.0, 2.0 * (1 + waited / 2))
+                    if waited + delay <= self.max_wait:
+                        self.sleep(delay)
+                        waited += delay
+                        continue
+                    if self.fallback_model and model != self.fallback_model:
+                        model = self.fallback_model
+                        waited = 0.0
+                        continue
                 raise AIError(explain_gemini(e)) from e
         raise AIError(f"Gemini trả JSON không đúng mẫu sau {self.json_retries + 1} lần: {last}")
 
@@ -211,7 +222,7 @@ def explain_gemini(e: Exception) -> str:
     if code == 404:
         return f"Không tìm thấy model Gemini ({msg})."
     if code and code >= 500:
-        return "Máy chủ Gemini đang lỗi tạm thời, thử lại sau ít phút."
+        return "Gemini đang quá tải (lỗi tạm thời của Google), thử lại sau ít phút."
     if code is None and "connect" in msg.lower():
         return "Không kết nối được tới Gemini (mạng / proxy)."
     return f"Gemini lỗi: {msg}"

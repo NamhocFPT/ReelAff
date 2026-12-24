@@ -357,9 +357,12 @@ def check_gemini(llm) -> CheckResult:
             break
         except Exception as e:  # noqa: BLE001 — dịch lỗi SDK bên dưới
             last = e
-            if getattr(e, "code", None) == 404:
+            code = getattr(e, "code", None)
+            if code == 404:
                 found = None
                 continue
+            if isinstance(code, int) and code >= 500:
+                continue  # model đang quá tải: thử model dự phòng
             break
     if working_name is None:
         e = last
@@ -419,6 +422,18 @@ def check_gemini(llm) -> CheckResult:
                 "Khoá hợp lệ nhưng không dùng được model Gemini đã cấu hình",
                 f"Đổi GEMINI_MODEL trong .env (đang là {llm.model}).",
                 "model_not_found",
+                raw,
+                _ms(start),
+            )
+        if isinstance(code, int) and code >= 500:
+            # Google đã nhận khoá (lỗi xác thực là 401/403); chỉ là model đang quá tải
+            return CheckResult(
+                True,
+                "warning",
+                "Khoá Gemini hợp lệ nhưng Gemini đang quá tải",
+                "Google báo model đang quá tải (thường chỉ vài phút). Khoá đã được lưu; "
+                "ReelAff sẽ tự thử lại và chuyển sang model dự phòng khi viết nội dung.",
+                "overloaded",
                 raw,
                 _ms(start),
             )
