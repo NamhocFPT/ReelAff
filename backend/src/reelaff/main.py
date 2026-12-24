@@ -28,6 +28,7 @@ from reelaff.api import (
     shopee,
     stock,
     storyboard,
+    writer,
 )
 from reelaff.api.deps import AppContext
 from reelaff.auto import process_auto_job, recover_runs
@@ -257,6 +258,7 @@ def create_app(
         characters,
         auto,
         editor,
+        writer,
     ):
         app.include_router(module.router)
     return app

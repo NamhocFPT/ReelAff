@@ -12,6 +12,7 @@ import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Feedback";
 import { LoadError, PageSkeleton } from "@/components/ui/PageState";
 import { AiSourceBanner } from "@/features/ideas/AiSourceBanner";
+import { MainContentWriter } from "@/features/ideas/MainContentWriter";
 import { findSlots, removeSlots } from "@/features/ideas/slots";
 import { SETTING_COLORS } from "@/features/storyboard/labels";
 import { api } from "@/lib/api";
@@ -247,6 +248,14 @@ export function FreeVideoForm() {
         className="animate-fade-up"
       >
         <form onSubmit={onSubmit} className="space-y-4">
+          <MainContentWriter
+            topic={topic}
+            ideaId={idea?.id}
+            onUse={(v) => {
+              setScript(v.script);
+              setCaption(v.caption);
+            }}
+          />
           {scripts && (
             <div className="space-y-2">
               {!ideas && <AiSourceBanner source={scripts.source} error={scripts.ai_error} />}

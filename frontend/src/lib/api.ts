@@ -5,6 +5,9 @@
 import type { ReviewNhanhProps } from "@video/templates/ReviewNhanh/schema";
 import type {
   AiChoice,
+  ContentLength,
+  ContentSection,
+  MainContent,
   AiSettings,
   AutoBatch,
   AutoInput,
@@ -224,6 +227,18 @@ export const api = {
     request<ScriptsResult>("POST", "/api/topics/script-suggestions", { topic, pillar, use_friend: useFriend }),
   suggestScripts: (productId: number, pillar: string) =>
     request<ScriptsResult>("POST", `/api/products/${productId}/script-suggestions`, { pillar }),
+  writeMain: (b: { product_id?: number; topic?: string; idea_id?: number; notes?: string; length: ContentLength }) =>
+    request<MainContent>("POST", "/api/writer/main", b),
+  rewriteMain: (b: {
+    product_id?: number;
+    topic?: string;
+    notes?: string;
+    length: ContentLength;
+    content: MainContent;
+    section: ContentSection;
+    index?: number;
+    variant?: number;
+  }) => request<MainContent>("POST", "/api/writer/rewrite", b),
   postDraft: (videoId: number) => request<PostDraft>("GET", `/api/videos/${videoId}/post-draft`),
   videos: () => request<Video[]>("GET", "/api/videos"),
   approveVideo: (id: number, note?: string) => request<Video>("POST", `/api/videos/${id}/approve`, { note }),

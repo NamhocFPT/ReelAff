@@ -13,6 +13,7 @@ import { api } from "@/lib/api";
 import type { AutoInput, AutoRun, AutoStage, Product, ScriptsResult } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
+import { LengthSelect } from "./LengthSelect";
 import { StockModeSelect } from "./StockModeSelect";
 
 const fieldCls = "w-full rounded-2xl bg-surface-2 px-4 py-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary";
@@ -95,6 +96,18 @@ export function RunProgress({ run, onChange }: { run: AutoRun; onChange: (r: Aut
       )}
       {run.script && (
         <div className="space-y-1.5 rounded-2xl bg-surface-2/60 p-3 text-sm">
+          {run.main_points && run.main_points.length > 0 && (
+            <>
+              <p className="text-xs font-semibold text-muted">Ý chính ({run.main_points.length})</p>
+              <ol className="list-decimal space-y-0.5 pl-5" aria-label="Ý chính">
+                {run.main_points.map((p, i) => (
+                  <li key={i}>
+                    <b>{p.title}</b>: {p.detail}
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
           <p className="text-xs font-semibold text-muted">Nội dung kịch bản đã tạo</p>
           <p className="whitespace-pre-line text-sm leading-relaxed">{run.script}</p>
         </div>
@@ -142,7 +155,7 @@ function StartForm({ productId, onStarted }: { productId?: number; onStarted: (r
   const series = useApi(api.series);
   const ai = useApi(api.aiSettings);
   const [mode, setMode] = useState<"product" | "topic">("product");
-  const [form, setForm] = useState<AutoInput>({ product_id: productId ?? null, topic: "", series_id: null, host_id: null, guest_id: null, pillar: "", stock_mode: "auto" });
+  const [form, setForm] = useState<AutoInput>({ product_id: productId ?? null, topic: "", series_id: null, host_id: null, guest_id: null, pillar: "", stock_mode: "auto", length: "medium" });
   const [preview, setPreview] = useState<ScriptsResult | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -291,6 +304,7 @@ function StartForm({ productId, onStarted }: { productId?: number; onStarted: (r
             </select>
           </label>
           <StockModeSelect value={form.stock_mode} onChange={(v) => setForm({ ...form, stock_mode: v })} inherit={form.series_id ? "Theo chuỗi" : undefined} />
+          <LengthSelect value={form.length ?? "medium"} onChange={(v) => setForm({ ...form, length: v })} />
           <label className="block space-y-2">
             <span className="text-sm text-muted">Chủ đề nội dung (tuỳ chọn)</span>
             <input aria-label="Chủ đề nội dung" className={fieldCls} maxLength={40} value={form.pillar} onChange={(e) => setForm({ ...form, pillar: e.target.value })} placeholder="Ví dụ: Vẹt soi giá" />

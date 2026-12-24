@@ -1,0 +1,444 @@
+"""Viết nội dung chính: mở đầu, 3–5 ý chính có chi tiết, ví dụ, mẹo / so sánh, kêu gọi,
+lời đọc chia theo cảnh, caption + bình luận đầu tiên.
+
+Dùng AI (Gemini / Claude) khi có khoá; không có khoá -> mẫu dự phòng điền từ dữ liệu thật của
+sản phẩm và ghi chú của người dùng. Luật giữ nguyên ở mọi nguồn:
+- Sản phẩm: chỉ dùng thông tin có trong dữ liệu / ghi chú; trải nghiệm -> [ĐIỀN TRẢI NGHIỆM THẬT];
+  thông số chưa có nguồn -> [KIỂM TRA THÔNG TIN]. Link chỉ ở bình luận đầu tiên + dòng công khai.
+- Chủ đề tự do: kiến thức phổ thông an toàn, không bịa số liệu, không link / kêu gọi mua.
+- Chế độ tự động: không xưng đã dùng, bỏ khẳng định chưa kiểm chứng (giống auto_script).
+"""
+
+import re
+from dataclasses import asdict, dataclass, field
+
+from pydantic import BaseModel, Field
+
+from reelaff.freeform import CHECK_LABEL, soft_cta
+from reelaff.ideas.content import SLOT, SLOT_LABEL, hashtag, make_slot, scrub
+from reelaff.ideas.ideator import GUARDRAILS, product_facts
+from reelaff.ideas.persona import Persona
+from reelaff.ideas.templates import price_text, short_name
+from reelaff.ideas.topics import TOPIC_GUARDRAILS
+from reelaff.storyboard.split import DISCLOSURE
+
+# độ dài -> (giây, số ý chính, số câu lời đọc tối đa, số từ mỗi câu)
+LENGTHS: dict[str, tuple[int, int, int, int]] = {
+    "short": (20, 3, 6, 14),
+    "medium": (40, 4, 8, 18),
+    "long": (60, 5, 8, 24),
+}
+LENGTH_LABEL = {"short": "Ngắn ~20 giây", "medium": "Vừa ~40 giây", "long": "Dài ~60 giây"}
+SECTIONS = ("hook", "points", "example", "tip", "cta", "narration", "caption")
+FALLBACK_NOTE = "Mẫu dự phòng – thêm khoá Gemini để AI viết hay hơn"
+_LINK_CTA = re.compile(r"bình luận|link|giỏ hàng|đặt mua|mua ngay", re.IGNORECASE)
+
+
+# ---------- Kết quả ----------
+
+
+@dataclass
+class Point:
+    title: str
+    detail: str
+
+
+@dataclass
+class MainContent:
+    hook: str
+    points: list[Point]
+    example: str
+    tip: str
+    cta: str
+    narration: list[str]
+    caption: str
+    hashtags: list[str] = field(default_factory=list)
+    first_comment: str = ""
+    disclosure: str = ""
+    source: str = "rules"
+    length: str = "medium"
+    mode: str = "manual"
+    note: str = ""
+
+    def out(self) -> dict:
+        d = asdict(self)
+        text = "\n".join(self.narration)
+        d["slots"] = [s for s in SLOT.findall(text)]
+        d["words"] = len(text.split())
+        d["seconds"] = round(len(text.split()) / 2.8)
+        d["length_label"] = LENGTH_LABEL[self.length]
+        d["script"] = text
+        return d
+
+
+# ---------- Schema cho AI ----------
+
+
+class PointOut(BaseModel):
+    title: str = Field(description="Tên ý chính, tối đa 8 từ")
+    detail: str = Field(description="Chi tiết cụ thể của ý: con số / đặc điểm / cách làm, 1–2 câu")
+
+
+class MainOut(BaseModel):
+    hook: str = Field(description="Câu mở đầu giữ chân người xem trong 3 giây, tối đa 14 từ")
+    points: list[PointOut] = Field(description="Các ý chính theo thứ tự")
+    example: str = Field(description="Ví dụ / tình huống sử dụng cụ thể, 1–2 câu")
+    tip: str = Field(description="Một mẹo hoặc so sánh hữu ích, 1–2 câu")
+    cta: str = Field(description="Câu kêu gọi cuối video")
+    narration: list[str] = Field(description="Lời đọc theo thứ tự, mỗi phần tử là lời của 1 cảnh")
+    caption: str = Field(description="Caption Facebook theo giọng kênh, 2–4 câu, không link")
+    hashtags: list[str] = Field(description="3–5 hashtag không dấu #")
+
+
+class SectionOut(BaseModel):
+    text: str = Field(default="", description="Nội dung mới cho phần được yêu cầu (nếu là chữ)")
+    points: list[PointOut] = Field(default_factory=list, description="Ý chính mới (nếu là ý)")
+    narration: list[str] = Field(default_factory=list, description="Lời đọc mới (nếu là lời đọc)")
+
+
+# ---------- Prompt ----------
+
+
+def _shape(length: str) -> str:
+    secs, n_points, n_lines, words = LENGTHS[length]
+    return (
+        f"Độ dài video khoảng {secs} giây. Viết đúng {n_points} ý chính. "
+        f"Lời đọc gồm {max(4, n_lines - 1)}–{n_lines} câu (mỗi câu là 1 cảnh, tối đa {words} từ), "
+        "đi theo thứ tự: mở đầu -> từng ý chính có chi tiết -> ví dụ -> mẹo/so sánh -> kêu gọi."
+    )
+
+
+def _system(persona: Persona, product, mode: str) -> str:
+    rules = GUARDRAILS if product is not None else TOPIC_GUARDRAILS
+    auto = (
+        "\n- CHẾ ĐỘ TỰ ĐỘNG: không xưng đã dùng / đã thử, không để chỗ trống trong ngoặc vuông; "
+        "câu nào cần trải nghiệm thật thì đổi thành câu trung tính hoặc câu hỏi cho người xem."
+        if mode == "auto"
+        else ""
+    )
+    return (
+        "Bạn là biên kịch video ngắn (Reels) cho Fanpage tiếng Việt. Viết NỘI DUNG CHÍNH đầy đủ, "
+        "có giá trị thật cho người xem — không chỉ tiêu đề.\n\n"
+        f"Hồ sơ kênh:\n{persona.describe()}\n\n{rules}{auto}"
+    )
+
+
+def _subject(product, topic: str, notes: str, idea: str) -> str:
+    rows = [f"Dữ liệu sản phẩm:\n{product_facts(product)}"] if product else [f"Chủ đề: {topic}"]
+    if idea:
+        rows.append(f"Ý tưởng / góc tiếp cận đã chọn: {idea}")
+    if notes.strip():
+        rows.append(
+            "Ghi chú của chủ kênh (thông tin thật, ưu tiên dùng; trải nghiệm trong ghi chú "
+            f"được phép nói):\n{notes.strip()}"
+        )
+    return "\n\n".join(rows)
+
+
+# ---------- Hậu kiểm theo luật ----------
+
+
+def _clean(text: str, persona: Persona) -> str:
+    return scrub(str(text or ""), persona.avoid_words)
+
+
+def _narration(lines, persona: Persona, product, length: str, mode: str) -> list[str]:
+    max_lines = LENGTHS[length][2]
+    body = [_clean(x, persona) for x in lines]
+    body = [x for x in body if x]
+    if mode == "auto":
+        from reelaff.auto import auto_script
+
+        body = auto_script(body)
+    # Lời mời xem link chỉ ở câu cuối (sản phẩm); video tự do không nhắc link / mua
+    body = [x for x in body if not _LINK_CTA.search(x)]
+    if persona.opening and (not body or persona.opening.lower() not in body[0].lower()):
+        body.insert(0, persona.opening)
+    body = body[: max_lines - 1]
+    if product is not None:
+        closing = persona.closing if _LINK_CTA.search(persona.closing or "") else ""
+        body.append(closing or "Link ở bình luận đầu tiên nha!")
+    else:
+        body.append(soft_cta(persona.page_name))
+    return body
+
+
+def _finish(c: MainContent, persona: Persona, product) -> MainContent:
+    c.hook = _clean(c.hook, persona)
+    c.example = _clean(c.example, persona)
+    c.tip = _clean(c.tip, persona)
+    c.points = [
+        Point(_clean(p.title, persona), _clean(p.detail, persona))
+        for p in c.points
+        if _clean(p.title, persona) or _clean(p.detail, persona)
+    ][: LENGTHS[c.length][1]]
+    c.narration = _narration(c.narration, persona, product, c.length, c.mode)
+    c.cta = c.narration[-1]
+    c.hashtags = hashtag(c.hashtags)
+    cap = _clean(c.caption, persona)
+    cap = "\n".join(x for x in cap.splitlines() if not _LINK_CTA.search(x)).strip()
+    if product is not None:
+        c.disclosure = DISCLOSURE
+        link = product.aff_link or "[DÁN LINK TIẾP THỊ LIÊN KẾT]"
+        c.first_comment = f"👉 Link sản phẩm: {link}\n{DISCLOSURE}"
+        cap = f"{cap}\n\n{persona.closing}".strip() if cap else persona.closing
+    else:
+        cap = f"{cap}\n\n{soft_cta(persona.page_name)}".strip()
+    c.caption = cap[:900]
+    if c.mode == "auto":
+        from reelaff.auto import auto_line
+
+        c.example = auto_line(c.example) or ""
+        c.tip = auto_line(c.tip) or ""
+        c.points = [p for p in c.points if not SLOT.search(p.title + p.detail)]
+    return c
+
+
+# ---------- AI ----------
+
+
+def ai_main(
+    llm,
+    persona: Persona,
+    product=None,
+    topic: str = "",
+    notes: str = "",
+    length: str = "medium",
+    mode: str = "manual",
+    idea: str = "",
+) -> MainContent:
+    prompt = (
+        f"{_subject(product, topic, notes, idea)}\n\n{_shape(length)}\n"
+        "Mỗi ý chính phải có chi tiết cụ thể (lấy từ dữ liệu / ghi chú / kiến thức phổ thông an "
+        "toàn), không viết chung chung kiểu “rất tốt”, “rất tiện”."
+    )
+    out = llm.parse(_system(persona, product, mode), prompt, MainOut, effort="medium")
+    c = MainContent(
+        hook=out.hook,
+        points=[Point(p.title, p.detail) for p in out.points],
+        example=out.example,
+        tip=out.tip,
+        cta=out.cta,
+        narration=list(out.narration),
+        caption=out.caption,
+        hashtags=list(out.hashtags),
+        source=llm.provider,
+        length=length,
+        mode=mode,
+    )
+    return _finish(c, persona, product)
+
+
+def ai_rewrite(
+    llm,
+    persona: Persona,
+    content: MainContent,
+    section: str,
+    index: int | None,
+    product=None,
+    topic: str = "",
+    notes: str = "",
+) -> MainContent:
+    what = {
+        "hook": "câu mở đầu (trả về trong text)",
+        "points": "ý chính số " + str((index or 0) + 1) + " (trả về đúng 1 phần tử trong points)"
+        if index is not None
+        else "toàn bộ các ý chính (trả về trong points)",
+        "example": "ví dụ / tình huống sử dụng (trả về trong text)",
+        "tip": "mẹo / so sánh (trả về trong text)",
+        "cta": "câu kêu gọi cuối (trả về trong text)",
+        "narration": "toàn bộ lời đọc theo cảnh (trả về trong narration)",
+        "caption": "caption Facebook (trả về trong text)",
+    }[section]
+    current = "\n".join(
+        [
+            f"Mở đầu: {content.hook}",
+            *[f"Ý {i + 1}: {p.title} — {p.detail}" for i, p in enumerate(content.points)],
+            f"Ví dụ: {content.example}",
+            f"Mẹo/so sánh: {content.tip}",
+            f"Kêu gọi: {content.cta}",
+            "Lời đọc:",
+            *content.narration,
+        ]
+    )
+    prompt = (
+        f"{_subject(product, topic, notes, '')}\n\n{_shape(content.length)}\n\n"
+        f"Nội dung hiện tại:\n{current}\n\n"
+        f"Viết lại {what} theo cách khác, hay hơn, cụ thể hơn; giữ các phần khác thống nhất."
+    )
+    out = llm.parse(_system(persona, product, content.mode), prompt, SectionOut, effort="low")
+    c = MainContent(**{**asdict(content), "points": list(content.points)})
+    c.points = [Point(**p) if isinstance(p, dict) else p for p in c.points]
+    if section == "points":
+        new = [Point(p.title, p.detail) for p in out.points]
+        if index is not None and new and 0 <= index < len(c.points):
+            c.points[index] = new[0]
+        elif new:
+            c.points = new
+    elif section == "narration":
+        c.narration = list(out.narration) or c.narration
+    elif out.text.strip():
+        setattr(c, section, out.text.strip())
+        if section == "hook" and len(c.narration) > 1:
+            c.narration[1] = out.text.strip()
+        if section == "cta" and c.narration:
+            c.narration[-1] = out.text.strip()
+    c.source = llm.provider
+    return _finish(c, persona, product)
+
+
+# ---------- Mẫu dự phòng (không AI): điền từ dữ liệu thật ----------
+
+
+def _desc_points(product) -> list[str]:
+    parts = re.split(r"[\n;•]+|(?<=[.!?])\s+", product.description or "")
+    return [p.strip(" -–*.") for p in parts if len(p.strip(" -–*.")) >= 6]
+
+
+def _note_lines(notes: str) -> list[str]:
+    parts = re.split(r"[\n;•]+", notes or "")
+    return [p.strip(" -–*") for p in parts if len(p.strip(" -–*")) >= 4]
+
+
+def _title_of(text: str, words: int = 6) -> str:
+    w = re.split(r"[:,–-]", text, maxsplit=1)[0].split()
+    return " ".join(w[:words]) + ("…" if len(w) > words else "")
+
+
+_ORD = ("Thứ nhất", "Thứ hai", "Thứ ba", "Thứ tư", "Cuối cùng")
+
+
+def _point_line(i: int, p: Point) -> str:
+    """Một cảnh cho một ý: không lặp tên ý nếu chi tiết đã bắt đầu bằng nó."""
+    detail = p.detail.strip().rstrip(".")
+    lead = _ORD[min(i, len(_ORD) - 1)]
+    if not p.title or detail.lower().startswith(p.title.rstrip("…").lower()):
+        return f"{lead}, {detail[:1].lower()}{detail[1:]}."
+    return f"{lead}, {p.title.lower()}: {detail}."
+
+
+def rules_main(
+    persona: Persona,
+    product=None,
+    topic: str = "",
+    notes: str = "",
+    length: str = "medium",
+    mode: str = "manual",
+    idea: str = "",
+    variant: int = 0,
+) -> MainContent:
+    n_points = LENGTHS[length][1]
+    notes_l = _note_lines(notes)
+    hook_idea = idea.split(" — ")[0].strip()  # chỉ câu hook, góc tiếp cận không đọc thành lời
+    if product is not None:
+        name = short_name(product.name)
+        price = price_text(product.price)
+        facts: list[str] = _desc_points(product)
+        points = [Point(_title_of(f), f) for f in facts]
+        points += [Point(_title_of(n), n) for n in notes_l]
+        if price:
+            points.append(Point("Giá tham khảo", f"Giá đang hiển thị khoảng {price}, có thể đổi."))
+        if product.rating:
+            social = f"Đánh giá {product.rating:.1f} sao"
+            if product.sales:
+                social += f", đã bán hơn {product.sales:,}".replace(",", ".")
+            points.append(Point("Người mua đánh giá", social + " (số liệu trên sàn)."))
+        if not points:
+            points.append(
+                Point(
+                    "Điểm nổi bật",
+                    make_slot(f"điểm bạn thấy đáng giá nhất ở {name} là gì?")
+                    if mode == "manual"
+                    else f"{name} có thông tin chi tiết trong trang sản phẩm.",
+                )
+            )
+        hooks = [
+            hook_idea or f"{name} có đáng tiền không? {persona.mascot_name} soi nhanh nè.",
+            f"Đừng vội mua {name} khi chưa xem {n_points} điểm này!",
+            f"{name}{' tầm ' + price if price else ''}: đây là những gì bạn nhận được.",
+        ]
+        example = (
+            notes_l[0]
+            if notes_l
+            else make_slot(f"bạn dùng {name} trong tình huống nào?")
+            if mode == "manual"
+            else f"Hợp với ai cần {(facts[0].lower() if facts else 'một món tiện cho hằng ngày')}."
+        )
+        tips = [
+            "Mẹo: xem kỹ đánh giá có ảnh thật và so giá giữa vài shop trước khi đặt.",
+            "Mẹo: kiểm tra phân loại, kích thước và chính sách đổi trả trước khi chốt đơn.",
+        ]
+        cta = persona.closing
+    else:
+        subject = topic.strip() or "chủ đề hôm nay"
+        points = [Point(_title_of(n), n) for n in notes_l]
+        generic = [
+            Point("Hiểu đúng vấn đề", f"Hiểu rõ vì sao {subject.lower()} quan trọng với chính bạn"),
+            Point("Bắt đầu từ việc nhỏ", "Chọn một thay đổi nhỏ, làm đều mỗi ngày trong 1 tuần."),
+            Point("Theo dõi tiến bộ", "Ghi lại mỗi ngày để thấy điều gì hiệu quả với bạn."),
+            Point("Tránh lỗi phổ biến", "Đừng làm quá nhiều thứ cùng lúc rồi bỏ giữa chừng."),
+            Point(
+                "Hỏi người có chuyên môn", "Việc liên quan sức khoẻ, tiền bạc thì hỏi chuyên gia."
+            ),
+        ]
+        points += generic
+        hooks = [
+            hook_idea or f"{subject}: {n_points} điều {persona.mascot_name} muốn bạn biết.",
+            f"Bạn đang hiểu sai về {subject}?",
+            f"{n_points} bước đơn giản cho {subject} mà ít ai để ý.",
+        ]
+        example = notes_l[0] if notes_l else f"Ví dụ: áp dụng {subject} ngay trong tuần này."
+        tips = [
+            "Mẹo: lưu video lại để làm theo từng bước.",
+            "Mẹo: bắt đầu từ bước dễ nhất để giữ được thói quen.",
+        ]
+        cta = soft_cta(persona.page_name)
+    points = points[:n_points]
+    hook = hooks[variant % len(hooks)]
+    tip = tips[variant % len(tips)]
+    max_lines = LENGTHS[length][2]
+    # câu mở + hook chung một cảnh; ưu tiên ý chính, rồi mẹo, rồi ví dụ nếu còn chỗ
+    lines = [
+        f"{persona.opening} {hook}".strip(),
+        *(_point_line(i, p) for i, p in enumerate(points)),
+    ]
+    for extra in (tip, example):
+        if extra and len(lines) < max_lines - 1:
+            lines.append(extra)
+    narration = [*lines, cta]
+    caption = f"{hook} {persona.mascot_name} tóm gọn {len(points)} ý chính trong video 👇"
+    tags = [persona.page_name.replace(" ", ""), (short_name(product.name, 3) if product else topic)]
+    c = MainContent(
+        hook=hook,
+        points=points,
+        example=example,
+        tip=tip,
+        cta=cta,
+        narration=narration,
+        caption=caption,
+        hashtags=[t.replace(" ", "") for t in tags if t],
+        source="rules",
+        length=length,
+        mode=mode,
+        note=FALLBACK_NOTE,
+    )
+    return _finish(c, persona, product)
+
+
+def content_from(data: dict) -> MainContent:
+    d = {k: v for k, v in data.items() if k in MainContent.__dataclass_fields__}
+    d["points"] = [Point(**p) if isinstance(p, dict) else p for p in d.get("points", [])]
+    return MainContent(**d)
+
+
+__all__ = [
+    "CHECK_LABEL",
+    "FALLBACK_NOTE",
+    "LENGTHS",
+    "MainContent",
+    "SLOT_LABEL",
+    "ai_main",
+    "ai_rewrite",
+    "content_from",
+    "rules_main",
+]

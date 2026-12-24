@@ -14,8 +14,9 @@ import type { AutoBatch } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
 import { ACTIVE, hasPhoto, STATUS_LABEL } from "./AutoView";
+import { LengthSelect } from "./LengthSelect";
 import { StockModeSelect } from "./StockModeSelect";
-import type { StockMode } from "@/lib/types";
+import type { ContentLength, StockMode } from "@/lib/types";
 
 export const MAX_BATCH = 20;
 const fieldCls = "w-full rounded-2xl bg-surface-2 px-4 py-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary";
@@ -33,6 +34,7 @@ function BatchForm({ onStarted }: { onStarted: (b: AutoBatch) => void }) {
   const [topicText, setTopicText] = useState("");
   const [seriesId, setSeriesId] = useState<number | null>(null);
   const [stockMode, setStockMode] = useState<StockMode | null>(null);
+  const [length, setLength] = useState<ContentLength>("medium");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const topics = parseTopics(topicText);
@@ -48,7 +50,7 @@ function BatchForm({ onStarted }: { onStarted: (b: AutoBatch) => void }) {
     setBusy(true);
     setError(null);
     try {
-      const b = await api.startBatch({ product_ids: picked, topics, series_id: seriesId, stock_mode: stockMode });
+      const b = await api.startBatch({ product_ids: picked, topics, series_id: seriesId, stock_mode: stockMode, length });
       onStarted(b);
       setPicked([]);
       setTopicText("");
@@ -119,6 +121,7 @@ function BatchForm({ onStarted }: { onStarted: (b: AutoBatch) => void }) {
         </label>
 
         <StockModeSelect value={stockMode} onChange={setStockMode} inherit={seriesId ? "Theo chuỗi" : "Tự động (kho nào có khoá)"} />
+        <LengthSelect value={length} onChange={setLength} />
 
         {total > MAX_BATCH && (
           <p role="alert" className="text-sm text-danger">

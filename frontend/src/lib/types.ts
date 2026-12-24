@@ -631,6 +631,7 @@ export interface AutoRun {
   video_status: string | null;
   title: string | null;
   script?: string;
+  main_points?: MainPoint[];
   idea: { pillar: string; hook: string; angle: string } | null;
   pick_reason: string | null;
   batch_id: string | null;
@@ -649,6 +650,7 @@ export interface AutoInput {
   guest_id?: number | null;
   pillar?: string;
   stock_mode?: StockMode | null;
+  length?: ContentLength;
 }
 
 export interface AutoBatch {
@@ -676,4 +678,38 @@ export interface BatchInput {
   guest_id?: number | null;
   pillar?: string;
   stock_mode?: StockMode | null;
+  length?: ContentLength;
+}
+
+/** Nội dung chính do AI (hoặc mẫu dự phòng) viết: đủ ý, không chỉ tiêu đề. */
+export type ContentLength = "short" | "medium" | "long";
+export type ContentSection = "hook" | "points" | "example" | "tip" | "cta" | "narration" | "caption";
+
+export interface MainPoint {
+  title: string;
+  detail: string;
+}
+
+export interface MainContent {
+  hook: string;
+  points: MainPoint[];
+  example: string;
+  tip: string;
+  cta: string;
+  narration: string[];
+  caption: string;
+  hashtags: string[];
+  first_comment: string;
+  disclosure: string;
+  source: ContentSource;
+  length: ContentLength;
+  mode: "manual" | "auto";
+  note: string;
+  slots: string[];
+  words: number;
+  seconds: number;
+  length_label: string;
+  script: string;
+  ai_error: string;
+  has_key?: boolean;
 }

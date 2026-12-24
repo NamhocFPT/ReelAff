@@ -131,6 +131,26 @@ class FakeGemini:
                     }
                 ]
             )
+        if name == "MainOut":
+            return schema(
+                hook="So với bình thường thì sao?",
+                points=[
+                    {"title": "Dung tích", "detail": "Theo mô tả, bình dung tích 500ml."},
+                    {"title": "Trải nghiệm", "detail": "Mình đã dùng thử một tuần."},
+                ],
+                example="Mang đi làm mỗi ngày.",
+                tip="[KIỂM TRA THÔNG TIN: giữ nóng 24 giờ]",
+                cta="Link ở bình luận đầu tiên nha!",
+                narration=[
+                    "So với bình thường thì sao?",
+                    "Theo mô tả, bình dung tích 500ml.",
+                    "Mình đã dùng thử một tuần.",
+                    "[ĐIỀN TRẢI NGHIỆM THẬT: Giữ nóng bao lâu?]",
+                    "[KIỂM TRA THÔNG TIN: giữ nóng 24 giờ]",
+                ],
+                caption="Bình 500ml",
+                hashtags=["#binh"],
+            )
         raise AssertionError(name)
 
 
@@ -155,15 +175,16 @@ def test_auto_run_with_gemini_ranks_and_sanitizes(auth_client, product_id, gemin
     run_all(auth_client)
     run = get(auth_client, run["id"])
     assert run["status"] == "done" and run["source"] == "gemini"
-    assert gemini_box["llm"].calls == ["IdeasOut", "RankOut", "ScriptsOut"]
+    assert gemini_box["llm"].calls == ["IdeasOut", "RankOut", "MainOut"]
     assert run["idea"]["hook"] == "So với bình thường?" and "so sánh" in run["pick_reason"]
     with Session(auth_client.app.state.engine) as s:
         text = s.get(Video, run["video_id"]).script_text
     assert "Mình đã dùng thử" not in text and "[" not in text
     assert "Bạn nào dùng rồi kể giúp nha: Giữ nóng bao lâu?" in text
+    assert "500ml" in text and "24 giờ" not in text  # khẳng định chưa kiểm chứng bị bỏ
 
     # Gemini chạm giới hạn miễn phí ở bước kịch bản -> dùng mẫu có sẵn, ghi rõ lý do
-    gemini_box["llm"] = FakeGemini(rate_limit_on=("ScriptsOut",))
+    gemini_box["llm"] = FakeGemini(rate_limit_on=("MainOut",))
     run = start(auth_client, product_id=product_id)
     run_all(auth_client)
     run = get(auth_client, run["id"])

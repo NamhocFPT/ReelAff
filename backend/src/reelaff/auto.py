@@ -203,10 +203,12 @@ def run_out(session: Session, run: AutoRun) -> dict:
         "video_status": video.status.value if video else None,
         "title": (video.title if video else None) or st.get("hook") or run.topic,
         "script": st.get("script") or "",
+        "main_points": st.get("main_points") or [],
         "idea": st.get("idea"),
         "pick_reason": st.get("pick_reason"),
         "batch_id": run.batch_id,
         "stock_mode": run.stock_mode,
+        "length": run.length,
         "progress": round(done / len(STAGE_KEYS) * 100),
         "stages": [
             {
@@ -257,12 +259,10 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
     from reelaff.freeform import FREE_PILLARS
     from reelaff.ideas.ideator import ClaudeIdeator
     from reelaff.ideas.persona import persona_of
-    from reelaff.ideas.templates import fallback_ideas, fallback_scripts
+    from reelaff.ideas.templates import fallback_ideas
     from reelaff.ideas.topics import (
         claude_topic_ideas,
-        claude_topic_scripts,
         fallback_topic_ideas,
-        fallback_topic_scripts,
     )
     from reelaff.storyboard.pipeline import queue_scene
 
@@ -346,37 +346,31 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
     if "script" not in st:
         mark(run, "script", "running")
         _save(session, run)
-        if product is not None:
-            variants, note = _ai_or_rules(
-                run,
-                "script",
-                (lambda: ideator.scripts(product, persona, idea)) if ideator else None,
-                lambda: fallback_scripts(idea, product, persona),
-            )
-        else:
-            variants, note = _ai_or_rules(
-                run,
-                "script",
-                (lambda: claude_topic_scripts(ideator, run.topic, persona, idea, friend))
-                if ideator
-                else None,
-                lambda: fallback_topic_scripts(idea, run.topic, persona, friend),
-            )
-        v = variants[0]
-        lines = auto_script(v.lines)
-        if product is None and len(lines) < 4:
-            # Nếu mẫu fallback có chỗ [KIỂM TRA THÔNG TIN] bị bỏ hết, giữ mô tả của ý tưởng
-            extra = [
-                x for x in (auto_line(idea.angle), auto_line(idea.why)) if x and x not in lines
-            ]
-            if extra:
-                lines = lines[:-1] + extra + lines[-1:] if len(lines) >= 2 else lines + extra
+        from reelaff.ideas.main_content import ai_main, rules_main
+
+        length = run.length if run.length in ("short", "medium", "long") else "medium"
+        idea_text = f"{idea.hook} — {idea.angle}".strip(" —")
+        # Nội dung chính đầy đủ (mở đầu, ý chính có chi tiết, ví dụ, mẹo, kêu gọi) ở chế độ
+        # tự động: không xưng đã dùng, bỏ khẳng định chưa kiểm chứng, chỉ dùng dữ liệu thật.
+        content, note = _ai_or_rules(
+            run,
+            "script",
+            (lambda: ai_main(llm, persona, product, run.topic, "", length, "auto", idea_text))
+            if llm is not None
+            else None,
+            lambda: rules_main(persona, product, run.topic, "", length, "auto", idea_text),
+        )
+        lines = [x for x in content.narration if x]
         if len(lines) < 2:
             raise AutoError("Kịch bản tự động quá ngắn sau khi bỏ các chỗ cần trải nghiệm thật")
+        caption = content.caption
+        if content.hashtags:
+            caption = f"{caption}\n{' '.join(content.hashtags)}"
         set_state(
             run,
             script="\n".join(lines),
-            caption=(v.caption + ("\n" + " ".join(v.hashtags) if v.hashtags else "")).strip(),
+            caption=caption.strip()[:1000],
+            main_points=[{"title": p.title, "detail": p.detail} for p in content.points],
         )
         mark(run, "script", "done", note or f"{len(lines)} câu")
         _save(session, run)

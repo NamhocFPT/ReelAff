@@ -417,5 +417,6 @@ class AutoRun(SQLModel, table=True):
     video_id: int | None = Field(default=None, foreign_key="video.id")
     batch_id: str | None = Field(default=None, index=True)
     stock_mode: str = "auto"  # tự chọn cảnh nền: off | auto | pixabay | pexels
+    length: str = "medium"  # độ dài nội dung chính: short | medium | long
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)

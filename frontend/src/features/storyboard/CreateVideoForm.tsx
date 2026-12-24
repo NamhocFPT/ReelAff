@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState, Notice } from "@/components/ui/Feedback";
 import { LoadError, PageSkeleton } from "@/components/ui/PageState";
 import { api } from "@/lib/api";
+import { MainContentWriter } from "@/features/ideas/MainContentWriter";
 import { AiSourceBanner } from "@/features/ideas/AiSourceBanner";
 import { findSlots, removeSlots } from "@/features/ideas/slots";
 import type { Aspect, Product, ScriptsResult } from "@/lib/types";
@@ -160,6 +161,15 @@ export function CreateVideoForm({ productId }: { productId?: number }) {
             </>
           )}
         </div>
+        <MainContentWriter
+          key={product.id}
+          productId={product.id}
+          onUse={(v) => {
+            setScript(v.script);
+            setCaption(v.caption);
+            document.getElementById("script")?.focus();
+          }}
+        />
         <div className="space-y-1">
           <div className="flex items-center justify-between text-sm font-medium">
             <label htmlFor="script">Kịch bản</label>

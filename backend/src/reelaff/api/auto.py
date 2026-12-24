@@ -24,6 +24,7 @@ from reelaff.storyboard.split import strip_links
 
 router = APIRouter(prefix="/api/auto", tags=["auto"])
 StockMode = Literal["off", "auto", "pixabay", "pexels"]
+Length = Literal["short", "medium", "long"]
 MAX_ACTIVE = 30  # tổng số video tự động chưa xong (cả hàng loạt)
 MAX_BATCH = 20
 
@@ -36,6 +37,7 @@ class AutoIn(BaseModel):
     guest_id: int | None = None
     pillar: str = Field(default="", max_length=40)
     stock_mode: StockMode | None = None  # None = theo chuỗi, không có chuỗi thì "auto"
+    length: Length = "medium"  # độ dài nội dung chính (~20 / ~40 / ~60 giây)
 
     @model_validator(mode="after")
     def _need_subject(self):
@@ -94,6 +96,7 @@ def new_run(session: Session, user: User, body: AutoIn, batch_id: str | None = N
         pillar=body.pillar.strip(),
         batch_id=batch_id,
         stock_mode=_stock_mode(session, user, body),
+        length=body.length,
     )
     return start_run(session, run)
 
@@ -158,6 +161,7 @@ class BatchIn(BaseModel):
     guest_id: int | None = None
     pillar: str = Field(default="", max_length=40)
     stock_mode: StockMode | None = None
+    length: Length = "medium"
 
     @model_validator(mode="after")
     def _clean(self):
@@ -215,6 +219,7 @@ def create_batch(
         "guest_id": body.guest_id,
         "pillar": body.pillar,
         "stock_mode": body.stock_mode,
+        "length": body.length,
     }
     validate_subject(session, user, AutoIn(topic="x", **shared))
     active = session.exec(
