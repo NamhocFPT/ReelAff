@@ -17,10 +17,12 @@ from typing import Protocol
 
 from sqlmodel import Session, select
 
+from reelaff.characters import rig_props
 from reelaff.freeform import free_template, has_affiliate
 from reelaff.jobs.queue import JobQueue
 from reelaff.models import (
     BrandKit,
+    Character,
     Job,
     JobStatus,
     Product,
@@ -226,6 +228,8 @@ class PipelineDeps:
     tts_factory: Callable[[], TTSEngine]
     transcriber_factory: Callable[[], Transcriber | None]
     renderer: Renderer
+    # "Tự động tạo video": main.py gắn hàm chạy các bước AI (cần AppContext để lấy khoá AI)
+    auto_handler: Callable[[Session, dict], None] | None = field(default=None, repr=False)
     _tts: TTSEngine | None = field(default=None, init=False, repr=False)
     _transcriber: Transcriber | None = field(default=None, init=False, repr=False)
     _transcriber_loaded: bool = field(default=False, init=False, repr=False)
@@ -364,6 +368,15 @@ def scene_props(
     }
 
 
+def _cast(session: Session | None, video: Video) -> tuple[Character | None, Character | None]:
+    """Người dẫn / bạn diễn của video (thư viện nhân vật). None -> dùng Bộ nhận diện như cũ."""
+    if session is None:
+        return None, None
+    host = session.get(Character, video.host_id) if video.host_id else None
+    guest = session.get(Character, video.guest_id) if video.guest_id else None
+    return host, guest
+
+
 def video_props(
     video: Video,
     product: Product | None,
@@ -375,14 +388,25 @@ def video_props(
     owner = product.user_id if product else video.user_id
     kit = _kit(session, owner)
     affiliate = has_affiliate(video, product)
+    host, guest = _cast(session, video)
+    mascot = rig_props(host, kit.show_mascot) or {
+        **brand_props(session, owner),
+        "species": "parrot",
+    }
+    friend = rig_props(guest, video.use_friend) or {
+        "name": kit.friend_name,
+        "color": kit.friend_color,
+        "show": video.use_friend,
+        "species": "cloud",
+    }
     return {
         "productName": (product.name if product else video.title)[:80],
         "productImage": main_image or (PLACEHOLDER_IMAGE if product else ""),
         "price": product.price if product and product.price > 0 else None,
-        "mascot": brand_props(session, owner),
+        "mascot": mascot,
         "aspect": video.aspect,
         "setting": video.setting or "studio",
-        "friend": {"name": kit.friend_name, "color": kit.friend_color, "show": video.use_friend},
+        "friend": friend,
         # Không có sản phẩm -> không công khai tiếp thị, không mời xem link ở bình luận
         "disclosure": DISCLOSURE if affiliate else "",
         "ctaText": CTA_CAPTION if affiliate else "",
@@ -517,7 +541,7 @@ def run_assemble(session: Session, video: Video, deps: PipelineDeps) -> Video:
 
 # ---------- Hàng đợi ----------
 
-SCENE_JOB, ASSEMBLE_JOB = "scene", "assemble"
+SCENE_JOB, ASSEMBLE_JOB, AUTO_JOB = "scene", "assemble", "auto"
 
 
 def queue_scene(session: Session, scene: Scene) -> None:
@@ -545,6 +569,8 @@ def process_next(session: Session, deps: PipelineDeps) -> bool:
         video = session.get(Video, payload.get("video_id"))
         if video is not None and video.status == VideoStatus.RENDERING:
             run_assemble(session, video, deps)
+    elif job.kind == AUTO_JOB and deps.auto_handler is not None:
+        deps.auto_handler(session, payload)
     queue.complete(job)
     return True
 
@@ -563,7 +589,8 @@ def recover_interrupted(session: Session) -> int:
         session.add(scene)
         count += 1
     for job in session.exec(select(Job).where(Job.status == JobStatus.RUNNING)).all():
-        job.status = JobStatus.QUEUED if job.kind == ASSEMBLE_JOB else JobStatus.FAILED
+        # job dựng + job tự động: chạy lại được an toàn (bước đã xong được bỏ qua)
+        job.status = JobStatus.QUEUED if job.kind in (ASSEMBLE_JOB, AUTO_JOB) else JobStatus.FAILED
         session.add(job)
     session.commit()
     return count

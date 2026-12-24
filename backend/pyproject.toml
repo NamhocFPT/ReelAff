@@ -11,6 +11,7 @@ dependencies = [
     "pydantic-settings>=2.4",
     "httpx>=0.27",
     "anthropic>=2.0",
+    "google-genai>=1.0",  # Gemini (Google AI Studio) — nhà cung cấp AI thứ hai, có gói miễn phí
     "tzdata>=2024.1",  # Windows không có sẵn IANA timezone
     "cryptography>=43",  # mã hoá khoá API lưu trong DB (Fernet)
     "email-validator>=2.2",

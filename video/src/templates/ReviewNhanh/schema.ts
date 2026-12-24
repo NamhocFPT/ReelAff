@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { ACCESSORIES, EXPRESSIONS, SPECIES } from "../../mascot/Character";
 import { POSES } from "../../mascot/pose";
 
 export const FPS = 30;
@@ -48,10 +49,19 @@ export const SETTINGS = ["studio", "living_room", "kitchen", "office", "outdoor"
 export type Setting = (typeof SETTINGS)[number];
 
 /** Bạn diễn thứ hai (nhân vật tròn tự vẽ) cho cảnh thoại. */
+/** Thông số nhân vật (thư viện nhân vật): cùng thông số -> cùng hình qua mọi tập. */
+const rigFields = {
+  species: z.enum(SPECIES).nullish(),
+  accessory: z.enum(ACCESSORIES).nullish(),
+  expression: z.enum(EXPRESSIONS).nullish(),
+};
+
 export const friendSchema = z.object({
-  name: z.string().max(20).default("Mây"),
+  name: z.string().max(40).default("Mây"),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#7CC6FE"),
+  accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullish(),
   show: z.boolean().default(false),
+  ...rigFields,
 });
 
 /** Cảnh nền từ kho Pexels/Pixabay: làm mờ + tối phía sau mẫu cảnh. */
@@ -67,6 +77,7 @@ export const mascotSchema = z.object({
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#FAD85D"),
   accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#2BB673"),
   show: z.boolean().default(true),
+  ...rigFields,
 });
 
 /** Một cảnh do backend tạo (phân cảnh). `words` có mốc tương đối trong cảnh. */

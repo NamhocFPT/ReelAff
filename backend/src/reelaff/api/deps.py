@@ -32,7 +32,9 @@ class AppContext:
     keyword_suggester_factory: Callable[[], object | None] | None = None
     # Claude: tạo client từ khoá API của người dùng (test thay bằng client giả)
     claude_factory: Callable[[str], object] | None = None
-    # Vẹt lên ý tưởng / viết kịch bản: nhận client Claude (hoặc None) -> ideator hoặc None
+    # Gemini: khoá API -> StructuredLLM (test thay bằng bản giả, không gọi mạng)
+    gemini_factory: Callable[[str], object] | None = None
+    # Vẹt lên ý tưởng / viết kịch bản: nhận nhà cung cấp AI (hoặc None) -> ideator hoặc None
     ideator_factory: Callable[[object | None], object | None] | None = None
     # Đăng Reels: (page_id, page_token) -> publisher (test thay bằng bản giả, không gọi mạng)
     publisher_factory: Callable[[str, str], object] | None = None
@@ -93,15 +95,46 @@ def load_credentials(
         return Credentials(s.fb_page_id, s.fb_page_token, "env")
     if provider == IntegrationProvider.ANTHROPIC and s.anthropic_api_key:
         return Credentials("", s.anthropic_api_key, "env")
+    if provider == IntegrationProvider.GEMINI and s.gemini_api_key:
+        return Credentials("", s.gemini_api_key, "env")
     return None
 
 
-def claude_client(session: Session, c: AppContext, user: User):
-    """Client Claude dùng khoá của tài khoản (hoặc .env khi dev). None khi chưa có khoá."""
-    creds = load_credentials(session, c, user, IntegrationProvider.ANTHROPIC)
-    if not creds or not c.claude_factory:
+def preferred_provider(session: Session, user: User) -> str:
+    from reelaff.models import BrandKit
+
+    kit = session.exec(select(BrandKit).where(BrandKit.user_id == user.id)).first()
+    return (kit.ai_provider if kit else "") or "auto"
+
+
+def make_llm(c: AppContext, provider: str, secret: str):
+    from reelaff.ai.llm import ClaudeLLM, is_llm
+
+    if provider == "gemini":
+        return c.gemini_factory(secret) if c.gemini_factory else None
+    if not c.claude_factory:
         return None
-    return c.claude_factory(creds.secret)
+    client = c.claude_factory(secret)
+    return client if is_llm(client) else ClaudeLLM(client, c.settings.claude_model)
+
+
+def ai_client(session: Session, c: AppContext, user: User):
+    """Nhà cung cấp AI theo lựa chọn trong Cài đặt (Gemini / Claude / tự động).
+    Chọn một bên mà chưa có khoá -> dùng bên còn lại nếu có. None khi chưa có khoá nào."""
+    pref = preferred_provider(session, user)
+    order = ["claude", "gemini"] if pref == "claude" else ["gemini", "claude"]
+    for name in order:
+        enum = IntegrationProvider.GEMINI if name == "gemini" else IntegrationProvider.ANTHROPIC
+        creds = load_credentials(session, c, user, enum)
+        if creds:
+            llm = make_llm(c, name, creds.secret)
+            if llm is not None:
+                return llm
+    return None
+
+
+# Tên cũ: mọi tính năng AI giờ đi qua ai_client (Claude hoặc Gemini)
+claude_client = ai_client
 
 
 NOT_CONNECTED = {
@@ -111,7 +144,8 @@ NOT_CONNECTED = {
     IntegrationProvider.FACEBOOK: "Chưa kết nối Fanpage. Vào Cài đặt để nhập Page ID và token.",
     IntegrationProvider.PEXELS: "Chưa có API key Pexels. Vào Cài đặt → Kho cảnh nền để nhập.",
     IntegrationProvider.PIXABAY: "Chưa có API key Pixabay. Vào Cài đặt → Kho cảnh nền để nhập.",
-    IntegrationProvider.ANTHROPIC: "Chưa có khoá Claude. Vào Cài đặt → AI viết nội dung để nhập.",
+    IntegrationProvider.ANTHROPIC: "Chưa có khoá Claude. Vào Cài đặt → Kết nối để nhập.",
+    IntegrationProvider.GEMINI: "Chưa có khoá Gemini. Vào Cài đặt → Kết nối để nhập.",
 }
 
 

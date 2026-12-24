@@ -1,0 +1,48 @@
+# Phiên 2026-12-24 — Giai đoạn 1: AI Gemini/Claude, thư viện nhân vật, tự động tạo video
+
+- **Người/AI thực hiện:** Claude (theo yêu cầu của chủ dự án)
+- **Mục ROADMAP liên quan:** "Nâng cấp lớn (yêu cầu 2026-12-24)" — GĐ1
+
+## Kế hoạch đầu phiên
+
+- Khởi chạy backend/frontend/Remotion Studio; kiểm tra bí mật rồi đẩy 12 commit lên main (đã được duyệt).
+- GĐ1: lớp nhà cung cấp AI, thư viện nhân vật + chuỗi, luồng tự động một lần bấm, bắt buộc ảnh sản phẩm thật.
+
+## Đã làm
+
+- `ai/llm.py`: `GeminiLLM` (google-genai, `response_json_schema`, kiểm tra bằng Pydantic, thử lại tối đa 3 lần khi sai JSON; 429 -> chờ nếu ≤ 20 giây, không thì đổi sang model nhẹ, vẫn hết thì báo "Đã chạm giới hạn miễn phí của Gemini, thử lại sau X giây"; 404 -> model dự phòng) và `ClaudeLLM`. Ý tưởng, kịch bản, chia cảnh, gợi ý từ khoá đều chạy qua lớp này.
+- Cài đặt > Kết nối: thẻ "AI viết nội dung" (Tự động / Gemini / Claude, đang dùng gì, lưu ý gói miễn phí + 18 tuổi), thẻ khoá Gemini (mã hoá, che, Kiểm tra kết nối, link aistudio.google.com/apikey).
+- `characters.py` + trang `/characters`: nhiều nhân vật (vẹt, mèo, cún, cú, gấu, robot nhỏ, mây; 7 phụ kiện; 4 biểu cảm; tính cách, câu cửa miệng, giọng preset), xem trước cử động thật, người dẫn mặc định, lưu trữ. Vẹt + Mây của kênh tự chuyển thành 2 nhân vật đầu tiên. Đổi Bộ nhận diện thì người dẫn mặc định đổi theo.
+- Chuỗi video: nhân vật, bối cảnh, câu mở/kết, chủ đề; tập mới tự đánh số, tiêu đề "Chuỗi · Tập N: …".
+- `video/src/mascot/Character.tsx`: vẽ mọi loài từ thông số (không ảnh AI) — cùng thông số cho cùng hình ở mọi tập.
+- `auto.py` + trang `/auto`: một lần bấm chạy 9 giai đoạn, AI xếp hạng ý tưởng, chế độ AUTO đổi chỗ [ĐIỀN TRẢI NGHIỆM THẬT] thành câu hỏi cho người xem, bỏ câu xưng "mình đã dùng", bỏ câu cần kiểm tra thông tin. Dừng ở Chờ duyệt (không đăng). Huỷ, chạy tiếp, tự chạy tiếp sau khi khởi động lại; cảnh lỗi tự thử lại 1 lần. Gemini chạm giới hạn thì dùng mẫu có sẵn và ghi rõ lý do.
+- Ảnh thật: sản phẩm không có ảnh (Shopee hoặc tải lên) bị chặn (422 + thông báo). Cảnh sản phẩm/so sánh/CTA dùng ảnh thật, nhân vật đứng cạnh.
+- Sửa sau khi thử thật: tạo trùng nhân vật mặc định khi trang gọi nhiều API cùng lúc (khoá + kiểm tra lại); người dẫn khác Vẹt giờ nói tên mình trong câu mở/kết; trang Tự động tràn ngang trên điện thoại.
+
+## Quyết định (và lý do)
+
+- Model Gemini mặc định `gemini-3.8-flash`, dự phòng `gemini-3.5-flash-lite` (cấu hình được trong .env) — tài liệu chưa rõ model nào có gói miễn phí nên có sẵn đường lui.
+- Thứ tự "Tự động": Gemini trước (miễn phí), không có thì Claude, không có nữa thì mẫu có sẵn.
+- Chế độ tự động không bao giờ viết trải nghiệm ngôi thứ nhất — biến thành câu hỏi để không bịa.
+
+## Kết quả test & lint
+
+| Phần | Lệnh | Kết quả |
+|------|------|---------|
+| backend | pytest | 199 passed |
+| backend | ruff check / format --check | sạch |
+| frontend | vitest | 120 passed (26 file) |
+| frontend | eslint / tsc / next build | sạch / sạch / build xong |
+| video | vitest / tsc | 28 passed / sạch |
+| thử thật | tài khoản tạm, mẫu có sẵn (chưa có khoá Gemini) | 1 video tự động từ sản phẩm có ảnh: 200 giây tới Chờ duyệt; ảnh khung hình ở docs/screenshots/2026-12-24-auto-video-frames.png |
+
+## Vấn đề còn mở
+
+- Chưa thử với khoá Gemini thật (chủ dự án chưa lưu khoá).
+- uv.lock chưa cập nhật google-genai (cài bằng pip vào .venv; cần `uv lock`).
+
+## Bước tiếp theo (cho phiên sau)
+
+1. GĐ2: tạo hàng loạt.
+2. GĐ3: trình chỉnh sửa video trong trình duyệt.
+3. GĐ4: cải tổ giao diện.

@@ -225,7 +225,16 @@ def test_brand_kit_per_user_and_used_in_render(auth_client, product_id, renderer
     auth_client.post(f"/api/videos/{vid}/generate")
     drain(auth_client)
     mascot = renderer.stills[-1]["mascot"]
-    assert mascot == {"name": "Vẹt Xanh", "color": "#2BB673", "accent": "#FAD85D", "show": False}
+    # Video dùng người dẫn trong thư viện nhân vật (tạo từ Bộ nhận diện) -> thêm thông số rig
+    assert mascot == {
+        "name": "Vẹt Xanh",
+        "color": "#2BB673",
+        "accent": "#FAD85D",
+        "show": False,
+        "species": "parrot",
+        "accessory": "none",
+        "expression": "happy",
+    }
     assert renderer.stills[-1]["price"] == 159000
     auth_client.post("/api/auth/logout")
     register(auth_client, email="binh@example.com", name="Bình")

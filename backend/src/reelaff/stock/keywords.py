@@ -90,35 +90,26 @@ Trả 1–3 cụm từ khoá tiếng Anh ngắn (1–3 từ), mô tả bối c�
 
 
 class ClaudeKeywordSuggester:
+    """Gợi ý từ khoá cảnh nền bằng AI (Claude hoặc Gemini). Client Claude thô vẫn dùng được."""
+
     def __init__(self, api_key: str | None = None, model: str = "claude-opus-5-5", client=None):
+        from reelaff.ai.llm import ClaudeLLM, is_llm
+
         if client is None:
             import anthropic
 
             client = anthropic.Anthropic(api_key=api_key) if api_key else anthropic.Anthropic()
-        self.client = client
-        self.model = model
+        self.llm = client if is_llm(client) else ClaudeLLM(client, model)
+        self.provider = self.llm.provider
 
     def suggest(self, visual: str, narration: str, product_name: str) -> list[str]:
-        response = self.client.beta.messages.parse(
-            model=self.model,
-            max_tokens=2000,
-            system=KEYWORD_PROMPT,
-            messages=[
-                {
-                    "role": "user",
-                    "content": (
-                        f"Sản phẩm: {product_name}\nMô tả hình: {visual}\nLời đọc: {narration}"
-                    ),
-                }
-            ],
-            output_format=KeywordsOut,
-            output_config={"effort": "low"},
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
+        out = self.llm.parse(
+            KEYWORD_PROMPT,
+            f"Sản phẩm: {product_name}\nMô tả hình: {visual}\nLời đọc: {narration}",
+            KeywordsOut,
+            "low",
         )
-        if response.stop_reason != "end_turn" or response.parsed_output is None:
-            raise RuntimeError(f"Claude không trả về từ khoá ({response.stop_reason})")
-        words = [k.strip()[:40] for k in response.parsed_output.keywords if k.strip()]
+        words = [k.strip()[:40] for k in out.keywords if k.strip()]
         return [w for w in words if "shopee" not in w.lower()][:3]
 
 

@@ -6,6 +6,7 @@ không link trong lời thoại, link chỉ ở bình luận đầu tiên, chỗ
 
 from pydantic import BaseModel, Field
 
+from reelaff.ai.llm import AIError, AIRateLimitedError, ClaudeLLM, is_llm
 from reelaff.ideas.content import SLOT_LABEL, finalize_lines, hashtag, scrub
 from reelaff.ideas.persona import Persona
 from reelaff.ideas.templates import IdeaDraft, ScriptVariant
@@ -48,7 +49,7 @@ class ScriptsOut(BaseModel):
     variants: list[VariantOut]
 
 
-class IdeationError(RuntimeError):
+class IdeationError(AIError):
     pass
 
 
@@ -72,26 +73,20 @@ def product_facts(product) -> str:
 
 
 class ClaudeIdeator:
+    """Lên ý tưởng / viết kịch bản. Nhận một nhà cung cấp AI (Claude hoặc Gemini) hoặc client
+    Claude thô (bọc lại bằng ClaudeLLM để tương thích)."""
+
     def __init__(self, client, model: str = "claude-opus-5-5"):
-        self.client = client
-        self.model = model
+        self.llm = client if is_llm(client) else ClaudeLLM(client, model)
+        self.provider = self.llm.provider
 
     def _parse(self, system: str, prompt: str, schema, effort: str):
-        response = self.client.beta.messages.parse(
-            model=self.model,
-            max_tokens=16000,
-            system=system,
-            messages=[{"role": "user", "content": prompt}],
-            output_format=schema,
-            output_config={"effort": effort},
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
-        )
-        if response.stop_reason == "refusal":
-            raise IdeationError("Claude từ chối yêu cầu; xem lại thông tin sản phẩm.")
-        if response.stop_reason != "end_turn" or response.parsed_output is None:
-            raise IdeationError(f"Claude không trả về kết quả ({response.stop_reason})")
-        return response.parsed_output
+        try:
+            return self.llm.parse(system, prompt, schema, effort)
+        except (IdeationError, AIRateLimitedError):
+            raise
+        except AIError as e:
+            raise IdeationError(str(e)) from e
 
     def ideas(self, product, persona: Persona, pillars: list[str]) -> list[IdeaDraft]:
         system = (
@@ -136,7 +131,7 @@ class ClaudeIdeator:
             for i, v in enumerate(out.variants[:2])
         ]
         if not variants:
-            raise IdeationError("Claude không trả về kịch bản nào")
+            raise IdeationError("AI không trả về kịch bản nào")
         return variants
 
 
@@ -166,5 +161,5 @@ def clean_ideas(raw, pillars: list[str], persona: Persona) -> list[IdeaDraft]:
             )
         )
     if not out:
-        raise IdeationError("Claude không trả về ý tưởng hợp lệ")
+        raise IdeationError("AI không trả về ý tưởng hợp lệ")
     return out

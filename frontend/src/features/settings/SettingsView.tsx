@@ -22,6 +22,7 @@ import type { Integration, Onboarding } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
 import { DirtyProvider, UnsavedBadge, useDirty, useDirtyMap } from "./dirty";
+import { AiProviderCard } from "./AiProviderCard";
 import { IntegrationCard } from "./IntegrationCard";
 import { isTab, resolveSection, searchSections, settingsHref, TABS, type SettingsTab } from "./sections";
 
@@ -514,6 +515,13 @@ function SettingsBody() {
             </div>
             <Section id="facebook">{card("facebook")}</Section>
             <Section id="shopee">{card("shopee")}</Section>
+            <Section id="ai-provider">
+              <AiProviderCard version={data?.map((d) => `${d.provider}${d.connected}`).join() ?? ""} />
+            </Section>
+            <Section id="gemini">
+              <p className="mb-3 text-sm text-muted">Không bắt buộc, có gói miễn phí: dán khoá từ Google AI Studio để AI tự lên ý tưởng và tự động tạo video.</p>
+              {card("gemini")}
+            </Section>
             <Section id="anthropic">
               <p className="mb-3 text-sm text-muted">
                 Không bắt buộc: có khoá Claude thì Vẹt lên ý tưởng, viết kịch bản, chia cảnh bằng AI. Phí tính theo token trên tài khoản Anthropic của bạn.

@@ -131,13 +131,20 @@ def claude_factory_for(upstream):
 
 
 @pytest.fixture
-def client(settings, upstream, pipeline, splitter_box):
+def gemini_box():
+    """Nhà cung cấp Gemini giả: gemini_box["llm"] = FakeLLM(...) (None = chưa dùng được)."""
+    return {"llm": None}
+
+
+@pytest.fixture
+def client(settings, upstream, pipeline, splitter_box, gemini_box):
     app = create_app(
         settings,
         http_factory=lambda: httpx.Client(transport=httpx.MockTransport(upstream.handle)),
         claude_factory=claude_factory_for(upstream),
         pipeline=pipeline,
         splitter_factory=lambda client=None: splitter_box["splitter"],
+        gemini_factory=lambda api_key: gemini_box["llm"],
         run_worker=False,
     )
     with TestClient(app) as c:

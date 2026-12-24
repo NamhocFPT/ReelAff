@@ -1,0 +1,62 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, vi } from "vitest";
+
+import { ToastProvider } from "@/components/ui/Toast";
+import type { CharacterLibrary } from "@/lib/types";
+import { routeFetch } from "@/test/fixtures";
+
+import { BLANK, CharacterStudio, characterErrors } from "./CharacterStudio";
+
+afterEach(() => vi.unstubAllGlobals());
+
+const vet = { id: 1, name: "Vẹt", species: "parrot" as const, species_label: "Vẹt", color: "#FAD85D", accent: "#2BB673", accessory: "none" as const, expression: "happy" as const, personality: "", catchphrase: "", voice: "", is_host: true, archived: false };
+const LIB: CharacterLibrary = {
+  characters: [vet, { ...vet, id: 2, name: "Mây", species: "cloud", species_label: "Mây", is_host: false }],
+  species: [
+    { id: "parrot", label: "Vẹt" },
+    { id: "cat", label: "Mèo" },
+    { id: "cloud", label: "Mây" },
+  ],
+  accessories: [
+    { id: "none", label: "Không" },
+    { id: "glasses", label: "Kính" },
+  ],
+  expressions: [{ id: "happy", label: "Vui" }],
+  voices: ["Ngọc Huyền"],
+  settings: [{ id: "studio", label: "Studio" }],
+};
+
+it("kiểm tra tên, màu và link", () => {
+  expect(characterErrors(BLANK).name).toBeTruthy();
+  const e = characterErrors({ ...BLANK, name: "Mi", color: "đỏ", personality: "xem www.a.vn" });
+  expect(e.color).toMatch(/#RRGGBB/);
+  expect(e.personality).toMatch(/link/);
+  expect(characterErrors({ ...BLANK, name: "Mi" })).toEqual({});
+});
+
+it("danh sách nhân vật, xem trước trực tiếp và tạo nhân vật mới", async () => {
+  const fetch = routeFetch({
+    "GET /api/characters": LIB,
+    "GET /api/series": [],
+    "POST /api/characters": { ...vet, id: 3, name: "Mèo Mun", species: "cat", is_host: false },
+  });
+  render(
+    <ToastProvider>
+      <CharacterStudio />
+    </ToastProvider>,
+  );
+  expect(await screen.findByText("Sửa: Vẹt")).toBeInTheDocument(); // mặc định mở người dẫn
+  const list = screen.getByRole("region", { name: "Danh sách nhân vật" });
+  expect(list).toHaveTextContent("Mây");
+  expect(list).toHaveTextContent("người dẫn");
+  await userEvent.click(screen.getByRole("button", { name: /Thêm nhân vật/ }));
+  await userEvent.type(screen.getByLabelText("Tên nhân vật"), "Mèo Mun");
+  await userEvent.click(screen.getByRole("button", { name: "Mèo" }));
+  await userEvent.selectOptions(screen.getByLabelText("Phụ kiện"), "glasses");
+  const preview = screen.getByLabelText("Xem trước nhân vật");
+  expect(preview.querySelector('[data-species="cat"]')).not.toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Tạo nhân vật" }));
+  const post = fetch.mock.calls.find(([, i]) => i?.method === "POST");
+  expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ name: "Mèo Mun", species: "cat", accessory: "glasses" });
+});

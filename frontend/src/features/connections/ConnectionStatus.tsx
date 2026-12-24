@@ -13,6 +13,7 @@ export const PROVIDER_NAME: Record<Provider, string> = {
   pexels: "Pexels",
   pixabay: "Pixabay",
   anthropic: "Claude (Anthropic)",
+  gemini: "Gemini (Google AI Studio)",
 };
 
 const BADGE: Record<Health, { label: string; cls: string; Icon: typeof CheckCircle2; spin?: boolean }> = {

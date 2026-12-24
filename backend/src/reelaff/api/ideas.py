@@ -1,6 +1,6 @@
 """Vẹt lên ý tưởng: ý tưởng + kịch bản theo hồ sơ kênh, và nháp bài đăng cho từng video.
 
-Có khoá Claude -> Claude viết; chưa có (hoặc Claude lỗi) -> "Mẫu có sẵn (chưa dùng AI)".
+Có khoá AI (Gemini hoặc Claude) -> AI viết; chưa có (hoặc AI lỗi) -> "Mẫu có sẵn (chưa dùng AI)".
 Mỗi sản phẩm không lặp lại cùng một chủ đề trong 14 ngày.
 """
 
@@ -13,13 +13,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
+from reelaff.ai.llm import PROVIDER_LABEL, AIError
 from reelaff.api.brand import get_kit
 from reelaff.api.deps import AppContext, claude_client, ctx, current_user, get_session
 from reelaff.api.stock import _CREDIT_BLOCK, CREDIT_PREFIX
 from reelaff.api.storyboard import owned_video
 from reelaff.freeform import FREE_PILLARS, SETTINGS, has_affiliate, soft_cta
 from reelaff.ideas.content import find_slots
-from reelaff.ideas.ideator import IdeationError
 from reelaff.ideas.persona import Persona, persona_of
 from reelaff.ideas.templates import (
     IdeaDraft,
@@ -148,13 +148,17 @@ def recent_pillars(session: Session, product_id: int) -> list[str]:
     return out
 
 
+def label_of(source: str) -> str:
+    return RULES_LABEL if source == "rules" else PROVIDER_LABEL.get(source, source.title())
+
+
 def _ideator(session: Session, c: AppContext, user: User):
     return c.ideator_factory(claude_client(session, c, user)) if c.ideator_factory else None
 
 
 def _ai_failed(e: Exception) -> str:
-    log.warning("Claude lỗi, dùng mẫu có sẵn: %s", e)
-    detail = str(e) if isinstance(e, IdeationError) else "không gọi được Claude"
+    log.warning("AI lỗi, dùng mẫu có sẵn: %s", e)
+    detail = str(e) if isinstance(e, AIError) else "không gọi được AI"
     return f"{detail[:200]}. Đang dùng {RULES_LABEL.lower()}."
 
 
@@ -213,7 +217,7 @@ def generate_ideas(
     drafts: list[IdeaDraft] = []
     if ideator is not None:
         try:
-            drafts, source = ideator.ideas(product, persona, pillars), "claude"
+            drafts, source = ideator.ideas(product, persona, pillars), ideator.provider
         except Exception as e:  # noqa: BLE001 — Claude lỗi thì vẫn có mẫu để dùng
             ai_error = _ai_failed(e)
     if not drafts:
@@ -240,7 +244,7 @@ def generate_ideas(
     return {
         "ideas": [idea_out(i, product.name) for i in saved],
         "source": source,
-        "source_label": RULES_LABEL if source == "rules" else "Claude",
+        "source_label": label_of(source),
         "ai_error": ai_error,
         "skipped_pillars": recent,
     }
@@ -266,7 +270,7 @@ def _scripts(session, c, user, product, persona: Persona, claude_idea, rules_ide
     variants: list[ScriptVariant] = []
     if ideator is not None:
         try:
-            variants, source = ideator.scripts(product, persona, claude_idea), "claude"
+            variants, source = ideator.scripts(product, persona, claude_idea), ideator.provider
         except Exception as e:  # noqa: BLE001
             ai_error = _ai_failed(e)
     if not variants:
@@ -274,7 +278,7 @@ def _scripts(session, c, user, product, persona: Persona, claude_idea, rules_ide
     return {
         "variants": [variant_out(v) for v in variants],
         "source": source,
-        "source_label": RULES_LABEL if source == "rules" else "Claude",
+        "source_label": label_of(source),
         "ai_error": ai_error,
     }
 
@@ -312,7 +316,7 @@ def _topic_scripts(session, c, user, topic: str, idea: IdeaDraft, use_friend: bo
     if ideator is not None:
         try:
             variants = claude_topic_scripts(ideator, topic, persona, idea, friend)
-            source = "claude"
+            source = ideator.provider
         except Exception as e:  # noqa: BLE001
             ai_error = _ai_failed(e)
     if not variants:
@@ -320,7 +324,7 @@ def _topic_scripts(session, c, user, topic: str, idea: IdeaDraft, use_friend: bo
     return {
         "variants": [variant_out(v) for v in variants],
         "source": source,
-        "source_label": RULES_LABEL if source == "rules" else "Claude",
+        "source_label": label_of(source),
         "ai_error": ai_error,
     }
 
@@ -354,7 +358,7 @@ def generate_topic_ideas(
     if ideator is not None:
         try:
             drafts = claude_topic_ideas(ideator, body.topic, persona, pillars, friend)
-            source = "claude"
+            source = ideator.provider
         except Exception as e:  # noqa: BLE001
             ai_error = _ai_failed(e)
     if not drafts:
@@ -382,7 +386,7 @@ def generate_topic_ideas(
     return {
         "ideas": [idea_out(i) for i in saved],
         "source": source,
-        "source_label": RULES_LABEL if source == "rules" else "Claude",
+        "source_label": label_of(source),
         "ai_error": ai_error,
         "skipped_pillars": [],
     }

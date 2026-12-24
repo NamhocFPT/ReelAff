@@ -10,6 +10,12 @@ from pydantic import BaseModel, Field, field_validator
 from sqlmodel import Session, select
 
 from reelaff.api.deps import AppContext, claude_client, ctx, current_user, get_session
+from reelaff.characters import (
+    apply_series,
+    default_host,
+    owned_character,
+    owned_series,
+)
 from reelaff.freeform import (
     FREE_TEMPLATES,
     PRODUCT_ONLY,
@@ -83,6 +89,10 @@ class CreateVideoIn(BaseModel):
     title: str | None = Field(default=None, max_length=120)
     idea_id: int | None = None  # tạo từ ý tưởng "Vẹt lên ý tưởng"
     caption: str | None = Field(default=None, max_length=1000)  # caption nháp (không link)
+    # Thư viện nhân vật / chuỗi: None = người dẫn mặc định, không thuộc chuỗi nào
+    host_id: int | None = None
+    guest_id: int | None = None
+    series_id: int | None = None
 
     @field_validator("script")
     @classmethod
@@ -430,6 +440,14 @@ def create_video(
     session: Session = Depends(get_session),
     c: AppContext = Depends(ctx),
 ) -> dict:
+    video, product = build_video(session, c, user, body)
+    return storyboard_out(session, video, product)
+
+
+def build_video(
+    session: Session, c: AppContext, user: User, body: CreateVideoIn
+) -> tuple[Video, Product | None]:
+    """Tạo video + phân cảnh (dùng cho tạo tay và "Tự động tạo video")."""
     product = None
     if body.product_id is not None:
         product = session.get(Product, body.product_id)
@@ -447,7 +465,19 @@ def create_video(
         if owner != user.id:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy ý tưởng này")
     kit = session.exec(select(BrandKit).where(BrandKit.user_id == user.id)).first()
-    voice = body.voice or (kit.default_voice if kit else "") or c.settings.default_voice
+    series = owned_series(session, user, body.series_id)
+    if body.series_id is not None and series is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy chuỗi video")
+    host = owned_character(session, user, body.host_id or (series.host_id if series else None))
+    host = host or default_host(session, user)
+    guest = owned_character(session, user, body.guest_id or (series.guest_id if series else None))
+    if guest is not None and guest.id == host.id:
+        guest = None
+    voice = (
+        body.voice or host.voice or (kit.default_voice if kit else "") or c.settings.default_voice
+    )
+    if guest is not None and not body.friend_voice and guest.voice:
+        body.friend_voice = guest.voice
     if voice not in PRESET_VOICES or (body.friend_voice and body.friend_voice not in PRESET_VOICES):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Chỉ dùng giọng preset VieNeu")
     friend_name = (kit.friend_name if kit else "") or "Mây"
@@ -456,8 +486,11 @@ def create_video(
         title = body.title or f"Review {product.name}"
     else:
         page = (kit.page_name if kit else "") or "Vẹt Biết Hết"
-        drafts, source = split_free(body.script, friend_name, body.use_friend, page), "rules"
+        friend_name = guest.name if guest else friend_name
+        drafts = split_free(body.script, friend_name, body.use_friend or bool(guest), page)
+        source = "rules"
         title = body.title or body.topic.strip() or "Video nội dung tự do"
+    use_friend = (body.use_friend or guest is not None) and product is None
     if not drafts:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Kịch bản chưa có câu nào")
     video = Video(
@@ -466,7 +499,9 @@ def create_video(
         kind="product" if product else "free",
         topic=body.topic.strip(),
         setting=body.setting,
-        use_friend=body.use_friend and product is None,
+        use_friend=use_friend,
+        host_id=host.id,
+        guest_id=guest.id if guest else None,
         friend_voice=body.friend_voice or None,
         title=title[:120],
         voice=voice,
@@ -483,13 +518,14 @@ def create_video(
             [x for x in body.script.splitlines() if x.strip()], ensure_ascii=False
         )
         session.add(idea)
+    apply_series(video, series, session)
     session.add(video)
     session.flush()  # lấy id, video và cảnh lưu cùng một lần: lỗi giữa chừng không để video rỗng
     for i, d in enumerate(drafts):
         session.add(_scene_from_draft(video.id, i, d))
     session.commit()
     session.refresh(video)
-    return storyboard_out(session, video, product)
+    return video, product
 
 
 @router.post("/videos/{video_id}/resplit")

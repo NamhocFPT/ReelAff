@@ -60,6 +60,15 @@ export const PROVIDER_COPY: Record<
     help: "Tạo ở platform.claude.com → API keys (khoá bắt đầu bằng sk-ant-). Tính phí theo token trên tài khoản Anthropic của bạn.",
     keyOnly: true,
   },
+  gemini: {
+    title: "Gemini (Google AI Studio)",
+    subtitle: "AI lên ý tưởng, viết kịch bản, tự động tạo video. Có gói miễn phí.",
+    idLabel: "",
+    secretLabel: "API key",
+    helpUrl: "https://aistudio.google.com/apikey",
+    help: "Tạo miễn phí ở aistudio.google.com/apikey (khoá thường bắt đầu bằng AIza). Gói miễn phí có giới hạn số lần gọi mỗi phút / mỗi ngày.",
+    keyOnly: true,
+  },
 };
 
 /** Kiểm tra nhanh trên trình duyệt trước khi gửi (backend vẫn kiểm tra lại). */

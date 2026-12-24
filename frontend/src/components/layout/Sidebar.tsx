@@ -12,6 +12,8 @@ import {
   Lightbulb,
   Settings,
   ShoppingBag,
+  Users,
+  Wand2,
   Sparkles,
   X,
   type LucideIcon,
@@ -39,8 +41,10 @@ export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
   {
     label: "Tạo nội dung",
     items: [
+      { href: "/auto", label: "Tự động tạo video", icon: Wand2 },
       { href: "/ideas", label: "Ý tưởng", icon: Lightbulb },
       { href: "/videos/free", label: "Video tự do", icon: Sparkles },
+      { href: "/characters", label: "Nhân vật & chuỗi", icon: Users },
       { href: "/library", label: "Thư viện cảnh", icon: LayoutTemplate },
     ],
   },

@@ -18,6 +18,9 @@ class Persona:
     pillars: tuple[str, ...] = DEFAULT_PILLARS
     target_seconds: int = 18
     default_voice: str = ""
+    # Mô tả người dẫn (từ thư viện nhân vật); mặc định là vẹt của kênh
+    mascot_desc: str = "một chú vẹt hoạt hình"
+    mascot_style: str = ""
     extra: dict = field(default_factory=dict)
 
     def describe(self) -> str:
@@ -25,7 +28,7 @@ class Persona:
         lines = [
             f"Tên Fanpage: {self.page_name}",
             f"Linh vật / người dẫn: {self.mascot_name} "
-            f"(một chú vẹt hoạt hình, xưng “{self.mascot_name}”)",
+            f"({self.mascot_desc}, xưng “{self.mascot_name}”)",
             f"Giọng văn: {self.tone or 'thân thiện, ngắn gọn'}",
             f"Khán giả: {self.audience or 'người mua sắm online'}",
             f"Câu mở đầu quen thuộc: {self.opening}",
@@ -33,6 +36,8 @@ class Persona:
             f"Chủ đề nội dung (pillar) của kênh: {', '.join(self.pillars)}",
             f"Độ dài video mục tiêu: khoảng {self.target_seconds} giây",
         ]
+        if self.mascot_style:
+            lines.append(f"Tính cách / cách nói của người dẫn: {self.mascot_style}")
         if self.avoid_words:
             lines.append(f"Từ KHÔNG được dùng: {', '.join(self.avoid_words)}")
         return "\n".join(lines)

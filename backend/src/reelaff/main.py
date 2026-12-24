@@ -15,8 +15,10 @@ from sqlmodel import Session
 from reelaff import __version__
 from reelaff.api import (
     auth,
+    auto,
     brand,
     catalog,
+    characters,
     content,
     ideas,
     integrations,
@@ -27,6 +29,7 @@ from reelaff.api import (
     storyboard,
 )
 from reelaff.api.deps import AppContext
+from reelaff.auto import process_auto_job, recover_runs
 from reelaff.config import Settings, get_settings
 from reelaff.db import init_db, make_engine
 from reelaff.models import utcnow
@@ -74,6 +77,25 @@ def default_claude_factory():
     return make
 
 
+def default_gemini_factory(settings: Settings):
+    """Gemini (SDK google-genai) dùng kho chứng chỉ của hệ điều hành như các client khác."""
+
+    def make(api_key: str):
+        from google import genai
+        from google.genai import types
+
+        from reelaff.ai.llm import GeminiLLM
+
+        ctx = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(timeout=120_000, client_args={"verify": ctx}),
+        )
+        return GeminiLLM(client, settings.gemini_model, settings.gemini_fallback_model)
+
+    return make
+
+
 def default_splitter_factory(settings: Settings):
     """Claude chia cảnh khi tài khoản có khoá Claude; không có thì None (chia bằng luật)."""
 
@@ -110,11 +132,14 @@ def default_ideator_factory(settings: Settings):
 
 
 def worker_loop(engine, deps: PipelineDeps, stop: threading.Event) -> None:
-    """Một worker chạy nền cùng backend: lần lượt tạo từng cảnh / ghép video."""
+    """Một worker chạy nền cùng backend: lần lượt tạo từng cảnh / ghép video / tự động tạo video."""
+    from reelaff.auto import advance_runs
+
     while not stop.is_set():
         try:
             with Session(engine) as session:
                 did = process_next(session, deps)
+                did = bool(advance_runs(session)) or did
         except Exception:  # noqa: BLE001 — worker không được chết vì một job lỗi
             log.exception("Lỗi worker")
             did = False
@@ -146,6 +171,7 @@ def create_app(
     claude_factory=None,
     ideator_factory=None,
     publisher_factory=None,
+    gemini_factory=None,
 ) -> FastAPI:
     settings = settings or get_settings()
     engine = make_engine(settings.database_url)
@@ -166,6 +192,7 @@ def create_app(
         if run_worker:
             with Session(engine) as session:
                 recover_interrupted(session)
+                recover_runs(session)
             thread = threading.Thread(
                 target=worker_loop, args=(engine, pipeline, stop), daemon=True, name="worker"
             )
@@ -196,12 +223,17 @@ def create_app(
         limiter=LoginRateLimiter(),
         http_factory=http_factory or default_http_client,
         claude_factory=claude_factory or default_claude_factory(),
+        gemini_factory=gemini_factory or default_gemini_factory(settings),
         ideator_factory=ideator_factory or default_ideator_factory(settings),
         splitter_factory=splitter_factory or default_splitter_factory(settings),
         pipeline=pipeline,
         keyword_suggester_factory=keyword_suggester_factory or default_keyword_factory(settings),
         publisher_factory=publisher_factory,
     )
+
+    ctx_ref = app.state.ctx
+    if True:  # job "auto" dùng AppContext của app này (khoá AI, nhà cung cấp)
+        pipeline.auto_handler = lambda session, payload: process_auto_job(session, payload, ctx_ref)
 
     @app.get("/health")
     def health() -> dict:
@@ -219,6 +251,8 @@ def create_app(
         storyboard,
         stock,
         queue,
+        characters,
+        auto,
     ):
         app.include_router(module.router)
     return app

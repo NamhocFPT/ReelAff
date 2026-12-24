@@ -21,7 +21,7 @@ export type CoreProvider = "facebook" | "shopee";
 /** Kho cảnh nền miễn phí: chỉ cần API key (không có ID). */
 export type StockProvider = "pexels" | "pixabay";
 /** Claude (Anthropic): khoá để Vẹt lên ý tưởng / viết kịch bản. */
-export type AiProvider = "anthropic";
+export type AiProvider = "anthropic" | "gemini";
 export type Provider = CoreProvider | StockProvider | AiProvider;
 
 export type CheckStatus = "ok" | "warning" | "error";
@@ -521,3 +521,114 @@ export type SceneEdit = Partial<
     "narration" | "caption" | "visual" | "asset" | "icon" | "duration" | "approved" | "template" | "bullets" | "speaker"
   >
 > & { image?: string | null; pose?: MascotPose | null };
+
+// ---------- Thư viện nhân vật, chuỗi, nhà cung cấp AI, tự động tạo video ----------
+
+export type Species = "parrot" | "cat" | "dog" | "owl" | "bear" | "robot" | "cloud";
+export type Accessory = "none" | "glasses" | "hat" | "cap" | "scarf" | "bow" | "headphones";
+export type Expression = "happy" | "cheeky" | "calm" | "excited";
+
+export interface CharacterInput {
+  name: string;
+  species: Species;
+  color: string;
+  accent: string;
+  accessory: Accessory;
+  expression: Expression;
+  personality: string;
+  catchphrase: string;
+  voice: string;
+}
+
+export interface Character extends CharacterInput {
+  id: number;
+  species_label: string;
+  is_host: boolean;
+  archived: boolean;
+}
+
+export interface Option<T extends string = string> {
+  id: T;
+  label: string;
+}
+
+export interface CharacterLibrary {
+  characters: Character[];
+  species: Option<Species>[];
+  accessories: Option<Accessory>[];
+  expressions: Option<Expression>[];
+  voices: string[];
+  settings: Option[];
+}
+
+export interface SeriesInput {
+  name: string;
+  description: string;
+  host_id: number;
+  guest_id: number | null;
+  setting: string;
+  intro: string;
+  outro: string;
+  pillar: string;
+}
+
+export interface Series extends SeriesInput {
+  id: number;
+  next_episode: number;
+  episodes: number;
+  archived: boolean;
+}
+
+export type AiChoice = "auto" | "gemini" | "claude";
+
+export interface AiSettings {
+  provider: AiChoice;
+  active: "gemini" | "claude" | null;
+  active_label: string;
+  connected: { gemini: boolean; claude: boolean };
+}
+
+export type AutoStageStatus = "pending" | "running" | "done" | "failed" | "waiting" | "cancelled";
+
+export interface AutoStage {
+  key: string;
+  label: string;
+  who: "ai" | "auto" | "you";
+  status: AutoStageStatus;
+  detail: string;
+}
+
+export type AutoStatus = "queued" | "running" | "waiting" | "done" | "failed" | "cancelled";
+
+export interface AutoRun {
+  id: number;
+  status: AutoStatus;
+  stage: string;
+  error: string | null;
+  source: string;
+  product_id: number | null;
+  product_name: string | null;
+  topic: string;
+  series_id: number | null;
+  host_id: number | null;
+  guest_id: number | null;
+  video_id: number | null;
+  video_status: string | null;
+  title: string | null;
+  idea: { pillar: string; hook: string; angle: string } | null;
+  pick_reason: string | null;
+  batch_id: string | null;
+  progress: number;
+  stages: AutoStage[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AutoInput {
+  product_id?: number | null;
+  topic?: string;
+  series_id?: number | null;
+  host_id?: number | null;
+  guest_id?: number | null;
+  pillar?: string;
+}

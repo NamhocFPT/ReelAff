@@ -11,7 +11,7 @@ export interface SettingsSection {
 export const TABS: { key: SettingsTab; label: string; hint: string }[] = [
   { key: "account", label: "Tài khoản", hint: "Tên hiển thị, mật khẩu" },
   { key: "brand", label: "Kênh & thương hiệu", hint: "Hồ sơ kênh, linh vật, màu" },
-  { key: "connections", label: "Kết nối", hint: "Fanpage, Shopee, Claude" },
+  { key: "connections", label: "Kết nối", hint: "Fanpage, Shopee, AI (Gemini / Claude)" },
   { key: "publishing", label: "Đăng bài", hint: "Số Reel/ngày, khoảng cách, luật" },
   { key: "video", label: "Video", hint: "Kho cảnh nền Pexels / Pixabay" },
   { key: "data", label: "Dữ liệu", hint: "Nơi lưu, bảo mật khoá" },
@@ -24,6 +24,8 @@ export const SECTIONS: SettingsSection[] = [
   { id: "brand-kit", tab: "brand", title: "Bộ nhận diện", keywords: "linh vật vẹt màu chính màu phụ logo" },
   { id: "facebook", tab: "connections", title: "Fanpage Facebook", keywords: "facebook page token graph api reels đăng" },
   { id: "shopee", tab: "connections", title: "Shopee Affiliate", keywords: "shopee app id secret link tiếp thị hoa hồng sub id" },
+  { id: "ai-provider", tab: "connections", title: "AI viết nội dung", keywords: "ai nhà cung cấp gemini claude tự động ý tưởng kịch bản mặc định" },
+  { id: "gemini", tab: "connections", title: "Gemini (Google AI Studio)", keywords: "gemini google ai studio khoá api miễn phí free" },
   { id: "anthropic", tab: "connections", title: "Claude (Anthropic)", keywords: "claude ai anthropic khoá api ý tưởng kịch bản" },
   { id: "queue", tab: "publishing", title: "Hàng đợi đăng", keywords: "số reel mỗi ngày khoảng cách giờ tạm dừng lịch" },
   { id: "rules", tab: "publishing", title: "Quy tắc cứng", keywords: "luật bình luận đầu tiên duyệt giới hạn" },
@@ -33,7 +35,7 @@ export const SECTIONS: SettingsSection[] = [
 ];
 
 /** Anchor cũ / bí danh -> mục mới (giữ các link cũ như /settings#kenh, #ai, #brand, #stock). */
-const ALIAS: Record<string, string> = { kenh: "channel", ai: "anthropic", brand: "brand-kit", stock: "pexels" };
+const ALIAS: Record<string, string> = { kenh: "channel", ai: "ai-provider", brand: "brand-kit", stock: "pexels" };
 
 export function resolveSection(hash: string | null | undefined): SettingsSection | undefined {
   const id = (hash ?? "").replace(/^#/, "");

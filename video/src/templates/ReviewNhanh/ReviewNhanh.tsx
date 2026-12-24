@@ -40,11 +40,22 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
     color: mascot?.color ?? accentColor,
     accent: mascot?.accent ?? "#2BB673",
     show: mascot?.show ?? true,
+    species: mascot?.species ?? "parrot",
+    accessory: mascot?.accessory ?? "none",
+    expression: mascot?.expression ?? "happy",
   };
 
   // Video tự do (không ảnh sản phẩm) hoặc chọn bối cảnh khác studio -> vẽ bối cảnh
   const backdrop = !productImage || setting !== "studio" ? setting : null;
-  const friendProps = { name: friend?.name ?? "Mây", color: friend?.color ?? "#7CC6FE", show: friend?.show ?? false };
+  const friendProps = {
+    name: friend?.name ?? "Mây",
+    color: friend?.color ?? "#7CC6FE",
+    accent: friend?.accent ?? "#FFFFFF",
+    show: friend?.show ?? false,
+    species: friend?.species ?? "cloud",
+    accessory: friend?.accessory ?? "none",
+    expression: friend?.expression ?? "happy",
+  };
   const legacyScene = { narration: productName, duration: totalSeconds({ lines: legacyLines }) || 1 };
   const timeline = sceneTimeline(scenes?.length ? scenes : [legacyScene]);
   const fromScenes = scenes?.length ? linesFromScenes(scenes) : null;

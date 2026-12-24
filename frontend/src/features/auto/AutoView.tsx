@@ -1,0 +1,352 @@
+"use client";
+
+import { Ban, Check, CircleDashed, Clock3, ImageOff, Loader2, Play, RotateCcw, Wand2, XCircle } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState, type FormEvent } from "react";
+
+import { Button, Card } from "@/components/ui/Card";
+import { EmptyState, Skeleton } from "@/components/ui/Feedback";
+import { LoadError } from "@/components/ui/PageState";
+import { useToast } from "@/components/ui/Toast";
+import { api } from "@/lib/api";
+import type { AutoInput, AutoRun, AutoStage, Product } from "@/lib/types";
+import { useApi } from "@/lib/useApi";
+
+const fieldCls = "w-full rounded-2xl bg-surface-2 px-4 py-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary";
+export const ACTIVE = new Set(["queued", "running", "waiting"]);
+
+export const STATUS_LABEL: Record<AutoRun["status"], string> = {
+  queued: "Đang chờ",
+  running: "AI đang làm",
+  waiting: "Đang dựng",
+  done: "Chờ bạn duyệt",
+  failed: "Lỗi",
+  cancelled: "Đã huỷ",
+};
+
+/** Sản phẩm có ảnh thật (ảnh Shopee hoặc ảnh tải lên) mới được tự động tạo video. */
+export const hasPhoto = (p: Product) => !!p.image_url || p.images.length > 0;
+
+const WHO: Record<AutoStage["who"], string> = { ai: "AI", auto: "Tự động", you: "Bạn" };
+
+function StageIcon({ s }: { s: AutoStage["status"] }) {
+  if (s === "done") return <Check size={16} className="text-green" aria-hidden />;
+  if (s === "running") return <Loader2 size={16} className="animate-spin text-primary" aria-hidden />;
+  if (s === "failed") return <XCircle size={16} className="text-danger" aria-hidden />;
+  if (s === "waiting") return <Clock3 size={16} className="text-amber" aria-hidden />;
+  if (s === "cancelled") return <Ban size={16} className="text-muted" aria-hidden />;
+  return <CircleDashed size={16} className="text-muted" aria-hidden />;
+}
+
+export function RunProgress({ run, onChange }: { run: AutoRun; onChange: (r: AutoRun) => void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  async function act(fn: (id: number) => Promise<AutoRun>, msg: string) {
+    setBusy(true);
+    try {
+      onChange(await fn(run.id));
+      toast({ kind: "success", title: msg });
+    } catch (e) {
+      toast({ kind: "error", title: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  }
+  const canCancel = ACTIVE.has(run.status) && !(run.stage === "render" && run.stages.find((s) => s.key === "render")?.status === "running");
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-lg font-semibold">{run.title || run.product_name || run.topic}</p>
+          <p className="text-sm text-muted">
+            {run.product_name ? `Sản phẩm: ${run.product_name}` : `Chủ đề: ${run.topic}`}
+            {run.source ? ` · ${run.source === "rules" ? "mẫu có sẵn" : run.source === "gemini" ? "Gemini" : run.source === "claude" ? "Claude" : run.source}` : ""}
+          </p>
+        </div>
+        <span className="rounded-full bg-surface-2 px-3 py-1 text-xs font-semibold">{STATUS_LABEL[run.status]}</span>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-label="Tiến độ" aria-valuenow={run.progress} aria-valuemin={0} aria-valuemax={100}>
+        <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${run.progress}%` }} />
+      </div>
+      <ol className="space-y-2" aria-label="Các giai đoạn">
+        {run.stages.map((s) => (
+          <li key={s.key} className="flex items-start gap-3 rounded-2xl bg-surface-2/50 px-3 py-2">
+            <span className="mt-0.5">
+              <StageIcon s={s.status} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="text-sm font-medium">{s.label}</span>
+              <span className="ml-2 text-[11px] uppercase tracking-wide text-muted">{WHO[s.who]}</span>
+              {s.detail && <span className="block text-xs text-muted">{s.detail}</span>}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {run.pick_reason && (
+        <p className="text-sm">
+          <b>AI chọn ý tưởng:</b> {run.idea?.hook} <span className="text-muted">— {run.pick_reason}</span>
+        </p>
+      )}
+      {run.error && (
+        <p role="alert" className="rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">
+          {run.error}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {run.status === "done" && run.video_id && (
+          <Link href={`/queue?video=${run.video_id}`} className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-accent">
+            Xem & duyệt video
+          </Link>
+        )}
+        {run.video_id && (
+          <Link href={`/videos/${run.video_id}`} className="inline-flex items-center gap-2 rounded-full bg-surface-2 px-4 py-2 text-sm">
+            Mở bảng phân cảnh
+          </Link>
+        )}
+        {canCancel && (
+          <Button disabled={busy} onClick={() => act(api.cancelAuto, "Đã huỷ")}>
+            <Ban size={15} aria-hidden /> Huỷ
+          </Button>
+        )}
+        {(run.status === "failed" || run.status === "cancelled") && (
+          <Button variant="primary" disabled={busy} onClick={() => act(api.resumeAuto, "Đang chạy tiếp")}>
+            <RotateCcw size={15} aria-hidden /> Chạy tiếp từ chỗ dừng
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function StartForm({ productId, onStarted }: { productId?: number; onStarted: (r: AutoRun) => void }) {
+  const toast = useToast();
+  const products = useApi(api.products);
+  const lib = useApi(api.characters);
+  const series = useApi(api.series);
+  const ai = useApi(api.aiSettings);
+  const [mode, setMode] = useState<"product" | "topic">("product");
+  const [form, setForm] = useState<AutoInput>({ product_id: productId ?? null, topic: "", series_id: null, host_id: null, guest_id: null, pillar: "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const chosen = products.data?.find((p) => p.id === form.product_id);
+  const noPhoto = mode === "product" && chosen && !hasPhoto(chosen);
+  const ready = mode === "product" ? !!chosen && !noPhoto : !!form.topic?.trim();
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!ready) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const body: AutoInput = { ...form, product_id: mode === "product" ? form.product_id : null, topic: mode === "topic" ? form.topic : "" };
+      onStarted(await api.startAuto(body));
+      toast({ kind: "success", title: "Đã bắt đầu tự động tạo video" });
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const chars = lib.data?.characters ?? [];
+  return (
+    <Card title="Bắt đầu" subtitle="Một lần bấm: ý tưởng → kịch bản → cảnh → giọng → phụ đề → dựng video. Dừng ở bước chờ duyệt.">
+      <form onSubmit={submit} className="space-y-4" noValidate>
+        <div role="radiogroup" aria-label="Tạo từ" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {(["product", "topic"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={mode === m}
+              onClick={() => setMode(m)}
+              className={`rounded-2xl px-4 py-3 text-sm font-semibold ${mode === m ? "bg-primary text-on-accent" : "bg-surface-2"}`}
+            >
+              {m === "product" ? "Từ sản phẩm (affiliate)" : "Từ chủ đề (không bán hàng)"}
+            </button>
+          ))}
+        </div>
+
+        {mode === "product" ? (
+          products.error && !products.data ? (
+            <LoadError error={products.error} onRetry={products.reload} />
+          ) : !products.data ? (
+            <Skeleton className="h-12" />
+          ) : products.data.length === 0 ? (
+            <p className="text-sm text-muted">
+              Chưa có sản phẩm nào. <Link href="/products" className="text-primary underline">Lưu sản phẩm</Link> (kèm ảnh thật) trước.
+            </p>
+          ) : (
+            <label className="block space-y-2">
+              <span className="text-sm text-muted">Sản phẩm</span>
+              <select aria-label="Chọn sản phẩm" className={fieldCls} value={form.product_id ?? ""} onChange={(e) => setForm({ ...form, product_id: e.target.value ? Number(e.target.value) : null })}>
+                <option value="">Chọn sản phẩm…</option>
+                {products.data.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                    {hasPhoto(p) ? "" : " (chưa có ảnh)"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )
+        ) : (
+          <label className="block space-y-2">
+            <span className="text-sm text-muted">Chủ đề</span>
+            <input aria-label="Chủ đề" className={fieldCls} maxLength={120} value={form.topic} onChange={(e) => setForm({ ...form, topic: e.target.value })} placeholder="Ví dụ: mẹo ngủ trưa cho dân văn phòng" />
+          </label>
+        )}
+
+        {noPhoto && (
+          <p role="alert" className="flex items-start gap-2 rounded-2xl bg-amber/10 px-4 py-3 text-sm">
+            <ImageOff size={16} className="mt-0.5 shrink-0 text-amber" aria-hidden />
+            <span>
+              Sản phẩm này chưa có ảnh thật. Video sản phẩm phải dùng ảnh thật của sản phẩm (không dùng ảnh AI).{" "}
+              <Link href="/products" className="text-primary underline">
+                Tải ảnh lên
+              </Link>{" "}
+              rồi quay lại.
+            </span>
+          </p>
+        )}
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <label className="block space-y-2">
+            <span className="text-sm text-muted">Chuỗi video (tuỳ chọn)</span>
+            <select aria-label="Chuỗi video" className={fieldCls} value={form.series_id ?? ""} onChange={(e) => setForm({ ...form, series_id: e.target.value ? Number(e.target.value) : null })}>
+              <option value="">Không thuộc chuỗi</option>
+              {(series.data ?? []).map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} (tập {s.next_episode})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block space-y-2">
+            <span className="text-sm text-muted">Chủ đề nội dung (tuỳ chọn)</span>
+            <input aria-label="Chủ đề nội dung" className={fieldCls} maxLength={40} value={form.pillar} onChange={(e) => setForm({ ...form, pillar: e.target.value })} placeholder="Ví dụ: Vẹt soi giá" />
+          </label>
+          {!form.series_id && (
+            <>
+              <label className="block space-y-2">
+                <span className="text-sm text-muted">Người dẫn</span>
+                <select aria-label="Người dẫn" className={fieldCls} value={form.host_id ?? ""} onChange={(e) => setForm({ ...form, host_id: e.target.value ? Number(e.target.value) : null })}>
+                  <option value="">Người dẫn mặc định</option>
+                  {chars.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.species_label})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {mode === "topic" && (
+                <label className="block space-y-2">
+                  <span className="text-sm text-muted">Bạn diễn</span>
+                  <select aria-label="Bạn diễn" className={fieldCls} value={form.guest_id ?? ""} onChange={(e) => setForm({ ...form, guest_id: e.target.value ? Number(e.target.value) : null })}>
+                    <option value="">Không có</option>
+                    {chars
+                      .filter((c) => c.id !== form.host_id)
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              )}
+            </>
+          )}
+        </div>
+
+        <p className="text-xs text-muted">
+          AI đang dùng: <b>{ai.data?.active_label ?? "…"}</b>.{" "}
+          {!ai.data?.active && (
+            <>
+              Chưa có khoá AI nên dùng mẫu có sẵn.{" "}
+              <Link href="/settings?tab=connections#gemini" className="text-primary underline">
+                Thêm khoá Gemini miễn phí
+              </Link>
+              .{" "}
+            </>
+          )}
+          Chế độ tự động không bịa trải nghiệm: chỗ cần trải nghiệm thật được đổi thành câu hỏi cho người xem, thông số chỉ lấy từ dữ liệu sản phẩm.
+        </p>
+        {error && (
+          <p role="alert" className="rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">
+            {error}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={!ready || busy}
+          className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-on-accent disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Wand2 size={16} aria-hidden />} Tự động tạo video
+        </button>
+      </form>
+    </Card>
+  );
+}
+
+export function AutoView({ productId, runId }: { productId?: number; runId?: number }) {
+  const { data, error, reload, setData } = useApi(api.autoRuns);
+  const [selected, setSelected] = useState<number | undefined>(runId);
+  const anyActive = (data ?? []).some((r) => ACTIVE.has(r.status));
+
+  useEffect(() => {
+    if (!anyActive) return;
+    const id = window.setInterval(() => void reload(), 3000);
+    return () => window.clearInterval(id);
+  }, [anyActive, reload]);
+
+  const upsert = (r: AutoRun) => setData((prev) => [r, ...(prev ?? []).filter((x) => x.id !== r.id)].sort((a, b) => b.id - a.id));
+  const current = data?.find((r) => r.id === selected) ?? data?.[0];
+
+  return (
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      <StartForm
+        productId={productId}
+        onStarted={(r) => {
+          upsert(r);
+          setSelected(r.id);
+        }}
+      />
+      <Card title="Tiến trình" subtitle="Tự cập nhật. Tắt máy giữa chừng thì lần sau mở lại sẽ chạy tiếp.">
+        {error && !data ? (
+          <LoadError error={error} onRetry={reload} />
+        ) : !data ? (
+          <Skeleton className="h-60" />
+        ) : data.length === 0 || !current ? (
+          <EmptyState icon={Play} title="Chưa có lần tự động nào" description="Chọn sản phẩm hoặc chủ đề rồi bấm Tự động tạo video." />
+        ) : (
+          <div className="space-y-5">
+            <RunProgress run={current} onChange={upsert} />
+            {data.length > 1 && (
+              <div>
+                <p className="mb-2 text-sm font-semibold">Các lần trước</p>
+                <ul className="space-y-1">
+                  {data.map((r) => (
+                    <li key={r.id}>
+                      <button
+                        type="button"
+                        onClick={() => setSelected(r.id)}
+                        aria-current={r.id === current.id}
+                        className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-sm ${r.id === current.id ? "bg-surface-2" : "hover:bg-surface-2/60"}`}
+                      >
+                        <span className="truncate">{r.title || r.product_name || r.topic}</span>
+                        <span className="shrink-0 text-xs text-muted">
+                          {STATUS_LABEL[r.status]} · {r.progress}%
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}

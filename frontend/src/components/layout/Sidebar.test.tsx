@@ -36,7 +36,7 @@ describe("Sidebar", () => {
       within(screen.getByRole("group", { name: group }))
         .getAllByRole("link")
         .map((a) => a.getAttribute("aria-label"));
-    expect(names("Tạo nội dung")).toEqual(["Ý tưởng", "Video tự do", "Thư viện cảnh"]);
+    expect(names("Tạo nội dung")).toEqual(["Tự động tạo video", "Ý tưởng", "Video tự do", "Nhân vật & chuỗi", "Thư viện cảnh"]);
     expect(names("Kho & đăng")).toEqual(["Kho video", "Hàng đợi đăng"]);
     expect(names("Bán hàng")).toEqual(["Sản phẩm", "Báo cáo"]);
     const nav = screen.getByRole("navigation", { name: "Điều hướng chính" });

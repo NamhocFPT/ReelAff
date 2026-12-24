@@ -154,6 +154,16 @@ def save_brand(
     kit.show_mascot = body.show_mascot
     kit.updated_at = utcnow()
     session.add(kit)
+    # Người dẫn mặc định (thư viện nhân vật) đổi theo Bộ nhận diện để hai nơi luôn khớp
+    from reelaff.models import Character
+
+    host = session.exec(
+        select(Character).where(Character.user_id == user.id, Character.is_host == True)  # noqa: E712
+    ).first()
+    if host is not None:
+        host.name, host.color, host.accent = body.mascot_name, body.color, body.accent
+        host.updated_at = utcnow()
+        session.add(host)
     session.commit()
     session.refresh(kit)
     return kit_out(kit)

@@ -63,11 +63,14 @@ Shopee Open API: `docs/SHOPEE_OPEN_API.md`.
 ```
 backend/src/reelaff/
   config.py            # đọc .env
-  models.py            # User, AuthSession, Integration, Product, Idea, Video, Scene, Job, Conversion, BrandKit, StockAsset
+  models.py            # User, AuthSession, Integration, Product, Idea, Video, Scene, Job, Conversion, BrandKit, StockAsset, Character, Series, AutoRun
   db.py                # engine/session
   main.py              # tạo FastAPI app, gắn router
   security.py          # băm mật khẩu, token phiên, mã hoá khoá API (Fernet), che secret
   api/                 # router: auth, integrations, catalog (sản phẩm thủ công), shopee, content, ideas (Vẹt lên ý tưởng + nháp bài đăng), storyboard (phân cảnh), brand (bộ nhận diện + hồ sơ kênh), stock (cảnh nền), reports
+  ai/llm.py            # nhà cung cấp AI: GeminiLLM (JSON theo schema, thử lại khi sai JSON, 429 -> chờ / model nhẹ / báo số giây) + ClaudeLLM; chọn ở Cài đặt (api/deps.ai_client)
+  characters.py        # thư viện nhân vật (loài, phụ kiện, biểu cảm), người dẫn mặc định, chuỗi video + đánh số tập; api/characters.py
+  auto.py              # "Tự động tạo video": ý tưởng -> chọn -> kịch bản (chế độ AUTO, không bịa trải nghiệm) -> cảnh -> giọng -> phụ đề -> dựng -> dừng ở Chờ duyệt; lưu tiến độ để chạy tiếp; api/auto.py
   stock/               # Pexels/Pixabay: providers.py (tìm/lấy theo id), keywords.py (gợi ý từ khoá), store.py (tải + cache + ghi công)
   storyboard/split.py  # kịch bản -> 4–8 cảnh (Claude, lỗi thì chia bằng luật) + luật cứng + tự gán mẫu cảnh / tư thế vẹt
   freeform.py          # video nội dung tự do (không sản phẩm): bối cảnh, chủ đề kênh, chia cảnh theo mẫu Talk/Dialogue/ListTips/FactCard/QandA/Story, [KIỂM TRA THÔNG TIN: …], has_affiliate
@@ -85,7 +88,7 @@ backend/src/reelaff/
 backend/scripts/voice_samples.py  # tạo mẫu 10 giọng VieNeu
 frontend/src/
   app/(auth)/          # /login, /register (không có sidebar)
-  app/(app)/           # các trang cần đăng nhập: / products ideas videos (Kho video) queue (Hàng đợi đăng) guide reports settings; review + schedule chuyển hướng về queue
+  app/(app)/           # các trang cần đăng nhập: / auto (Tự động tạo video) characters (Nhân vật & chuỗi) products ideas videos (Kho video) queue (Hàng đợi đăng) guide reports settings; review + schedule chuyển hướng về queue
   proxy.ts             # chặn trang khi chưa đăng nhập (Next 16: proxy thay middleware)
   components/          # layout (Sidebar, Topbar), ui (Card, KpiCard, DataTable...), charts
   features/            # auth, brand (+ Hồ sơ kênh), dashboard, freeform (Tạo video tự do), ideas (Ý tưởng, ScriptComposer), library (Thư viện cảnh), videos (Kho video), queue (Hàng đợi đăng), workflow (thanh tiến trình + nội dung hướng dẫn từng bước), onboarding, guide, products, reports, settings (sections.ts: nhóm + link sâu, dirty.tsx: báo chưa lưu), storyboard
@@ -93,7 +96,7 @@ frontend/src/
   test/fixtures.ts     # dữ liệu giả CHỈ dùng trong test
   styles/tokens.ts     # DESIGN TOKENS — nguồn duy nhất cho màu/spacing/chữ
 video/src/templates/ReviewNhanh/  # template 9:16/1:1/16:9, props `scenes` (hoặc `lines` kiểu cũ) + schema; scenes.tsx = 12 mẫu cảnh (6 sản phẩm + 6 nội dung tự do), settings.tsx = 7 bối cảnh vẽ sẵn
-video/src/mascot/     # linh vật "Vẹt" SVG tự vẽ (Parrot.tsx) + bạn diễn "Mây" (Buddy.tsx) + tư thế/cử động (pose.ts); frontend import qua alias @video/*
+video/src/mascot/     # linh vật "Vẹt" SVG tự vẽ (Parrot.tsx) + bạn diễn "Mây" (Buddy.tsx) + tư thế/cử động (pose.ts) + Character.tsx (mọi nhân vật: 7 loài, phụ kiện, biểu cảm — cùng thông số = cùng hình); frontend import qua alias @video/*
 docs/                  # PROJECT_CONTEXT, ARCHITECTURE, ROADMAP, DESIGN, sessions/, decisions/
 ```
 

@@ -10,8 +10,7 @@ import {
   useVideoConfig,
 } from "remotion";
 
-import { Buddy } from "../../mascot/Buddy";
-import { Parrot } from "../../mascot/Parrot";
+import { type Accessory, Character, type Expression, type Species } from "../../mascot/Character";
 import type { Pose } from "../../mascot/pose";
 import { formatPrice, type SceneTemplate, type Setting, type TimedScene, type TimedWord } from "./schema";
 import { SettingBackdrop } from "./settings";
@@ -35,13 +34,20 @@ export const DEFAULT_POSE: Record<SceneTemplate, Pose> = {
   story: "idle",
 };
 
-export interface Friend {
+interface Rig {
+  species?: Species | null;
+  accessory?: Accessory | null;
+  expression?: Expression | null;
+}
+
+export interface Friend extends Rig {
   name: string;
   color: string;
+  accent?: string | null;
   show: boolean;
 }
 
-export interface Brand {
+export interface Brand extends Rig {
   color: string;
   accent: string;
   show: boolean;
@@ -142,7 +148,7 @@ const Mascot: React.FC<{ brand: Brand; pose: Pose; size: number; style: React.CS
   if (!brand.show) return null;
   return (
     <div data-testid="mascot" style={{ position: "absolute", ...style, transform: `scale(${0.6 + enter * 0.4})`, transformOrigin: "bottom center" }}>
-      <Parrot t={t} pose={pose} size={size} color={brand.color} accent={brand.accent} words={words} flip={flip} />
+      <Character spec={brand} t={t} pose={pose} size={size} words={words} flip={flip} />
     </div>
   );
 };
@@ -196,9 +202,11 @@ const SanPham: React.FC<LayoutProps> = ({ scene, brand, productImage, productNam
   );
 };
 
-/** So sánh: 2 cột Trước / Sau (gạch đầu dòng 1 và 2). */
-const SoSanh: React.FC<LayoutProps> = ({ scene, brand, words }) => {
-  const { u, height, width, frame, fps } = useScene();
+/** So sánh: 2 cột Trước / Sau (gạch đầu dòng 1 và 2) + ảnh thật của sản phẩm (nếu có). */
+const SoSanh: React.FC<LayoutProps> = ({ scene, brand, words, productImage }) => {
+  const { u, height, width, frame, fps, portrait } = useScene();
+  const photo = scene.image || productImage;
+  const photoBox = (portrait ? 230 : 170) * u;
   const [left = "Trước", right = "Sau"] = scene.bullets ?? [];
   const col = (label: string, text: string, good: boolean, i: number) => {
     const s = spring({ frame: frame - i * 8, fps, config: { damping: 14 } });
@@ -212,7 +220,12 @@ const SoSanh: React.FC<LayoutProps> = ({ scene, brand, words }) => {
   return (
     <>
       <Title text={scene.caption ?? ""} size={76} top={height * 0.07} />
-      <div style={{ position: "absolute", top: height * 0.25, left: width * 0.06, right: width * 0.06, display: "flex", gap: 30 * u }}>
+      {photo ? (
+        <div data-testid="product-photo" style={portrait ? { position: "absolute", top: height * 0.17, left: width / 2 - photoBox / 2 } : { position: "absolute", top: 30 * u, right: 30 * u }}>
+          <ProductCard src={photo} box={photoBox} zoom={false} scene={scene} />
+        </div>
+      ) : null}
+      <div style={{ position: "absolute", top: height * (photo && portrait ? 0.31 : 0.25), left: width * 0.06, right: width * 0.06, display: "flex", gap: 30 * u }}>
         {col("Trước", left, false, 0)}
         {col("Sau", right, true, 1)}
       </div>
@@ -270,7 +283,7 @@ const Classic: React.FC<LayoutProps> = ({ scene, brand, productImage, words }) =
   const bobY = Math.sin(t * 2.4) * 10;
   let inner: React.ReactNode;
   if (scene.asset === "icon" && scene.icon) inner = <div style={{ fontSize: box * 0.6, lineHeight: 1, transform: `scale(${enter}) translateY(${bobY}px)` }}>{scene.icon}</div>;
-  else if (scene.asset === "mascot") inner = <Parrot t={t} pose={(scene.pose as Pose) ?? "wave"} size={box * 0.8} color={brand.color} accent={brand.accent} words={words} />;
+  else if (scene.asset === "mascot") inner = <Character spec={brand} t={t} pose={(scene.pose as Pose) ?? "wave"} size={box * 0.8} words={words} />;
   else inner = <ProductCard src={scene.image || productImage} box={box} scene={scene} />;
   return <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", top: -height * 0.12 }}>{inner}</AbsoluteFill>;
 };
@@ -291,7 +304,15 @@ const BuddyAt: React.FC<{ friend?: Friend; size: number; style: React.CSSPropert
   if (!friend?.show) return null;
   return (
     <div style={{ position: "absolute", ...style, transform: `scale(${0.6 + enter * 0.4})`, transformOrigin: "bottom center" }}>
-      <Buddy t={t} size={size} color={friend.color} talking={talking} words={talking ? words : null} flip={flip} />
+      <Character
+        spec={{ species: friend.species ?? "cloud", color: friend.color, accent: friend.accent ?? "#FFFFFF", accessory: friend.accessory, expression: friend.expression }}
+        t={t}
+        pose={talking ? "wave" : "idle"}
+        size={size}
+        talking={talking}
+        words={talking ? words : null}
+        flip={flip}
+      />
     </div>
   );
 };

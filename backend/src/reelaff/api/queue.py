@@ -174,11 +174,12 @@ def onboarding(
         ),
         (
             "anthropic",
-            "Khoá Claude",
-            connected(IntegrationProvider.ANTHROPIC),
+            "Khoá AI (Gemini / Claude)",
+            connected(IntegrationProvider.GEMINI) or connected(IntegrationProvider.ANTHROPIC),
             True,
-            "/settings?tab=connections#anthropic",
-            "Tuỳ chọn: Vẹt viết ý tưởng / kịch bản bằng AI. Chưa có thì dùng mẫu có sẵn.",
+            "/settings?tab=connections#gemini",
+            "Tuỳ chọn: AI lên ý tưởng, viết kịch bản, tự động tạo video. Gemini có gói miễn phí. "
+            "Chưa có thì dùng mẫu có sẵn.",
         ),
         (
             "stock",

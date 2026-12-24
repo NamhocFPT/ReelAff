@@ -260,7 +260,7 @@ def claude_topic_ideas(ideator, topic: str, persona: Persona, pillars: list[str]
     out = ideator._parse(topic_system(persona, friend), prompt, TopicIdeasOut, "medium")
     ideas = clean_topic_ideas(out.ideas, pillars, persona)
     if not ideas:
-        raise IdeationError("Claude không trả về ý tưởng hợp lệ")
+        raise IdeationError("AI không trả về ý tưởng hợp lệ")
     return ideas
 
 
@@ -290,7 +290,7 @@ def claude_topic_scripts(ideator, topic: str, persona: Persona, idea: IdeaDraft,
         for i, v in enumerate(out.variants[:2])
     ]
     if not variants:
-        raise IdeationError("Claude không trả về kịch bản nào")
+        raise IdeationError("AI không trả về kịch bản nào")
     return variants
 
 

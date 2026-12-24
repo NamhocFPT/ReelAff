@@ -1,4 +1,4 @@
-"""Gắn khoá API theo tài khoản: Facebook Fanpage, Shopee Affiliate, Pexels, Pixabay, Claude.
+"""Gắn khoá API theo tài khoản: Facebook Fanpage, Shopee Affiliate, Pexels, Pixabay, Claude, Gemini.
 
 Secret/token được mã hoá (Fernet) trước khi lưu và KHÔNG BAO GIỜ trả về giao diện —
 chỉ trả giá trị đã che (••••1234) và kết quả kiểm tra kết nối gần nhất.
@@ -17,6 +17,7 @@ from reelaff.integrations_check import (
     CheckResult,
     check_anthropic,
     check_facebook,
+    check_gemini,
     check_shopee,
     check_stock,
 )
@@ -27,7 +28,12 @@ router = APIRouter(prefix="/api/integrations", tags=["integrations"])
 
 
 # chỉ cần API key (không có ID)
-KEY_ONLY = (IntegrationProvider.PEXELS, IntegrationProvider.PIXABAY, IntegrationProvider.ANTHROPIC)
+KEY_ONLY = (
+    IntegrationProvider.PEXELS,
+    IntegrationProvider.PIXABAY,
+    IntegrationProvider.ANTHROPIC,
+    IntegrationProvider.GEMINI,
+)
 
 
 class CredentialsIn(BaseModel):
@@ -162,6 +168,8 @@ def run_check(
     """Gọi API thật một lần (nhẹ nhất có thể)."""
     if provider == IntegrationProvider.ANTHROPIC:
         return check_anthropic(c.claude_factory(secret))
+    if provider == IntegrationProvider.GEMINI:
+        return check_gemini(c.gemini_factory(secret))
     http = c.http_factory()
     if provider in KEY_ONLY:
         return check_stock(http, provider.value, secret)

@@ -3,6 +3,15 @@
  * Gọi đường dẫn tương đối /api/* (Next chuyển tiếp sang backend), cookie phiên tự đi kèm.
  */
 import type {
+  AiChoice,
+  AiSettings,
+  AutoInput,
+  AutoRun,
+  Character,
+  CharacterInput,
+  CharacterLibrary,
+  Series,
+  SeriesInput,
   Onboarding,
   QueueData,
   QueueItem,
@@ -321,6 +330,28 @@ export const api = {
   retryScene: (id: number) => request<Storyboard>("POST", `/api/scenes/${id}/retry`),
   regenerateScene: (id: number) => request<Storyboard>("POST", `/api/scenes/${id}/regenerate`),
   assemble: (videoId: number) => request<Storyboard>("POST", `/api/videos/${videoId}/assemble`),
+
+  // Thư viện nhân vật + chuỗi video
+  characters: () => request<CharacterLibrary>("GET", "/api/characters"),
+  createCharacter: (c: CharacterInput) => request<Character>("POST", "/api/characters", c),
+  updateCharacter: (id: number, c: CharacterInput) => request<Character>("PUT", `/api/characters/${id}`, c),
+  setHost: (id: number) => request<{ characters: Character[] }>("POST", `/api/characters/${id}/host`),
+  archiveCharacter: (id: number) => request<{ characters: Character[] }>("DELETE", `/api/characters/${id}`),
+  series: () => request<Series[]>("GET", "/api/series"),
+  createSeries: (s: SeriesInput) => request<Series>("POST", "/api/series", s),
+  updateSeries: (id: number, s: SeriesInput) => request<Series>("PUT", `/api/series/${id}`, s),
+  archiveSeries: (id: number) => request<void>("DELETE", `/api/series/${id}`),
+
+  // Nhà cung cấp AI
+  aiSettings: () => request<AiSettings>("GET", "/api/ai/settings"),
+  saveAiSettings: (provider: AiChoice) => request<AiSettings>("PUT", "/api/ai/settings", { provider }),
+
+  // Tự động tạo video
+  autoRuns: () => request<AutoRun[]>("GET", "/api/auto/runs"),
+  autoRun: (id: number) => request<AutoRun>("GET", `/api/auto/runs/${id}`),
+  startAuto: (body: AutoInput) => request<AutoRun>("POST", "/api/auto/runs", body),
+  cancelAuto: (id: number) => request<AutoRun>("POST", `/api/auto/runs/${id}/cancel`),
+  resumeAuto: (id: number) => request<AutoRun>("POST", `/api/auto/runs/${id}/resume`),
 
   // Báo cáo
   dashboard: () => request<DashboardData>("GET", "/api/dashboard"),

@@ -65,3 +65,14 @@
 - [ ] Lấy insight Reels (lượt xem, giữ chân) từ Graph API
 - [ ] Dashboard: hoa hồng/ngày, top Sub ID, tỉ lệ chuyển đổi theo template/giọng/hook
 - [ ] Gợi ý sản phẩm & hook dựa trên dữ liệu (Claude phân tích báo cáo)
+
+## Nâng cấp lớn (yêu cầu 2026-12-24)
+
+- [x] GĐ1: nhà cung cấp AI Gemini (miễn phí) / Claude, chọn trong Cài đặt; JSON theo schema, thử lại, xử lý giới hạn 429
+- [x] GĐ1: thư viện nhân vật (nhiều nhân vật gốc, người dẫn mặc định) + chuỗi video (nhân vật, bối cảnh, câu mở/kết, đánh số tập)
+- [x] GĐ1: "Tự động tạo video" một lần bấm, dừng ở Chờ duyệt, huỷ / chạy tiếp / chạy tiếp sau khi khởi động lại
+- [x] GĐ1: video sản phẩm bắt buộc ảnh thật; nhân vật đứng cạnh ảnh
+- [ ] GĐ2: tạo hàng loạt (nhiều sản phẩm/chủ đề -> hàng đợi tự động, bảng theo dõi, duyệt/lên lịch hàng loạt trong giới hạn/ngày)
+- [ ] GĐ3: trình chỉnh sửa video trong trình duyệt (dòng thời gian cảnh, cắt/đổi thứ tự/tách, chữ, phụ đề, tư thế, nhạc, xem trước, dựng lại phần đổi)
+- [ ] GĐ4: cải tổ giao diện (trang chủ 3 nút lớn, điều hướng gọn, phím tắt, trạng thái trống, điện thoại)
+- [ ] `uv lock` để cập nhật uv.lock cho google-genai (máy này chưa có lệnh uv)

@@ -333,34 +333,30 @@ class SceneSplitError(RuntimeError):
 
 
 class ClaudeSceneSplitter:
-    """Gọi Claude qua SDK chính thức (structured output, fallback phía server khi bị từ chối)."""
+    """Chia cảnh bằng AI (Claude hoặc Gemini, reelaff.ai.llm). Client Claude thô vẫn dùng được."""
 
     def __init__(self, api_key: str | None = None, model: str = "claude-opus-5-5", client=None):
+        from reelaff.ai.llm import ClaudeLLM, is_llm
+
         if client is None:
             import anthropic
 
             client = anthropic.Anthropic(api_key=api_key) if api_key else anthropic.Anthropic()
-        self.client = client
-        self.model = model
+        self.llm = client if is_llm(client) else ClaudeLLM(client, model)
+        self.provider = self.llm.provider
 
     def split(self, script: str, product_name: str) -> list[SceneDraft]:
-        response = self.client.beta.messages.parse(
-            model=self.model,
-            max_tokens=16000,
-            system=SPLIT_SYSTEM_PROMPT,
-            messages=[
-                {
-                    "role": "user",
-                    "content": f"Sản phẩm: {product_name}\n\nKịch bản:\n{script}",
-                }
-            ],
-            output_format=StoryboardOut,
-            output_config={"effort": "medium"},
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
-        )
-        if response.stop_reason != "end_turn" or response.parsed_output is None:
-            raise SceneSplitError(f"Claude không trả về phân cảnh ({response.stop_reason})")
+        from reelaff.ai.llm import AIError
+
+        try:
+            out = self.llm.parse(
+                SPLIT_SYSTEM_PROMPT,
+                f"Sản phẩm: {product_name}\n\nKịch bản:\n{script}",
+                StoryboardOut,
+                "medium",
+            )
+        except AIError as e:
+            raise SceneSplitError(str(e)) from e
         drafts = [
             SceneDraft(
                 s.role,
@@ -373,7 +369,7 @@ class ClaudeSceneSplitter:
                 template=s.template,
                 bullets=tuple(s.bullets),
             )
-            for s in response.parsed_output.scenes
+            for s in out.scenes
         ]
         return enforce_rules(drafts)
 
@@ -386,7 +382,7 @@ def split_script(
         try:
             drafts = splitter.split(script, product_name)
             if drafts:
-                return drafts, "claude"
+                return drafts, getattr(splitter, "provider", "claude")
         except Exception:  # noqa: BLE001 — mọi lỗi Claude đều quay về cách chia bằng luật
             pass
     return split_by_rules(script), "rules"

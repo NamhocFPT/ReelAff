@@ -333,3 +333,89 @@ def check_anthropic(client) -> CheckResult:
     if first is not None:
         details.insert(0, {"label": "Model khả dụng", "value": getattr(first, "id", "")})
     return CheckResult(True, "ok", "Kết nối Claude thành công", latency_ms=ms, details=details)
+
+
+def check_gemini(llm) -> CheckResult:
+    """Thử khoá Gemini bằng lệnh miễn phí: lấy thông tin model (không sinh nội dung).
+    `llm` là GeminiLLM (có `.client`, `.model`, `.fallback_model`)."""
+    from reelaff.ai.llm import retry_after_seconds
+
+    start = time.perf_counter()
+    models = [m for m in (llm.model, getattr(llm, "fallback_model", None)) if m]
+    found, last = None, None
+    for name in models:
+        try:
+            found = llm.client.models.get(model=name)
+            break
+        except Exception as e:  # noqa: BLE001 — dịch lỗi SDK bên dưới
+            last = e
+            if getattr(e, "code", None) == 404:
+                continue
+            break
+    if found is None:
+        e = last
+        code = getattr(e, "code", None)
+        raw = str(e)[:500] if e else ""
+        if code == 429:
+            wait = retry_after_seconds(e)
+            return CheckResult(
+                True,
+                "warning",
+                "Khoá Gemini hợp lệ nhưng đã chạm giới hạn miễn phí",
+                f"Thử lại sau khoảng {wait} giây (hạn mức tính theo dự án, reset mỗi ngày).",
+                "rate_limited",
+                raw,
+                _ms(start),
+            )
+        if code in (400, 401, 403):
+            return CheckResult(
+                False,
+                "error",
+                "Gemini từ chối khoá API",
+                "Kiểm tra lại khoá (thường bắt đầu bằng AIza, không thừa dấu cách). "
+                "Tạo khoá miễn phí ở aistudio.google.com/apikey.",
+                "invalid_key",
+                raw,
+                _ms(start),
+            )
+        if code == 404:
+            return CheckResult(
+                False,
+                "error",
+                "Khoá hợp lệ nhưng không dùng được model Gemini đã cấu hình",
+                f"Đổi GEMINI_MODEL trong .env (đang là {llm.model}).",
+                "model_not_found",
+                raw,
+                _ms(start),
+            )
+        if code is None:
+            return CheckResult(
+                False,
+                "error",
+                "Không kết nối được tới Gemini",
+                "Kiểm tra mạng / tường lửa, rồi thử lại.",
+                "network",
+                raw,
+                _ms(start),
+            )
+        return CheckResult(
+            False,
+            "error",
+            f"Gemini báo lỗi {code}",
+            "Thử lại sau ít phút.",
+            "api_error",
+            raw,
+            _ms(start),
+        )
+    ms = _ms(start)
+    name = (getattr(found, "name", "") or models[0]).removeprefix("models/")
+    return CheckResult(
+        True,
+        "ok",
+        "Kết nối Gemini thành công",
+        latency_ms=ms,
+        details=[
+            {"label": "Model", "value": name},
+            {"label": "Thời gian phản hồi", "value": f"{ms} ms"},
+        ],
+    )

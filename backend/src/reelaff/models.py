@@ -167,6 +167,11 @@ class Video(SQLModel, table=True):
     script_text: str | None = None
     split_source: str | None = None  # "claude" | "rules"
     render_error: str | None = None
+    # Nhân vật + chuỗi (series): cùng thông số -> cùng hình qua mọi tập
+    host_id: int | None = Field(default=None, foreign_key="character.id")
+    guest_id: int | None = Field(default=None, foreign_key="character.id")
+    series_id: int | None = Field(default=None, foreign_key="series.id", index=True)
+    episode: int | None = None
     created_at: datetime = Field(default_factory=utcnow)
 
 
@@ -238,6 +243,7 @@ class IntegrationProvider(StrEnum):
     PEXELS = "pexels"  # kho video/ảnh miễn phí (chỉ cần API key)
     PIXABAY = "pixabay"
     ANTHROPIC = "anthropic"  # khoá Claude để Vẹt lên ý tưởng / viết kịch bản (chỉ cần API key)
+    GEMINI = "gemini"  # khoá Gemini (Google AI Studio, có gói miễn phí) — chỉ cần API key
 
 
 class Integration(SQLModel, table=True):
@@ -317,6 +323,8 @@ class BrandKit(SQLModel, table=True):
     posts_per_day: int = 2
     min_gap_hours: int = 3
     queue_paused: bool = False
+    # Nhà cung cấp AI mặc định: auto (Gemini nếu có khoá, không thì Claude) | gemini | claude
+    ai_provider: str = "auto"
     updated_at: datetime = Field(default_factory=utcnow)
 
 
@@ -338,3 +346,69 @@ class StockAsset(SQLModel, table=True):
     license: str = ""
     query: str = ""
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class Character(SQLModel, table=True):
+    """Nhân vật tự vẽ bằng code (vector rig, không ảnh AI): cùng thông số -> cùng một hình.
+    Dùng làm người dẫn (host) / bạn diễn (guest) cho video và cả chuỗi video."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    name: str
+    species: str = "parrot"  # parrot | cat | dog | owl | bear | robot | cloud
+    color: str = "#FAD85D"
+    accent: str = "#2BB673"
+    accessory: str = "none"  # none | glasses | hat | scarf | bow | headphones | cap
+    expression: str = "happy"  # happy | cheeky | calm | excited
+    personality: str = ""  # tính cách, cách nói chuyện (đưa vào prompt AI)
+    catchphrase: str = ""
+    voice: str = ""  # giọng preset VieNeu ("" = giọng mặc định của kênh)
+    is_host: bool = Field(default=False, index=True)  # người dẫn mặc định của tài khoản
+    archived: bool = False
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class Series(SQLModel, table=True):
+    """Chuỗi video: cố định nhân vật, bối cảnh, câu mở/kết, đánh số tập."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    name: str
+    description: str = ""
+    host_id: int | None = Field(default=None, foreign_key="character.id")
+    guest_id: int | None = Field(default=None, foreign_key="character.id")
+    setting: str = "studio"
+    intro: str = ""  # câu mở đầu cố định của chuỗi ("" = câu mở của kênh)
+    outro: str = ""  # câu kết cố định ("" = câu kết của kênh)
+    pillar: str = ""  # chủ đề kênh mặc định
+    next_episode: int = 1
+    archived: bool = False
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class AutoRun(SQLModel, table=True):
+    """Một lần "Tự động tạo video": ý tưởng -> chọn ý hay nhất -> kịch bản -> chia cảnh ->
+    gán mẫu/nhân vật -> giọng -> phụ đề -> dựng -> DỪNG ở "Chờ duyệt" (không bao giờ tự đăng)."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    product_id: int | None = Field(default=None, foreign_key="product.id")
+    topic: str = ""
+    series_id: int | None = Field(default=None, foreign_key="series.id")
+    host_id: int | None = Field(default=None, foreign_key="character.id")
+    guest_id: int | None = Field(default=None, foreign_key="character.id")
+    pillar: str = ""
+    # queued | running | waiting (chờ worker tạo cảnh/dựng) | done | failed | cancelled
+    status: str = Field(default="queued", index=True)
+    stage: str = "ideas"  # khoá giai đoạn hiện tại (reelaff.auto.STAGES)
+    stages_json: str = "{}"  # {stage: {status, detail, at}}
+    state_json: str = (
+        "{}"  # kết quả trung gian (ý tưởng, kịch bản...) để chạy tiếp sau khởi động lại
+    )
+    error: str | None = None
+    source: str = "rules"  # gemini | claude | rules
+    video_id: int | None = Field(default=None, foreign_key="video.id")
+    batch_id: str | None = Field(default=None, index=True)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)

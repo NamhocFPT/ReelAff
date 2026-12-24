@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     anthropic_api_key: str | None = None
     claude_model: str = "claude-opus-5-5"
 
+    # Gemini (Google AI Studio) — gói miễn phí dùng được. Model Flash nhanh, dự phòng Flash-Lite
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-3.8-flash"
+    gemini_fallback_model: str = "gemini-3.5-flash-lite"
+
     # Facebook Fanpage (Graph API) — chỉ dùng khi tài khoản chưa nhập trong Cài đặt (dev)
     fb_page_id: str | None = None
     fb_page_token: str | None = None
