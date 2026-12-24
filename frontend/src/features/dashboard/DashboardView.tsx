@@ -1,7 +1,8 @@
-import { CalendarClock, ClipboardList, Link2, Store, Wand2 } from "lucide-react";
+import { CalendarClock, ClipboardList, Link2, Store } from "lucide-react";
 import Link from "next/link";
 
 import { ConnectionBanner } from "@/features/connections/ConnectionStatus";
+import { QuickStart } from "@/features/home/QuickStart";
 import { OnboardingChecklist } from "@/features/onboarding/OnboardingChecklist";
 import { SalesLineChart, StatusPie, WeeklyBarChart } from "@/components/charts/LazyCharts";
 import { Calendar } from "@/components/ui/Calendar";
@@ -53,21 +54,11 @@ export function DashboardView({ data, now = new Date() }: { data: DashboardData;
       <div className="stagger min-w-0 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">Xin chào, {data.greeting_name}</h2>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/auto"
-              className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-accent transition hover:brightness-95"
-            >
-              <Wand2 size={15} aria-hidden /> Tự động tạo video
-            </Link>
-            <Link
-              href="/queue"
-              className="inline-flex items-center gap-2 rounded-full border border-surface-2 bg-surface px-4 py-2 text-sm font-medium text-text transition hover:bg-surface-2"
-            >
-              <CalendarClock size={15} aria-hidden /> Hàng đợi đăng
-            </Link>
-          </div>
+          <span className="hidden text-xs text-muted md:inline">
+            Bấm <kbd className="rounded bg-surface-2 px-1.5">?</kbd> để xem phím tắt
+          </span>
         </div>
+        <QuickStart />
         <OnboardingChecklist />
         <ConnectBanner connections={data.connections} />
         {/* Đã nhập khoá nhưng kiểm tra lỗi / thiếu quyền */}

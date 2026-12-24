@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { Shortcuts } from "@/components/layout/Shortcuts";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Topbar } from "@/components/layout/Topbar";
 import { ToastProvider } from "@/components/ui/Toast";
@@ -19,6 +20,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               <main className="mx-auto w-full min-w-0 max-w-[1440px] px-4 pb-10 md:px-8">{children}</main>
             </div>
           </div>
+          <Shortcuts />
         </ToastProvider>
       </ConnectionsProvider>
     </AuthProvider>

@@ -61,6 +61,13 @@
 - Thử thật (tài khoản tạm, đã xoá): video 3 cảnh, sửa chữ + 2 nhãn + nhạc, dựng lại 35–41 giây (chỉ cảnh đổi được tạo lại); kiểm tra đuôi video có nhạc (−44 dB so với −91 dB khi không nhạc). Ảnh: docs/screenshots/2026-12-24-editor-*.png.
 - Test: backend 215, frontend 130, video 33.
 
+## Giai đoạn 4: cải tổ giao diện
+
+- Trang chủ: 3 thẻ lớn "Tạo 1 video" (/auto), "Tạo hàng loạt" (/auto?tab=batch), "Tiếp tục video dở" (3 video nháp/lỗi/bị trả lại/đang dựng mới nhất, mở thẳng trình chỉnh sửa; đếm video chờ duyệt -> Hàng đợi đăng). `features/home/QuickStart.tsx`.
+- Menu: nút vàng "Tạo video mới" trên cùng; 3 nhóm Tạo video (Tự động, Video tự do, Ý tưởng) / Kho & đăng (Kho video, Hàng đợi đăng, Báo cáo) / Tài nguyên (Sản phẩm, Nhân vật & chuỗi, Thư viện cảnh). Tiêu đề trang con: Phân cảnh, Chỉnh sửa video, Tạo video.
+- Phím tắt toàn app (`components/layout/Shortcuts.tsx`): N tạo 1 video, B hàng loạt, H tổng quan, V kho video, Q hàng đợi, / tìm sản phẩm, ? bảng phím tắt; không bắt phím khi đang gõ hay khi có hộp thoại.
+- Rà 13 trang ở 1440px và 390px (tài khoản tạm, đã xoá): không tràn ngang, không lỗi trang, không nút thiếu nhãn. Ảnh: docs/screenshots/2026-12-24-ui-*.png.
+
 ## Vấn đề còn mở
 
 - Chưa thử với khoá Gemini thật (chủ dự án chưa lưu khoá).

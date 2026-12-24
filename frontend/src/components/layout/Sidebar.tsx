@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LayoutTemplate,
   Lightbulb,
+  Plus,
   Settings,
   ShoppingBag,
   Users,
@@ -39,13 +40,11 @@ type NavItem = { href: string; label: string; icon: LucideIcon };
 export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
   { label: null, items: [{ href: "/", label: "Tổng quan", icon: LayoutDashboard }] },
   {
-    label: "Tạo nội dung",
+    label: "Tạo video",
     items: [
       { href: "/auto", label: "Tự động tạo video", icon: Wand2 },
-      { href: "/ideas", label: "Ý tưởng", icon: Lightbulb },
       { href: "/videos/free", label: "Video tự do", icon: Sparkles },
-      { href: "/characters", label: "Nhân vật & chuỗi", icon: Users },
-      { href: "/library", label: "Thư viện cảnh", icon: LayoutTemplate },
+      { href: "/ideas", label: "Ý tưởng", icon: Lightbulb },
     ],
   },
   {
@@ -53,13 +52,15 @@ export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
     items: [
       { href: "/videos", label: "Kho video", icon: Clapperboard },
       { href: "/queue", label: "Hàng đợi đăng", icon: CalendarClock },
+      { href: "/reports", label: "Báo cáo", icon: BarChart3 },
     ],
   },
   {
-    label: "Bán hàng",
+    label: "Tài nguyên",
     items: [
       { href: "/products", label: "Sản phẩm", icon: ShoppingBag },
-      { href: "/reports", label: "Báo cáo", icon: BarChart3 },
+      { href: "/characters", label: "Nhân vật & chuỗi", icon: Users },
+      { href: "/library", label: "Thư viện cảnh", icon: LayoutTemplate },
     ],
   },
 ];
@@ -76,7 +77,16 @@ export function isActive(href: string, pathname: string | null): boolean {
   return pathname.startsWith(href) && !more;
 }
 
+/** Trang con không có mục menu riêng. */
+const SUB_TITLES: [RegExp, string][] = [
+  [/^\/videos\/\d+\/edit/, "Chỉnh sửa video"],
+  [/^\/videos\/new/, "Tạo video"],
+  [/^\/videos\/\d+/, "Phân cảnh"],
+];
+
 export function pageTitle(pathname: string | null): string {
+  const sub = pathname ? SUB_TITLES.find(([re]) => re.test(pathname)) : undefined;
+  if (sub) return sub[1];
   return NAV_ITEMS.find((i) => isActive(i.href, pathname))?.label ?? "ReelAff";
 }
 
@@ -159,6 +169,20 @@ function NavList({ expanded, onNavigate }: { expanded: boolean; onNavigate?: () 
   const worst = useWorstHealth();
   return (
     <>
+      <div className={`shrink-0 px-3 ${expanded ? "" : "flex justify-center"}`}>
+        <Link
+          href="/auto"
+          onClick={onNavigate}
+          aria-label="Tạo video mới"
+          title={expanded ? "Phím tắt: N" : "Tạo video mới (N)"}
+          className={`flex h-11 items-center rounded-2xl bg-primary font-semibold text-on-accent transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 ${
+            expanded ? "w-full gap-2 px-3 text-sm" : "w-11 justify-center"
+          }`}
+        >
+          <Plus size={20} className="shrink-0" />
+          {expanded && <span className="whitespace-nowrap">Tạo video mới</span>}
+        </Link>
+      </div>
       <nav aria-label="Điều hướng chính" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden px-3 pb-2 [scrollbar-width:thin]">
         {NAV_GROUPS.map((g) => (
           <div key={g.label ?? "main"} role="group" aria-label={g.label ?? "Chung"} className={`flex flex-col gap-1 ${expanded ? "" : "items-center"}`}>

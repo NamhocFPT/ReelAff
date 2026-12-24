@@ -30,15 +30,16 @@ describe("Sidebar", () => {
     expect(screen.queryByRole("link", { name: "Hàng chờ duyệt" })).not.toBeInTheDocument();
   });
 
-  it("chia nhóm Tạo nội dung / Kho & đăng / Bán hàng; Hướng dẫn, Cài đặt nằm ngoài danh sách cuộn", () => {
+  it("chia nhóm Tạo video / Kho & đăng / Tài nguyên; nút Tạo video mới; Hướng dẫn, Cài đặt nằm ngoài danh sách cuộn", () => {
     render(<Sidebar />);
     const names = (group: string) =>
       within(screen.getByRole("group", { name: group }))
         .getAllByRole("link")
         .map((a) => a.getAttribute("aria-label"));
-    expect(names("Tạo nội dung")).toEqual(["Tự động tạo video", "Ý tưởng", "Video tự do", "Nhân vật & chuỗi", "Thư viện cảnh"]);
-    expect(names("Kho & đăng")).toEqual(["Kho video", "Hàng đợi đăng"]);
-    expect(names("Bán hàng")).toEqual(["Sản phẩm", "Báo cáo"]);
+    expect(names("Tạo video")).toEqual(["Tự động tạo video", "Video tự do", "Ý tưởng"]);
+    expect(names("Kho & đăng")).toEqual(["Kho video", "Hàng đợi đăng", "Báo cáo"]);
+    expect(names("Tài nguyên")).toEqual(["Sản phẩm", "Nhân vật & chuỗi", "Thư viện cảnh"]);
+    expect(screen.getByRole("link", { name: "Tạo video mới" })).toHaveAttribute("href", "/auto");
     const nav = screen.getByRole("navigation", { name: "Điều hướng chính" });
     expect(within(nav).queryByRole("link", { name: "Cài đặt" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Hướng dẫn" })).toHaveAttribute("href", "/guide");

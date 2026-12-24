@@ -9,6 +9,8 @@ vi.mock("@/components/charts/LazyCharts", () => ({
   StatusPie: () => <div data-testid="chart-pie" />,
 }));
 
+vi.mock("@/features/home/QuickStart", () => ({ QuickStart: () => <div data-testid="quick-start" /> }));
+
 import { DashboardView } from "./DashboardView";
 
 const NOW = new Date(2026, 11, 16);
@@ -45,7 +47,7 @@ describe("DashboardView", () => {
     expect(screen.queryByText("Chưa kết nối đủ tài khoản")).not.toBeInTheDocument();
     expect(screen.getByTestId("chart-monthly")).toBeInTheDocument();
     expect(screen.getByTestId("chart-weekly")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Tự động tạo video" })).toHaveAttribute("href", "/auto");
+    expect(screen.getByTestId("quick-start")).toBeInTheDocument();
     const table = screen.getByRole("table");
     expect(within(table).getByRole("link", { name: "Bình giữ nhiệt có đáng tiền?" })).toHaveAttribute("href", `/videos/${v.id}`);
     expect(within(table).getByText("Chờ duyệt")).toBeInTheDocument();
