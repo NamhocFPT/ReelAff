@@ -205,3 +205,61 @@ def stock_file(
     if asset is None or not path.exists():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy file")
     return FileResponse(path, media_type="video/mp4" if asset.kind == "video" else None)
+
+
+class AutoBgIn(BaseModel):
+    provider: Literal["auto", "pixabay", "pexels"] = "auto"
+    replace: bool = False  # True: thay cả cảnh đã có nền
+
+
+@router.post("/videos/{video_id}/auto-backgrounds")
+def auto_pick_backgrounds(
+    video_id: int,
+    body: AutoBgIn,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+    c: AppContext = Depends(ctx),
+) -> dict:
+    """Nút "Tự chọn cảnh nền cho tất cả cảnh" ở trang Phân cảnh."""
+    from reelaff.stock.auto_pick import auto_backgrounds
+
+    video, product = owned_video(session, user, video_id)
+    ensure_editable(session, video)
+    before = {
+        s.id: s.background_id
+        for s in session.exec(select(Scene).where(Scene.video_id == video.id)).all()
+    }
+    suggester = (
+        c.keyword_suggester_factory(claude_client(session, c, user))
+        if c.keyword_suggester_factory
+        else None
+    )
+    res = auto_backgrounds(
+        session,
+        c,
+        user,
+        video,
+        body.provider,
+        replace=body.replace,
+        product_name=product.name if product else (video.title or ""),
+        suggester=suggester,
+    )
+    if res.errors and not res.picked:
+        code = "stock_not_connected" if res.errors[0].startswith("Chưa có khoá") else "stock_none"
+        raise HTTPException(status.HTTP_409_CONFLICT, {"code": code, "message": res.note()})
+    changed = False
+    for s in session.exec(select(Scene).where(Scene.video_id == video.id)).all():
+        if before.get(s.id) != s.background_id:
+            _reset_preview(s)
+            s.updated_at = utcnow()
+            session.add(s)
+            changed = True
+    if changed:
+        _back_to_draft(video)
+    refresh_credits(session, video)
+    session.commit()
+    out = storyboard_out(session, video, owned_video(session, user, video.id)[1])
+    return {
+        **out,
+        "auto_background": {"picked": res.picked, "skipped": res.skipped, "note": res.note()},
+    }

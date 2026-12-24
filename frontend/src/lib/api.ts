@@ -319,6 +319,8 @@ export const api = {
       kind: item.kind,
       query,
     }),
+  autoBackgrounds: (videoId: number, replace = false) =>
+    request<Storyboard & { auto_background: { picked: number; skipped: number; note: string } }>("POST", `/api/videos/${videoId}/auto-backgrounds`, { provider: "auto", replace }),
   clearBackground: (sceneId: number) => request<Storyboard>("DELETE", `/api/scenes/${sceneId}/background`),
   addScene: (videoId: number, afterId?: number) =>
     request<Storyboard>("POST", `/api/videos/${videoId}/scenes`, { after_id: afterId }),

@@ -14,12 +14,12 @@ export function Card({
   className?: string;
 }) {
   return (
-    <section className={`rounded-[24px] bg-surface p-6 ${className}`}>
+    <section className={`rounded-[24px] border border-surface-2/80 bg-surface p-6 ${className}`}>
       {(title || action) && (
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
-            {title && <h2 className="text-lg font-semibold">{title}</h2>}
-            {subtitle && <p className="text-sm text-muted">{subtitle}</p>}
+            {title && <h2 className="text-lg font-semibold tracking-tight">{title}</h2>}
+            {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
           </div>
           {action && <div className="flex items-center gap-2">{action}</div>}
         </div>
@@ -45,13 +45,13 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primar
 export function Button({ variant = "ghost", className = "", ...props }: ButtonProps) {
   const cls =
     variant === "primary"
-      ? "bg-primary text-on-accent hover:brightness-95"
-      : "bg-surface-2 text-text hover:brightness-125";
+      ? "bg-primary font-semibold text-on-accent hover:brightness-95"
+      : "border border-surface-2 bg-surface-2 text-text hover:brightness-125";
   return (
     <button
       type="button"
       {...props}
-      className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${cls} ${className}`}
+      className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 disabled:cursor-not-allowed disabled:opacity-50 ${cls} ${className}`}
     />
   );
 }

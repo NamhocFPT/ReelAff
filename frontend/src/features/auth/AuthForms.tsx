@@ -43,8 +43,8 @@ export function LoginForm() {
   return (
     <form onSubmit={onSubmit} className="space-y-5" noValidate>
       <div>
-        <h1 className="text-2xl font-semibold">Đăng nhập</h1>
-        <p className="mt-1 text-sm text-muted">Chào mừng trở lại 👋</p>
+        <h1 className="text-2xl font-semibold tracking-tight">Đăng nhập</h1>
+        <p className="mt-1 text-sm text-muted">Đăng nhập để quản lý video và lịch đăng Fanpage.</p>
       </div>
       {error ? (
         <Notice kind="error">{error}</Notice>

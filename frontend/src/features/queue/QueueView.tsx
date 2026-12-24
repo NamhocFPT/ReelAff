@@ -31,10 +31,10 @@ import { useApi } from "@/lib/useApi";
 
 import { fromVnInput, scheduleWarnings, toVnInput, vnDayKey, vnSlotLabel, vnTime } from "./time";
 
-const btn = "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition disabled:opacity-50";
-const ghost = `${btn} bg-surface-2 hover:brightness-125`;
+const btn = "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 disabled:cursor-not-allowed disabled:opacity-50";
+const ghost = `${btn} border border-surface-2 bg-surface-2 hover:brightness-125`;
 const primary = `${btn} bg-primary font-semibold text-on-accent hover:brightness-95`;
-const field = "rounded-2xl bg-surface-2 px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary";
+const field = "rounded-2xl border border-surface-2 bg-surface-2 px-3 py-2 text-sm outline-none transition focus-visible:border-primary/70 focus-visible:ring-2 focus-visible:ring-primary/20";
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 
@@ -212,8 +212,8 @@ export function QueueCalendar({ q, now = new Date() }: { q: QueueData; now?: Dat
           const full = list.length >= q.posts_per_day;
           return (
             <div key={key} role="gridcell" className={`min-h-[72px] rounded-xl p-1.5 ${key === today ? "ring-2 ring-primary" : ""} ${list.length ? "bg-surface-2" : "bg-surface-2/40"}`}>
-              <div className="flex justify-between">
-                <span className={key < today ? "text-muted" : ""}>{i + 1}</span>
+              <div className="flex justify-between tabular-nums">
+                <span className={key === today ? "font-bold text-primary" : key < today ? "text-muted" : ""}>{i + 1}</span>
                 {list.length > 0 && <span className={full ? "text-amber" : "text-muted"}>{list.length}/{q.posts_per_day}</span>}
               </div>
               <ul className="mt-1 space-y-0.5">
@@ -334,14 +334,14 @@ export function QueueView({ load = api.queue, focus }: { load?: () => Promise<Qu
         </p>
       </Card>
 
-      <div className="flex rounded-full bg-surface p-1" role="radiogroup" aria-label="Cách xem">
+      <div className="flex rounded-full border border-surface-2/80 bg-surface p-1" role="radiogroup" aria-label="Cách xem">
         {(
           [
             ["list", "Danh sách", List],
             ["calendar", "Lịch", CalendarDays],
           ] as const
         ).map(([k, label, Icon]) => (
-          <button key={k} type="button" role="radio" aria-checked={view === k} onClick={() => setView(k)} className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-sm ${view === k ? "bg-primary font-semibold text-on-accent" : "text-muted"}`}>
+          <button key={k} type="button" role="radio" aria-checked={view === k} onClick={() => setView(k)} className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-sm transition ${view === k ? "bg-primary font-semibold text-on-accent" : "text-muted hover:text-text"}`}>
             <Icon size={15} /> {label}
           </button>
         ))}

@@ -1,6 +1,7 @@
 """API "Tự động tạo video": một video hoặc hàng loạt; tiến trình, huỷ, chạy tiếp, duyệt cả lô."""
 
 import uuid
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field, model_validator
@@ -22,6 +23,7 @@ from reelaff.models import AutoRun, Product, User
 from reelaff.storyboard.split import strip_links
 
 router = APIRouter(prefix="/api/auto", tags=["auto"])
+StockMode = Literal["off", "auto", "pixabay", "pexels"]
 MAX_ACTIVE = 30  # tổng số video tự động chưa xong (cả hàng loạt)
 MAX_BATCH = 20
 
@@ -33,6 +35,7 @@ class AutoIn(BaseModel):
     host_id: int | None = None
     guest_id: int | None = None
     pillar: str = Field(default="", max_length=40)
+    stock_mode: StockMode | None = None  # None = theo chuỗi, không có chuỗi thì "auto"
 
     @model_validator(mode="after")
     def _need_subject(self):
@@ -65,6 +68,13 @@ def validate_subject(session: Session, user: User, body: AutoIn) -> None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy nhân vật")
 
 
+def _stock_mode(session: Session, user: User, body: AutoIn) -> str:
+    if body.stock_mode:
+        return body.stock_mode
+    series = owned_series(session, user, body.series_id) if body.series_id else None
+    return (series.stock_mode if series else "") or "auto"
+
+
 def new_run(session: Session, user: User, body: AutoIn, batch_id: str | None = None) -> AutoRun:
     active = session.exec(
         select(AutoRun.id).where(AutoRun.user_id == user.id, AutoRun.status.in_(ACTIVE))
@@ -83,6 +93,7 @@ def new_run(session: Session, user: User, body: AutoIn, batch_id: str | None = N
         guest_id=body.guest_id,
         pillar=body.pillar.strip(),
         batch_id=batch_id,
+        stock_mode=_stock_mode(session, user, body),
     )
     return start_run(session, run)
 
@@ -146,6 +157,7 @@ class BatchIn(BaseModel):
     host_id: int | None = None
     guest_id: int | None = None
     pillar: str = Field(default="", max_length=40)
+    stock_mode: StockMode | None = None
 
     @model_validator(mode="after")
     def _clean(self):
@@ -202,6 +214,7 @@ def create_batch(
         "host_id": body.host_id,
         "guest_id": body.guest_id,
         "pillar": body.pillar,
+        "stock_mode": body.stock_mode,
     }
     validate_subject(session, user, AutoIn(topic="x", **shared))
     active = session.exec(

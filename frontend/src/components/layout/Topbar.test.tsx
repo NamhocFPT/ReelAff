@@ -18,6 +18,10 @@ describe("Topbar", () => {
     expect(screen.getByText("An Nguyễn")).toBeInTheDocument();
     expect(screen.getByText("an@example.com")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Tài khoản" }));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Tài khoản" }));
     await userEvent.click(screen.getByRole("menuitem", { name: /Đăng xuất/ }));
     expect(logout).toHaveBeenCalled();
   });

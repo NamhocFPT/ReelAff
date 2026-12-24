@@ -45,8 +45,9 @@ describe("DashboardView", () => {
     expect(screen.queryByText("Chưa kết nối đủ tài khoản")).not.toBeInTheDocument();
     expect(screen.getByTestId("chart-monthly")).toBeInTheDocument();
     expect(screen.getByTestId("chart-weekly")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Tự động tạo video" })).toHaveAttribute("href", "/auto");
     const table = screen.getByRole("table");
-    expect(within(table).getByText("Bình giữ nhiệt có đáng tiền?")).toBeInTheDocument();
+    expect(within(table).getByRole("link", { name: "Bình giữ nhiệt có đáng tiền?" })).toHaveAttribute("href", `/videos/${v.id}`);
     expect(within(table).getByText("Chờ duyệt")).toBeInTheDocument();
     const panel = screen.getByRole("complementary", { name: "Thống kê nhanh" });
     expect(within(panel).getByText("Hoàn thành")).toBeInTheDocument();

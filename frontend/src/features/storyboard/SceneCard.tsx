@@ -254,9 +254,14 @@ export function SceneCard({
               </button>
             </>
           ) : (
-            <button type="button" disabled={disabled} onClick={() => setPicking(true)} className="rounded-full bg-surface px-3 py-1 text-xs hover:brightness-125 disabled:opacity-50">
-              + Chọn cảnh nền (Pexels/Pixabay)
-            </button>
+            <>
+              <button type="button" disabled={disabled} onClick={() => setPicking(true)} className="rounded-full bg-surface px-3 py-1 text-xs hover:brightness-125 disabled:opacity-50">
+                + Chọn cảnh nền (Pexels/Pixabay)
+              </button>
+              <span className="text-xs text-muted">
+                {scene.asset === "product" ? "Cảnh ảnh sản phẩm: để trống cho ảnh thật nổi bật." : "Chưa có — mẫu dùng nền màu. Hoặc bấm “Tự chọn cảnh nền cho tất cả cảnh” ở trên."}
+              </span>
+            </>
           )}
         </div>
         {picking && !disabled && (

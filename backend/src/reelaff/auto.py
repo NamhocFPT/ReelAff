@@ -205,6 +205,7 @@ def run_out(session: Session, run: AutoRun) -> dict:
         "idea": st.get("idea"),
         "pick_reason": st.get("pick_reason"),
         "batch_id": run.batch_id,
+        "stock_mode": run.stock_mode,
         "progress": round(done / len(STAGE_KEYS) * 100),
         "stages": [
             {
@@ -413,12 +414,15 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
         mark(run, "assign", "running")
         _save(session, run)
         _assign_photos(session, video, product, scenes)
+        bg_note = _auto_backgrounds(session, c, user, run, video, product, llm)
         for s in scenes:
             s.approved = True  # tự duyệt từng cảnh; video cuối vẫn phải chờ bạn duyệt
             session.add(s)
         session.commit()
         host_name = host.name + (f" + {guest.name}" if guest else "")
-        mark(run, "assign", "done", f"Người dẫn: {host_name}")
+        mark(
+            run, "assign", "done", f"Người dẫn: {host_name}" + (f" · {bg_note}" if bg_note else "")
+        )
         _save(session, run)
     video = session.get(Video, run.video_id)
     scenes = list(session.exec(select(Scene).where(Scene.video_id == video.id)).all())
@@ -431,6 +435,41 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
 
 
 PHOTO_TEMPLATES = ("san_pham", "diem_noi_bat", "so_sanh", "cta", "classic")
+
+
+def _auto_backgrounds(session: Session, c, user, run: AutoRun, video: Video, product, llm) -> str:
+    """Tự chọn cảnh nền (Pexels/Pixabay) cho các cảnh không lấy ảnh sản phẩm làm trọng tâm.
+    Lỗi kho không làm hỏng lần chạy: chỉ ghi chú."""
+    mode = run.stock_mode or "auto"
+    if mode == "off":
+        return ""
+    from reelaff.api.stock import refresh_credits
+    from reelaff.stock.auto_pick import auto_backgrounds
+
+    suggester = None
+    if llm is not None and getattr(c, "keyword_suggester_factory", None):
+        try:
+            suggester = c.keyword_suggester_factory(llm)
+        except Exception:  # noqa: BLE001 — không có AI thì dùng bảng từ
+            suggester = None
+    try:
+        res = auto_backgrounds(
+            session,
+            c,
+            user,
+            video,
+            mode,
+            product_name=product.name if product else (run.topic or video.title or ""),
+            suggester=suggester,
+        )
+    except Exception as e:  # noqa: BLE001
+        return f"Không tự chọn được cảnh nền ({e})"
+    if res.picked:
+        refresh_credits(session, video)
+    if res.provider is None and mode == "auto" and not res.picked:
+        # chưa có khoá kho nào: im lặng, không làm phiền
+        return "" if res.errors and res.errors[0].startswith("Chưa có khoá") else res.note()
+    return res.note()
 
 
 def _assign_photos(session: Session, video: Video, product: Product | None, scenes) -> None:

@@ -1,6 +1,7 @@
 """Thư viện nhân vật, chuỗi video (series) và lựa chọn nhà cung cấp AI."""
 
 import re
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
@@ -190,6 +191,7 @@ class SeriesIn(BaseModel):
     intro: str = Field(default="", max_length=80)
     outro: str = Field(default="", max_length=100)
     pillar: str = Field(default="", max_length=40)
+    stock_mode: Literal["off", "auto", "pixabay", "pexels"] = "auto"
 
     @field_validator("name", "description", "intro", "outro", "pillar")
     @classmethod

@@ -553,6 +553,11 @@ function SettingsBody() {
               </button>
               .
             </p>
+            <p role="note" className="rounded-2xl bg-primary/10 px-4 py-3 text-sm">
+              <b>Cảnh nền được chọn ở đâu?</b> Ở trang Phân cảnh của từng video: nút <b>Chọn cảnh nền</b> trên mỗi cảnh, hoặc{" "}
+              <b>Tự chọn cảnh nền cho tất cả cảnh</b>. Khi dùng <b>Tự động tạo video</b> (hoặc hàng loạt), cảnh nền được chọn tự động nếu để
+              “Tự chọn cảnh nền” khác Tắt. Cảnh ảnh sản phẩm luôn giữ ảnh thật, không đặt nền.
+            </p>
             <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
               <Section id="pexels">{card("pexels")}</Section>
               <Section id="pixabay">{card("pixabay")}</Section>

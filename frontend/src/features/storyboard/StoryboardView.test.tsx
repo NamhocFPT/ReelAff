@@ -170,3 +170,15 @@ describe("StoryboardView video nội dung tự do", () => {
     expect(await screen.findByText(/Video tiếp thị: có dòng công khai/)).toBeInTheDocument();
   });
 });
+
+describe("StoryboardView tự chọn cảnh nền", () => {
+  it("nút cho tất cả cảnh gọi API và báo kết quả", async () => {
+    const sb = storyboard([scene(1), scene(2)]);
+    const fetch = mockFetch({ body: sb }, { body: { ...sb, auto_background: { picked: 2, skipped: 0, note: "Cảnh nền: 2 cảnh (Pixabay)" } } });
+    view();
+    await userEvent.click(await screen.findByRole("button", { name: /Tự chọn cảnh nền cho tất cả cảnh/ }));
+    expect(await screen.findByText("Cảnh nền: 2 cảnh (Pixabay)")).toBeInTheDocument();
+    const [init] = callsTo(fetch, "/api/videos/7/auto-backgrounds");
+    expect(JSON.parse(String(init.body))).toEqual({ provider: "auto", replace: false });
+  });
+});

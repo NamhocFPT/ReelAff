@@ -22,7 +22,7 @@ export function TextField({ label, hint, error, className = "", type, ...props }
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-err` : hint ? `${id}-hint` : undefined}
           {...props}
-          className={`w-full rounded-2xl border ${error ? "border-danger/70" : "border-transparent"} bg-surface-2 px-4 py-3 text-sm text-text outline-none transition placeholder:text-muted/70 focus:border-primary/60 ${
+          className={`w-full rounded-2xl border ${error ? "border-danger/70 focus:ring-2 focus:ring-danger/25" : "border-surface-2 focus:border-primary/70 focus:ring-2 focus:ring-primary/20"} bg-surface-2 px-4 py-3 text-sm text-text outline-none transition placeholder:text-muted/70 ${
             isPassword ? "pr-12" : ""
           }`}
         />
@@ -59,7 +59,7 @@ export function SubmitButton({ busy, children }: { busy: boolean; children: Reac
     <button
       type="submit"
       disabled={busy}
-      className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-on-accent transition hover:brightness-95 disabled:opacity-60"
+      className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-on-accent transition hover:brightness-95 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 disabled:cursor-not-allowed disabled:opacity-60"
     >
       {busy && <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-on-accent border-t-transparent" />}
       {children}

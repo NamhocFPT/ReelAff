@@ -42,6 +42,15 @@
 - Trang `/auto?tab=batch`: chọn nhiều sản phẩm có ảnh + nhiều chủ đề (mỗi dòng một chủ đề), chuỗi dùng chung, bảng các lô tự cập nhật, hộp xác nhận trước khi xếp lịch.
 - Test: backend 203 passed, frontend 123 passed. Thử thật: lô 3 video (2 sản phẩm + 1 chủ đề, 1 sản phẩm không ảnh bị bỏ qua) xong sau 7 phút; duyệt & xếp lịch: 2 video vào 20:00 hôm nay và 11:30 ngày mai, 1 video báo thiếu link tiếp thị.
 
+## Cảnh nền Pixabay/Pexels tự động (cùng ngày, theo phản hồi "kết nối mà không kéo được gì về")
+
+- Kiểm tra với khoá Pixabay thật của chủ dự án: API tìm video/ảnh bình thường (cả từ khoá tiếng Việt). Nguyên nhân người dùng không thấy gì: cảnh nền chỉ được chọn tay trong khung "Chọn cảnh nền" của từng cảnh, chưa có chọn tự động; từ khoá gợi ý khi không có AI thường chỉ là "lifestyle".
+- `stock/auto_pick.py`: tự chọn cảnh nền cho các cảnh không lấy ảnh sản phẩm làm trọng tâm, không trùng clip trong một video, tải về máy (không hotlink), ghi công vào mô tả. Pixabay: lưu tạm kết quả tìm 24 giờ (theo yêu cầu của Pixabay), safesearch.
+- "Tự chọn cảnh nền" (Tự động / Pixabay / Pexels / Tắt) ở Tự động tạo video, Hàng loạt và Chuỗi; nút "Tự chọn cảnh nền cho tất cả cảnh" ở trang Phân cảnh (`POST /api/videos/{id}/auto-backgrounds`); ghi chú ở Cài đặt → Video và gợi ý trong thẻ cảnh.
+- Bảng từ Việt → Anh thêm ~40 cụm; dùng chủ đề video làm gợi ý cho video tự do.
+- Thử với khoá thật trên tài khoản tạm (khoá chép dạng mã hoá, không giải mã/in ra; đã xoá cùng tài khoản và 7 file tải về): nút chọn 4/4 cảnh; video tự động có nền 3/3 cảnh, dựng xong sau 251 giây. Khung hình: docs/screenshots/2026-12-24-bg-video-frames.png.
+- Test: backend 208 passed, frontend 124 passed.
+
 ## Vấn đề còn mở
 
 - Chưa thử với khoá Gemini thật (chủ dự án chưa lưu khoá).

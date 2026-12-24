@@ -12,6 +12,8 @@ import { api } from "@/lib/api";
 import type { AutoInput, AutoRun, AutoStage, Product } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
+import { StockModeSelect } from "./StockModeSelect";
+
 const fieldCls = "w-full rounded-2xl bg-surface-2 px-4 py-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary";
 export const ACTIVE = new Set(["queued", "running", "waiting"]);
 
@@ -125,7 +127,7 @@ function StartForm({ productId, onStarted }: { productId?: number; onStarted: (r
   const series = useApi(api.series);
   const ai = useApi(api.aiSettings);
   const [mode, setMode] = useState<"product" | "topic">("product");
-  const [form, setForm] = useState<AutoInput>({ product_id: productId ?? null, topic: "", series_id: null, host_id: null, guest_id: null, pillar: "" });
+  const [form, setForm] = useState<AutoInput>({ product_id: productId ?? null, topic: "", series_id: null, host_id: null, guest_id: null, pillar: "", stock_mode: "auto" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -223,6 +225,7 @@ function StartForm({ productId, onStarted }: { productId?: number; onStarted: (r
               ))}
             </select>
           </label>
+          <StockModeSelect value={form.stock_mode} onChange={(v) => setForm({ ...form, stock_mode: v })} inherit={form.series_id ? "Theo chuỗi" : undefined} />
           <label className="block space-y-2">
             <span className="text-sm text-muted">Chủ đề nội dung (tuỳ chọn)</span>
             <input aria-label="Chủ đề nội dung" className={fieldCls} maxLength={40} value={form.pillar} onChange={(e) => setForm({ ...form, pillar: e.target.value })} placeholder="Ví dụ: Vẹt soi giá" />

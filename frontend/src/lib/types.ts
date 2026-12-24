@@ -570,6 +570,7 @@ export interface SeriesInput {
   intro: string;
   outro: string;
   pillar: string;
+  stock_mode?: StockMode;
 }
 
 export interface Series extends SeriesInput {
@@ -580,6 +581,7 @@ export interface Series extends SeriesInput {
 }
 
 export type AiChoice = "auto" | "gemini" | "claude";
+export type StockMode = "off" | "auto" | "pixabay" | "pexels";
 
 export interface AiSettings {
   provider: AiChoice;
@@ -618,6 +620,7 @@ export interface AutoRun {
   idea: { pillar: string; hook: string; angle: string } | null;
   pick_reason: string | null;
   batch_id: string | null;
+  stock_mode?: StockMode;
   progress: number;
   stages: AutoStage[];
   created_at: string;
@@ -631,6 +634,7 @@ export interface AutoInput {
   host_id?: number | null;
   guest_id?: number | null;
   pillar?: string;
+  stock_mode?: StockMode | null;
 }
 
 export interface AutoBatch {
@@ -657,4 +661,5 @@ export interface BatchInput {
   host_id?: number | null;
   guest_id?: number | null;
   pillar?: string;
+  stock_mode?: StockMode | null;
 }

@@ -26,6 +26,12 @@ body {
   color: var(--color-text);
   font-family: var(--font-sans);
   color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-primary) 75%, transparent);
+  outline-offset: 2px;
 }
 
 /* ---------- Chuyển động (tắt hết khi người dùng chọn giảm chuyển động) ---------- */
@@ -72,11 +78,12 @@ body {
 .lift {
   transition:
     transform 0.2s ease,
+    border-color 0.2s ease,
     box-shadow 0.2s ease;
 }
 .lift:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 12px 28px rgb(0 0 0 / 0.35);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.3);
 }
 .skeleton {
   border-radius: 12px;

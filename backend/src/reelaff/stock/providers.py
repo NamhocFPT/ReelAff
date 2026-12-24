@@ -5,6 +5,7 @@
 - Chọn file nhỏ nhất đủ nét (cảnh nền sẽ bị làm mờ nên 540–720p là đủ).
 """
 
+import time
 from dataclasses import asdict, dataclass
 from typing import Protocol
 
@@ -189,6 +190,24 @@ class PexelsClient:
         return int(data.get("total_results") or 0)
 
 
+# Pixabay yêu cầu lưu tạm kết quả tìm kiếm 24 giờ (và giới hạn 100 lượt/60 giây):
+# cùng khoá + từ khoá + loại trong 24 giờ thì dùng lại kết quả cũ, không gọi API.
+CACHE_TTL = 24 * 3600
+_SEARCH_CACHE: dict[tuple, tuple[float, list]] = {}
+
+
+def _cached(key: tuple, fetch):
+    now = time.monotonic()
+    hit = _SEARCH_CACHE.get(key)
+    if hit and now - hit[0] < CACHE_TTL:
+        return hit[1]
+    items = fetch()
+    if len(_SEARCH_CACHE) > 500:
+        _SEARCH_CACHE.clear()
+    _SEARCH_CACHE[key] = (now, items)
+    return items
+
+
 class PixabayClient:
     name = "pixabay"
 
@@ -240,12 +259,16 @@ class PixabayClient:
         return {"key": self.key, "safesearch": "true", **kw}
 
     def search(self, query: str, kind: str, page: int = 1) -> list[StockItem]:
+        key = (hash(self.key), query.lower().strip(), kind, page)
+        return _cached(key, lambda: self._search(query, kind, page))
+
+    def _search(self, query: str, kind: str, page: int) -> list[StockItem]:
         if kind == "video":
             data = _get(
                 self.http,
                 f"{PIXABAY_API}/videos/",
                 "pixabay",
-                params=self._params(q=query, per_page=15, page=page),
+                params=self._params(q=query, per_page=20, page=page),
             )
             items = [self._video(v) for v in data.get("hits", [])]
         else:

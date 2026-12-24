@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCheck, Clapperboard, Download, Film, Plus, Sparkles, TriangleAlert, Wand2 } from "lucide-react";
+import { CheckCheck, Clapperboard, Download, Film, ImagePlus, Plus, Sparkles, TriangleAlert, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
@@ -191,6 +191,19 @@ export function StoryboardView({ videoId, pollMs = POLL_MS }: { videoId: number;
           </Button>
           <Button variant="primary" onClick={() => void run(() => api.generate(video.id), "Đã đưa các cảnh vào hàng chờ")} disabled={locked || todo === 0}>
             <Wand2 size={16} /> Tạo video{todo && todo < summary.scene_count ? ` (${todo} cảnh)` : ""}
+          </Button>
+          <Button
+            title="Tìm trên Pexels/Pixabay và đặt cảnh nền cho các cảnh chưa có (bỏ qua cảnh ảnh sản phẩm)"
+            onClick={() =>
+              void run(async () => {
+                const r = await api.autoBackgrounds(video.id);
+                toast({ kind: "success", title: r.auto_background.note, body: "Tên tác giả đã thêm vào mô tả bài đăng." });
+                return r;
+              })
+            }
+            disabled={locked}
+          >
+            <ImagePlus size={16} /> Tự chọn cảnh nền cho tất cả cảnh
           </Button>
           <Button onClick={() => void run(() => api.assemble(video.id), "Đang dựng video cuối")} disabled={locked || !allDone}>
             <Film size={16} /> Dựng video cuối

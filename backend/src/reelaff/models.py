@@ -382,6 +382,7 @@ class Series(SQLModel, table=True):
     intro: str = ""  # câu mở đầu cố định của chuỗi ("" = câu mở của kênh)
     outro: str = ""  # câu kết cố định ("" = câu kết của kênh)
     pillar: str = ""  # chủ đề kênh mặc định
+    stock_mode: str = "auto"  # tự chọn cảnh nền cho các tập: off | auto | pixabay | pexels
     next_episode: int = 1
     archived: bool = False
     created_at: datetime = Field(default_factory=utcnow)
@@ -410,5 +411,6 @@ class AutoRun(SQLModel, table=True):
     source: str = "rules"  # gemini | claude | rules
     video_id: int | None = Field(default=None, foreign_key="video.id")
     batch_id: str | None = Field(default=None, index=True)
+    stock_mode: str = "auto"  # tự chọn cảnh nền: off | auto | pixabay | pexels
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)

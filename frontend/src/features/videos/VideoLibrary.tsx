@@ -30,8 +30,8 @@ import { useApi } from "@/lib/useApi";
 
 import { applyFilter, EMPTY_FILTER, formatDuration, tabCounts, TABS, type LibraryFilter, type LibraryTab, type SortKey } from "./filters";
 
-const pill = "inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1.5 text-xs font-medium hover:brightness-125 disabled:opacity-50";
-const field = "rounded-full bg-surface-2 px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary";
+const pill = "inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-surface-2 bg-surface-2 px-3 py-1.5 text-xs font-medium transition hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 disabled:opacity-50";
+const field = "rounded-full border border-surface-2 bg-surface-2 px-3.5 py-2 text-sm outline-none transition focus-visible:border-primary/70 focus-visible:ring-2 focus-visible:ring-primary/20";
 
 function VideoCard({
   v,
@@ -47,14 +47,14 @@ function VideoCard({
   const pct = p ? Math.round((p.done / p.total) * 100) : 0;
   const kind = v.kind ?? (v.product_id ? "product" : "free");
   return (
-    <li className="flex flex-col overflow-hidden rounded-[24px] bg-surface" data-testid={`video-${v.id}`}>
-      <div className="relative aspect-video bg-surface-2">
+    <li className="flex flex-col overflow-hidden rounded-[24px] border border-surface-2/80 bg-surface transition-colors hover:border-primary/40" data-testid={`video-${v.id}`}>
+      <div className="relative aspect-[16/10] bg-surface-2">
         {v.thumb_url ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={v.thumb_url} alt="" className="size-full object-cover" loading="lazy" />
         ) : (
-          <div className="flex size-full items-center justify-center text-muted">
-            <Clapperboard size={32} aria-hidden />
+          <div className="flex size-full items-center justify-center text-muted/60">
+            <Clapperboard size={30} aria-hidden />
           </div>
         )}
         {v.render_url && (
@@ -62,13 +62,13 @@ function VideoCard({
             type="button"
             onClick={onPlay}
             aria-label={`Xem ${v.title}`}
-            className="absolute inset-0 flex items-center justify-center bg-black/0 text-white opacity-0 transition hover:bg-black/40 hover:opacity-100 focus-visible:bg-black/40 focus-visible:opacity-100"
+            className="absolute inset-0 flex cursor-pointer items-center justify-center bg-black/0 text-white opacity-0 transition hover:bg-black/45 hover:opacity-100 focus-visible:bg-black/45 focus-visible:opacity-100"
           >
             <Play size={36} fill="currentColor" />
           </button>
         )}
-        <span className="absolute bottom-2 right-2 rounded-full bg-black/70 px-2 py-0.5 text-xs text-white">{formatDuration(v.duration)}</span>
-        <span className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-xs font-semibold ${kind === "product" ? "bg-primary text-on-accent" : "bg-lilac text-background"}`}>
+        <span className="absolute bottom-2 right-2 rounded-full bg-black/75 px-2.5 py-0.5 text-xs tabular-nums text-white">{formatDuration(v.duration)}</span>
+        <span className={`absolute left-2 top-2 rounded-full px-2.5 py-0.5 text-xs font-semibold ${kind === "product" ? "bg-primary text-on-accent" : "bg-lilac text-background"}`}>
           {kind === "product" ? "Sản phẩm" : "Tự do"}
         </span>
       </div>
@@ -103,32 +103,34 @@ function VideoCard({
             </div>
           </div>
         )}
-        <div className="mt-auto flex flex-wrap gap-1.5 pt-2">
-          <Link href={`/videos/${v.id}`} className={`${pill} text-primary`}>
+        <div className="mt-auto flex items-center justify-between gap-2 border-t border-surface-2/70 pt-3">
+          <Link href={`/videos/${v.id}`} className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary hover:text-on-accent">
             Mở tiến trình
           </Link>
-          {v.download_url && (
-            <a href={v.download_url} download className={pill} aria-label={`Tải ${v.title}`}>
-              <Download size={13} />
-            </a>
-          )}
-          <button type="button" className={pill} onClick={() => onAction("duplicate")} aria-label={`Tạo bản mới từ ${v.title}`} title="Tạo bản mới (giữ kịch bản và phân cảnh)">
-            <Copy size={13} />
-          </button>
-          {v.archived ? (
-            <button type="button" className={pill} onClick={() => onAction("unarchive")} aria-label={`Bỏ lưu trữ ${v.title}`} title="Bỏ lưu trữ">
-              <ArchiveRestore size={13} />
+          <div className="flex flex-wrap items-center gap-1.5">
+            {v.download_url && (
+              <a href={v.download_url} download className={pill} aria-label={`Tải ${v.title}`}>
+                <Download size={13} />
+              </a>
+            )}
+            <button type="button" className={pill} onClick={() => onAction("duplicate")} aria-label={`Tạo bản mới từ ${v.title}`} title="Tạo bản mới (giữ kịch bản và phân cảnh)">
+              <Copy size={13} />
             </button>
-          ) : (
-            <button type="button" className={pill} onClick={() => onAction("archive")} aria-label={`Lưu trữ ${v.title}`} title="Lưu trữ (ẩn khỏi danh sách)">
-              <Archive size={13} />
-            </button>
-          )}
-          {!published && (
-            <button type="button" className={`${pill} text-danger`} onClick={() => onAction("delete")} aria-label={`Xoá ${v.title}`} title="Xoá hẳn">
-              <Trash2 size={13} />
-            </button>
-          )}
+            {v.archived ? (
+              <button type="button" className={pill} onClick={() => onAction("unarchive")} aria-label={`Bỏ lưu trữ ${v.title}`} title="Bỏ lưu trữ">
+                <ArchiveRestore size={13} />
+              </button>
+            ) : (
+              <button type="button" className={pill} onClick={() => onAction("archive")} aria-label={`Lưu trữ ${v.title}`} title="Lưu trữ (ẩn khỏi danh sách)">
+                <Archive size={13} />
+              </button>
+            )}
+            {!published && (
+              <button type="button" className={`${pill} text-danger`} onClick={() => onAction("delete")} aria-label={`Xoá ${v.title}`} title="Xoá hẳn">
+                <Trash2 size={13} />
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </li>
@@ -248,8 +250,14 @@ export function VideoLibrary({ load = api.videos, initialTab = "all" }: { load?:
             ))}
           </select>
         )}
-        <input type="date" aria-label="Từ ngày" value={f.from} onChange={(e) => set({ from: e.target.value })} className={field} />
-        <input type="date" aria-label="Đến ngày" value={f.to} onChange={(e) => set({ to: e.target.value })} className={field} />
+        <label className="flex items-center gap-1.5 text-xs text-muted">
+          <span>Từ</span>
+          <input type="date" aria-label="Từ ngày" value={f.from} onChange={(e) => set({ from: e.target.value })} className={field} />
+        </label>
+        <label className="flex items-center gap-1.5 text-xs text-muted">
+          <span>Đến</span>
+          <input type="date" aria-label="Đến ngày" value={f.to} onChange={(e) => set({ to: e.target.value })} className={field} />
+        </label>
         <select aria-label="Sắp xếp" value={f.sort} onChange={(e) => set({ sort: e.target.value as SortKey })} className={field}>
           <option value="newest">Mới nhất</option>
           <option value="oldest">Cũ nhất</option>

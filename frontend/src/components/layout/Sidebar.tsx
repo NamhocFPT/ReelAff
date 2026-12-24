@@ -128,9 +128,9 @@ function NavLink({ item, expanded, worst, onNavigate }: { item: NavItem; expande
       title={expanded ? undefined : item.label}
       aria-current={active ? "page" : undefined}
       onClick={onNavigate}
-      className={`group relative flex h-11 shrink-0 items-center rounded-2xl transition-colors duration-200 ${
+      className={`group relative flex h-11 shrink-0 items-center rounded-2xl transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 ${
         expanded ? "w-full gap-3 px-3" : "w-11 justify-center"
-      } ${active ? "bg-surface text-primary" : "text-muted hover:bg-surface hover:text-text"}`}
+      } ${active ? "bg-surface text-primary ring-1 ring-surface-2" : "text-muted hover:bg-surface hover:text-text"}`}
     >
       <span
         aria-hidden
@@ -200,7 +200,7 @@ export function Sidebar() {
   return (
     <aside
       data-expanded={expanded}
-      className={`sticky top-0 z-30 hidden h-screen shrink-0 flex-col gap-5 bg-background py-6 transition-[width] duration-300 md:flex ${
+      className={`sticky top-0 z-30 hidden h-screen shrink-0 flex-col gap-5 border-r border-surface-2/60 bg-background py-6 transition-[width] duration-300 md:flex ${
         expanded ? "w-[232px]" : "w-[88px]"
       }`}
     >
@@ -214,7 +214,7 @@ export function Sidebar() {
           onClick={() => setSidebarExpanded(!expanded)}
           aria-label={expanded ? "Thu gọn menu" : "Mở rộng menu"}
           title={expanded ? "Thu gọn menu" : "Mở rộng menu"}
-          className={`flex h-9 items-center rounded-xl text-muted transition hover:bg-surface hover:text-text ${
+          className={`flex h-9 cursor-pointer items-center rounded-xl text-muted transition hover:bg-surface hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 ${
             expanded ? "w-full gap-3 whitespace-nowrap px-3 text-sm" : "w-11 justify-center"
           }`}
         >

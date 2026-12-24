@@ -299,7 +299,7 @@ def test_provider_clients_parse_results():
 
 def test_keyword_suggestions():
     assert fallback_keywords("Bình giữ nhiệt đựng đá", "") == ["thermos bottle", "ice cubes"]
-    assert fallback_keywords("hình gì đó", "") == ["lifestyle"]
+    assert fallback_keywords("hình gì đó", "") == ["lifestyle", "city life", "cozy home"]
 
     class Boom:
         def suggest(self, *a):

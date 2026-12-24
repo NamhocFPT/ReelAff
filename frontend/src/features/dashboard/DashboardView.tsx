@@ -1,4 +1,4 @@
-import { CalendarClock, ClipboardList, Link2, Store } from "lucide-react";
+import { CalendarClock, ClipboardList, Link2, Store, Wand2 } from "lucide-react";
 import Link from "next/link";
 
 import { ConnectionBanner } from "@/features/connections/ConnectionStatus";
@@ -41,6 +41,8 @@ function ConnectBanner({ connections }: { connections: DashboardData["connection
   );
 }
 
+const PIE_SWATCH = ["bg-violet", "bg-mint", "bg-primary", "bg-lilac"] as const;
+
 export function DashboardView({ data, now = new Date() }: { data: DashboardData; now?: Date }) {
   const pie = data.order_status.map((s) => ({ name: orderStatusLabel(s.status), value: s.count }));
   const hasMonthly = data.monthly.some((m) => m.commission || m.orders);
@@ -49,7 +51,23 @@ export function DashboardView({ data, now = new Date() }: { data: DashboardData;
   return (
     <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[1fr_340px]">
       <div className="stagger min-w-0 space-y-6">
-        <h2 className="text-3xl font-semibold">Xin chào, {data.greeting_name} 👋</h2>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h2 className="text-2xl font-semibold tracking-tight md:text-3xl">Xin chào, {data.greeting_name}</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/auto"
+              className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-accent transition hover:brightness-95"
+            >
+              <Wand2 size={15} aria-hidden /> Tự động tạo video
+            </Link>
+            <Link
+              href="/queue"
+              className="inline-flex items-center gap-2 rounded-full border border-surface-2 bg-surface px-4 py-2 text-sm font-medium text-text transition hover:bg-surface-2"
+            >
+              <CalendarClock size={15} aria-hidden /> Hàng đợi đăng
+            </Link>
+          </div>
+        </div>
         <OnboardingChecklist />
         <ConnectBanner connections={data.connections} />
         {/* Đã nhập khoá nhưng kiểm tra lỗi / thiếu quyền */}
@@ -100,9 +118,17 @@ export function DashboardView({ data, now = new Date() }: { data: DashboardData;
               rowKey={(r) => r.id}
               empty="Chưa có video nào. Lưu sản phẩm ở trang Sản phẩm để bắt đầu."
               columns={[
-                { key: "title", header: "Video", render: (r) => <span className="font-medium">{r.title}</span> },
+                {
+                  key: "title",
+                  header: "Video",
+                  render: (r) => (
+                    <Link href={`/videos/${r.id}`} className="font-medium transition hover:text-primary hover:underline">
+                      {r.title}
+                    </Link>
+                  ),
+                },
                 { key: "product", header: "Sản phẩm", render: (r) => <span className="text-muted">{r.product}</span> },
-                { key: "date", header: "Ngày", render: (r) => r.date },
+                { key: "date", header: "Ngày", render: (r) => <span className="tabular-nums text-muted">{r.date}</span> },
                 {
                   key: "com",
                   header: "Hoa hồng",
@@ -116,17 +142,20 @@ export function DashboardView({ data, now = new Date() }: { data: DashboardData;
         </div>
       </div>
 
-      <aside aria-label="Thống kê nhanh" className="animate-fade-up space-y-6 self-start rounded-[24px] bg-surface p-6 2xl:sticky 2xl:top-[104px]">
+      <aside aria-label="Thống kê nhanh" className="animate-fade-up space-y-6 self-start rounded-[24px] border border-surface-2/80 bg-surface p-6 2xl:sticky 2xl:top-[104px]">
         <div>
-          <h2 className="text-lg font-semibold">Trạng thái đơn (30 ngày)</h2>
+          <h2 className="text-lg font-semibold tracking-tight">Trạng thái đơn (30 ngày)</h2>
           {pie.length ? (
             <>
               <StatusPie data={pie} />
-              <ul className="space-y-2 text-sm">
-                {pie.map((c) => (
-                  <li key={c.name} className="flex justify-between">
-                    <span className="text-muted">{c.name}</span>
-                    <span className="font-medium">{formatNumber(c.value)}</span>
+              <ul className="space-y-2.5 text-sm">
+                {pie.map((c, i) => (
+                  <li key={c.name} className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 text-muted">
+                      <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${PIE_SWATCH[i % PIE_SWATCH.length]}`} />
+                      {c.name}
+                    </span>
+                    <span className="font-medium tabular-nums">{formatNumber(c.value)}</span>
                   </li>
                 ))}
               </ul>

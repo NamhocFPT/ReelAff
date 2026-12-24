@@ -202,6 +202,7 @@ def series_out(session: Session, s: Series) -> dict:
         "intro": s.intro,
         "outro": s.outro,
         "pillar": s.pillar,
+        "stock_mode": s.stock_mode,
         "next_episode": s.next_episode,
         "episodes": count,
         "archived": s.archived,

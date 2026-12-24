@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 VI_EN = {
     "giữ nhiệt": "thermos bottle",
     "cà phê": "coffee",
+    "bàn làm việc": "desk workspace",
     "văn phòng": "office desk",
     "đi làm": "commute city",
     "du lịch": "travel",
@@ -55,8 +56,42 @@ VI_EN = {
     "tóc": "hair care",
     "mèo": "cat",
     "chó": "dog",
+    "ngủ trưa": "nap office",
+    "giấc ngủ": "sleeping bed",
+    "ngủ": "sleeping bed",
+    "mua sắm": "shopping",
+    "tiết kiệm": "saving money",
+    "tiền": "money",
+    "giá": "shopping",
+    "sức khoẻ": "healthy lifestyle",
+    "sức khỏe": "healthy lifestyle",
+    "tập luyện": "workout",
+    "chạy bộ": "running park",
+    "đồ ăn": "food",
+    "món ăn": "food",
+    "ăn sáng": "breakfast",
+    "uống": "drink",
+    "học": "studying desk",
+    "làm việc": "working laptop",
+    "gọn gàng": "tidy home",
+    "lưu trữ": "storage organizer",
+    "hộp": "storage box",
+    "ly": "cup drink",
+    "cốc": "cup drink",
+    "son": "lipstick",
+    "kem": "skincare cream",
+    "đèn": "lamp light",
+    "đồng hồ": "watch",
+    "trẻ em": "kids playing",
+    "gia đình": "family home",
+    "bạn bè": "friends",
+    "thời tiết": "weather sky",
+    "nắng": "sunny day",
+    "lạnh": "winter cold",
+    "nóng": "hot summer day",
 }
 FALLBACK = "lifestyle"
+GENERIC = ("lifestyle", "city life", "cozy home")  # không khớp từ nào: vài cụm chung
 
 
 def _norm(text: str) -> str:
@@ -73,7 +108,7 @@ def fallback_keywords(*texts: str, limit: int = 3) -> list[str]:
             if not overlaps and re.search(rf"(?<!\w){re.escape(vi)}(?!\w)", t):
                 found.append(en)
                 t = t.replace(vi, " ")
-    return found[:limit] or [FALLBACK]
+    return found[:limit] or list(GENERIC[:limit])
 
 
 class KeywordsOut(BaseModel):

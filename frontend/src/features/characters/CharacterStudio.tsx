@@ -11,6 +11,7 @@ import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
 import type { Character as Char, CharacterInput, CharacterLibrary, Series, SeriesInput } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
+import { StockModeSelect } from "@/features/auto/StockModeSelect";
 import { Character } from "@video/mascot/Character";
 import type { Pose } from "@video/mascot/pose";
 
@@ -230,7 +231,7 @@ function Editor({ lib, current, onSaved }: { lib: CharacterLibrary; current: Cha
   );
 }
 
-const SERIES_BLANK = (host: number): SeriesInput => ({ name: "", description: "", host_id: host, guest_id: null, setting: "studio", intro: "", outro: "", pillar: "" });
+const SERIES_BLANK = (host: number): SeriesInput => ({ name: "", description: "", host_id: host, guest_id: null, setting: "studio", intro: "", outro: "", pillar: "", stock_mode: "auto" });
 
 function SeriesPanel({ lib }: { lib: CharacterLibrary }) {
   const toast = useToast();
@@ -319,6 +320,7 @@ function SeriesPanel({ lib }: { lib: CharacterLibrary }) {
                 <TextField label="Câu mở đầu của chuỗi" name="intro" value={form.intro} maxLength={80} onChange={(e) => setForm({ ...form, intro: e.target.value })} hint="Trống = câu mở của kênh" />
                 <TextField label="Câu kết của chuỗi" name="outro" value={form.outro} maxLength={100} onChange={(e) => setForm({ ...form, outro: e.target.value })} hint="Trống = câu kết của kênh" />
               </div>
+              <StockModeSelect value={form.stock_mode ?? "auto"} onChange={(v) => setForm({ ...form, stock_mode: v ?? "auto" })} />
               <TextField label="Chủ đề mặc định (tuỳ chọn)" name="pillar" value={form.pillar} maxLength={40} onChange={(e) => setForm({ ...form, pillar: e.target.value })} />
               <div className="flex gap-3">
                 <SubmitButton busy={busy}>{editing ? "Lưu chuỗi" : "Tạo chuỗi"}</SubmitButton>
@@ -340,7 +342,7 @@ function SeriesPanel({ lib }: { lib: CharacterLibrary }) {
                     </p>
                   </div>
                   <div className="flex gap-2">
-                    <Button onClick={() => (setEditing(s), setForm({ name: s.name, description: s.description, host_id: s.host_id, guest_id: s.guest_id, setting: s.setting, intro: s.intro, outro: s.outro, pillar: s.pillar }))}>
+                    <Button onClick={() => (setEditing(s), setForm({ name: s.name, description: s.description, host_id: s.host_id, guest_id: s.guest_id, setting: s.setting, intro: s.intro, outro: s.outro, pillar: s.pillar, stock_mode: s.stock_mode ?? "auto" }))}>
                       Sửa
                     </Button>
                     <Button
