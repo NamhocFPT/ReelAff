@@ -5,8 +5,11 @@ không đụng tới cảnh khác; video cuối dùng lại giọng đọc đã 
 """
 
 import base64
+import hashlib
 import json
+import os
 import re
+import socket
 import subprocess
 import tempfile
 import wave
@@ -102,10 +105,20 @@ def remotion_error_line(output: str) -> str:
     return (errors[-1] if errors else " | ".join(lines[-2:]))[:300] or "không rõ lỗi"
 
 
+NO_RESPONSE = "got no response"
+INLINE_LIMIT = 1_500_000  # data URL lớn hơn ~1,5 MB thì ghi ra file
+
+
+def free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
 class RemotionCli:
     """Gọi Remotion CLI trong thư mục `video/` (đã `npm install`)."""
 
-    def __init__(self, video_dir: Path, composition: str = "ReviewNhanh", timeout: int = 900):
+    def __init__(self, video_dir: Path, composition: str = "ReviewNhanh", timeout: int = 1800):
         self.video_dir = video_dir
         self.composition = composition
         self.timeout = timeout
@@ -122,12 +135,36 @@ class RemotionCli:
         return str(path)
 
     def _run(self, args: list[str], props: dict) -> None:
+        """Chạy Remotion; trang dựng không phản hồi thì thử lại một lần trên cổng khác."""
+        try:
+            self._run_once(args, props, [])
+        except RemotionError as e:
+            if NO_RESPONSE not in str(e):
+                raise
+            try:
+                self._run_once(args, props, [f"--port={free_port()}", "--timeout=120000"])
+            except RemotionError as e2:
+                if NO_RESPONSE in str(e2):
+                    raise RemotionError(
+                        "Trình dựng video (Chrome không giao diện) không mở được trang dựng "
+                        "sau 2 lần thử. Thử lại sau ít phút; nếu vẫn lỗi, tắt phần mềm diệt "
+                        "virus/proxy đang chặn localhost."
+                    ) from e2
+                raise
+
+    def _run_once(self, args: list[str], props: dict, extra: list[str]) -> None:
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
             json.dump(props, f, ensure_ascii=False)
             props_file = f.name
+        env = {
+            **os.environ,
+            "NO_PROXY": "localhost,127.0.0.1,::1",
+            "no_proxy": "localhost,127.0.0.1,::1",
+        }
         try:
             res = subprocess.run(
-                [self._bin(), *args, f"--props={props_file}"],
+                [self._bin(), *args, *extra, f"--props={props_file}"],
+                env=env,
                 cwd=self.video_dir,
                 capture_output=True,
                 text=True,
@@ -142,6 +179,36 @@ class RemotionCli:
             Path(props_file).unlink(missing_ok=True)
         if res.returncode != 0:
             raise RemotionError("Remotion lỗi: " + remotion_error_line(res.stderr or res.stdout))
+
+    @staticmethod
+    def externalize_media(props: dict, public_dir: Path) -> dict:
+        """Cảnh nền lớn dạng data URL -> file trong thư mục public của lần dựng.
+
+        Props vài chục MB (một video nền 4K đã ~30 MB) làm trang dựng của Remotion không kịp
+        phản hồi ("Visited http://localhost:3002/index.html but got no response").
+        Trình dựng tải file qua máy chủ tĩnh của chính nó nên props chỉ còn vài trăm KB.
+        """
+        scenes = []
+        for sc in props.get("scenes", []):
+            bg = sc.get("background")
+            src = (bg or {}).get("src") or ""
+            if src.startswith("data:") and len(src) > INLINE_LIMIT:
+                head, _, data = src.partition(",")
+                mime = head[5:].split(";")[0]
+                ext = {
+                    "video/mp4": "mp4",
+                    "video/webm": "webm",
+                    "image/png": "png",
+                    "image/webp": "webp",
+                }.get(mime, "jpg" if mime.startswith("image/") else "mp4")
+                raw = base64.b64decode(data)
+                name = f"bg-{hashlib.sha1(raw).hexdigest()[:12]}.{ext}"
+                target = public_dir / name
+                if not target.exists():
+                    target.write_bytes(raw)
+                sc = {**sc, "background": {**bg, "src": name}}
+            scenes.append(sc)
+        return {**props, "scenes": scenes}
 
     @staticmethod
     def inline_audio(props: dict, public_dir: Path) -> dict:
@@ -172,6 +239,8 @@ class RemotionCli:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         # Ảnh tĩnh không cần âm thanh
         props = {**props, "scenes": [{**sc, "audio": None} for sc in props.get("scenes", [])]}
+        public_dir.mkdir(parents=True, exist_ok=True)
+        props = self.externalize_media(props, public_dir)
         self._run(
             [
                 "still",
@@ -196,7 +265,7 @@ class RemotionCli:
                 str(out_path),
                 f"--public-dir={public_dir}",
             ],
-            self.inline_audio(props, public_dir),
+            self.externalize_media(self.inline_audio(props, public_dir), public_dir),
         )
         return out_path
 

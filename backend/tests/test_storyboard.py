@@ -491,3 +491,62 @@ def test_remotion_error_line_strips_colors_and_stack():
         == "Error: Error while downloading http://localhost:3001/public/a.wav"
     )
     assert remotion_error_line("") == "không rõ lỗi"
+
+
+def test_remotion_externalizes_big_backgrounds(tmp_path):
+    import base64
+
+    from reelaff.storyboard.pipeline import INLINE_LIMIT, RemotionCli
+
+    raw = b"\x00" * (INLINE_LIMIT + 10)
+    big = "data:video/mp4;base64," + base64.b64encode(raw).decode()
+    small = "data:image/jpeg;base64,AAAA"
+    props = {
+        "scenes": [
+            {"background": {"src": big, "kind": "video"}},
+            {"background": {"src": small}},
+            {},
+        ]
+    }
+    out = RemotionCli.externalize_media(props, tmp_path)["scenes"]
+    name = out[0]["background"]["src"]
+    assert name.startswith("bg-") and name.endswith(".mp4")
+    assert (tmp_path / name).read_bytes() == raw
+    assert out[1]["background"]["src"] == small and out[2] == {}
+    assert props["scenes"][0]["background"]["src"] == big  # không sửa props gốc
+
+
+def test_remotion_retries_on_another_port_when_page_not_responding(tmp_path, monkeypatch):
+    from reelaff.storyboard import pipeline
+
+    calls = []
+
+    class Res:
+        def __init__(self, code, err=""):
+            self.returncode, self.stderr, self.stdout = code, err, ""
+
+    def fake_run(cmd, **kw):
+        calls.append(cmd)
+        assert "127.0.0.1" in kw["env"]["NO_PROXY"]
+        if len(calls) == 1:
+            return Res(1, 'Error: Visited "http://localhost:3002/index.html" but got no response.')
+        return Res(0)
+
+    monkeypatch.setattr(pipeline.subprocess, "run", fake_run)
+    monkeypatch.setattr(pipeline.RemotionCli, "_bin", lambda self: "remotion")
+    cli = pipeline.RemotionCli(tmp_path)
+    cli.render({"scenes": []}, tmp_path / "out.mp4", tmp_path)
+    assert len(calls) == 2
+    assert any(a.startswith("--port=") for a in calls[1]) and not any(
+        a.startswith("--port=") for a in calls[0]
+    )
+
+    calls.clear()
+    monkeypatch.setattr(
+        pipeline.subprocess, "run", lambda cmd, **kw: calls.append(cmd) or Res(1, "got no response")
+    )
+    import pytest
+
+    with pytest.raises(pipeline.RemotionError, match="sau 2 lần thử"):
+        cli.render({"scenes": []}, tmp_path / "out.mp4", tmp_path)
+    assert len(calls) == 2
