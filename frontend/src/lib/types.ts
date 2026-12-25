@@ -404,6 +404,8 @@ export interface Scene {
   speaker: Speaker;
   background: SceneBackground | null;
   stickers: Sticker[];
+  /** Hoạt cảnh: nhân vật diễn theo lời nói; null = đứng nói (mẫu cảnh thường). */
+  acting?: Acting | null;
 }
 
 /** Nhãn dán (chữ / emoji) trên cảnh; x, y theo % khung hình, size 0.5–3. */
@@ -539,7 +541,34 @@ export type SceneEdit = Partial<
     Scene,
     "narration" | "caption" | "visual" | "asset" | "icon" | "duration" | "approved" | "template" | "bullets" | "speaker"
   >
-> & { image?: string | null; pose?: MascotPose | null; stickers?: Sticker[] };
+> & { image?: string | null; pose?: MascotPose | null; stickers?: Sticker[]; acting?: Acting | null };
+
+export interface Acting {
+  action: string;
+  setting?: string;
+  props?: string[];
+  emotion?: string;
+  camera?: string;
+  caption_position?: "top" | "bottom";
+}
+
+export interface ActingAction {
+  id: string;
+  label: string;
+  emoji: string;
+  stage: string;
+  props: string[];
+  motion: string;
+  particles: string;
+  product: boolean;
+}
+
+export interface ActingCatalog {
+  actions: ActingAction[];
+  stages: { id: string; label: string }[];
+  props: string[];
+  cameras: string[];
+}
 
 // ---------- Thư viện nhân vật, chuỗi, nhà cung cấp AI, tự động tạo video ----------
 

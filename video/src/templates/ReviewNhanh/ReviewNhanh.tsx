@@ -1,6 +1,7 @@
 import { AbsoluteFill, Audio, Loop, Sequence, spring, useCurrentFrame, useVideoConfig } from "remotion";
 
-import { Background, type Brand, hasOwnTitle, LAYOUTS, resolveSrc, Stickers } from "./scenes";
+import { ActingScene } from "../../acting/ActingScene";
+import { Background, type Brand, hasOwnTitle, LAYOUTS, resolveSrc, shortLine, Stickers } from "./scenes";
 import {
   activeIndex,
   DISCLOSURE,
@@ -96,15 +97,29 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
         const tipNo = timeline.slice(0, i + 1).filter((x) => x.template === "list_tips").length;
         return (
           <Sequence key={i} from={Math.round(s.start * fps)} durationInFrames={Math.max(1, Math.round(s.duration * fps))} name={`${i + 1}. ${template}`}>
-            <Background scene={s} accent={brand.accent} color={brand.color} setting={backdrop} />
             {s.audio ? <Audio src={resolveSrc(s.audio)} /> : null}
-            <Layout scene={s} productName={productName} productImage={productImage ?? ""} price={price} brand={brand} ctaText={ctaText} words={s.words} friend={friendProps} tipNo={tipNo} />
+            {s.acting ? (
+              <ActingScene
+                acting={s.acting}
+                rig={brand}
+                caption={shortLine(s) || productName}
+                duration={s.duration}
+                productImage={s.asset === "product" ? s.image || productImage || null : null}
+                words={s.words}
+                imageSrc={resolveSrc}
+              />
+            ) : (
+              <>
+                <Background scene={s} accent={brand.accent} color={brand.color} setting={backdrop} />
+                <Layout scene={s} productName={productName} productImage={productImage ?? ""} price={price} brand={brand} ctaText={ctaText} words={s.words} friend={friendProps} tipNo={tipNo} />
+              </>
+            )}
             {s.stickers?.length ? <Stickers items={s.stickers} /> : null}
           </Sequence>
         );
       })}
 
-      {!hasOwnTitle(currentTemplate) && (
+      {!hasOwnTitle(currentTemplate) && !current?.acting && (
         <div
           data-testid="caption"
           style={{ position: "absolute", top: height * 0.06, width: "100%", textAlign: "center", color: "#fff", fontSize: 64 * u, fontWeight: 800, opacity: enter, padding: `0 ${60 * u}px` }}

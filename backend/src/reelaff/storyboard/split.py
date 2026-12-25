@@ -15,6 +15,7 @@ from typing import Protocol
 from pydantic import BaseModel, Field
 
 from reelaff.models import MascotPose, SceneAsset, SceneRole, SceneTemplate
+from reelaff.storyboard.acting import ActingAction, ActingStage
 
 MIN_SCENES, MAX_SCENES = 4, 8
 MIN_SCENE_SECONDS, MAX_SCENE_SECONDS = 3.0, 8.0
@@ -41,6 +42,7 @@ class SceneDraft:
     pose: MascotPose | None = None
     bullets: tuple[str, ...] = ()
     speaker: str = "mascot"  # mascot | friend (cảnh thoại của video tự do)
+    acting: dict | None = None  # hoạt cảnh AI gợi ý (storyboard/acting.py làm sạch + bổ sung)
 
 
 # ---------- Tiện ích ----------
@@ -302,7 +304,21 @@ SPLIT_SYSTEM_PROMPT = f"""Bạn chia kịch bản Reels review sản phẩm Shop
 - asset: "product" (ảnh sản phẩm), "icon" (kèm 1 emoji ở trường icon) hoặc "mascot".
 - template: cảnh đầu "hook", cảnh cuối "cta"; cảnh giữa chọn "van_de" (nỗi khó chịu),
   "san_pham" (giới thiệu sản phẩm), "so_sanh" (trước / sau, bullets = 2 vế ngắn) hoặc
-  "diem_noi_bat" (bullets = tối đa 3 ý ngắn, mỗi ý ≤ 6 từ, lấy từ kịch bản)."""
+  "diem_noi_bat" (bullets = tối đa 3 ý ngắn, mỗi ý ≤ 6 từ, lấy từ kịch bản).
+- acting (cảnh hook / van_de / san_pham): nhân vật diễn đúng điều đang nói để video không
+  chỉ đứng nói, ví dụ "phơi nắng" -> sunbathe (bãi biển), "tập tạ" -> lift, "ngủ" -> sleep,
+  "mở hộp" -> unbox. Cảnh san_pham có ảnh sản phẩm dùng point_product / hold_product / unbox.
+  Hai cảnh liền nhau không cùng hành động; mẫu so_sanh / diem_noi_bat / cta để trống."""
+
+
+class ActingOut(BaseModel):
+    action: ActingAction = Field(
+        description="Hành động nhân vật diễn đúng điều đang nói, ví dụ phơi nắng -> sunbathe"
+    )
+    setting: ActingStage | None = Field(default=None, description="Bối cảnh hợp hành động")
+    emotion: str | None = Field(
+        default=None, description="happy|neutral|surprised|sad|excited|sleepy"
+    )
 
 
 class SceneOut(BaseModel):
@@ -317,6 +333,10 @@ class SceneOut(BaseModel):
     bullets: list[str] = Field(
         default_factory=list,
         description="diem_noi_bat: 3 ý ngắn; so_sanh: [trước, sau]; mẫu khác: để trống",
+    )
+    acting: ActingOut | None = Field(
+        default=None,
+        description="Hoạt cảnh minh hoạ lời đọc; mẫu có chữ riêng để trống",
     )
 
 
@@ -368,6 +388,7 @@ class ClaudeSceneSplitter:
                 s.duration,
                 template=s.template,
                 bullets=tuple(s.bullets),
+                acting=s.acting.model_dump(mode="json") if s.acting else None,
             )
             for s in out.scenes
         ]

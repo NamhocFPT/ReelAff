@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { mockFetch } from "@/test/fixtures";
+import { routeFetch } from "@/test/fixtures";
 
 import { SceneLibrary } from "./SceneLibrary";
 import { sampleScene } from "./samples";
@@ -29,7 +29,18 @@ describe("Thư viện cảnh", () => {
   });
 
   it("chọn mẫu, sửa chữ mẫu và dùng màu linh vật của tài khoản", async () => {
-    mockFetch({ body: { mascot_name: "Vẹt Xanh", color: "#5DD39E", accent: "#F5A623", show_mascot: true } });
+    vi.stubGlobal(
+      "fetch",
+      routeFetch({
+        "GET /api/brand": { mascot_name: "Vẹt Xanh", color: "#5DD39E", accent: "#F5A623", show_mascot: true },
+        "GET /api/acting/catalog": {
+          actions: [{ id: "sunbathe", label: "Nằm phơi nắng", emoji: "🌞", stage: "beach", props: [], motion: "lie", particles: "sun_rays", product: false }],
+          stages: [{ id: "beach", label: "Bãi biển" }],
+          props: [],
+          cameras: [],
+        },
+      }),
+    );
     render(<SceneLibrary />);
     expect(screen.getAllByRole("button", { pressed: false }).length).toBeGreaterThanOrEqual(6);
     await waitFor(() => expect(played.at(-1)?.mascot).toMatchObject({ color: "#5DD39E" }));
@@ -42,5 +53,11 @@ describe("Thư viện cảnh", () => {
     const scenes = played.at(-1)?.scenes as { template: string; caption: string }[];
     expect(scenes[0]).toMatchObject({ template: "diem_noi_bat", caption: "Ba lý do" });
     expect(screen.getByText(/Vẹt Xanh/)).toBeInTheDocument();
+
+    // Hoạt cảnh: chọn "Nằm phơi nắng" -> cảnh xem trước có acting
+    await userEvent.click(await screen.findByRole("button", { name: /Nằm phơi nắng/ }));
+    const acted = played.at(-1)?.scenes as { acting?: { action: string } }[];
+    expect(acted[0].acting).toMatchObject({ action: "sunbathe" });
+    expect(screen.getByRole("heading", { name: "Hoạt cảnh: Nằm phơi nắng" })).toBeInTheDocument();
   });
 });

@@ -144,3 +144,17 @@ body {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* Xem trước hoạt cảnh (emoji chuyển động nhẹ) */
+@keyframes acting-bob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-12%) } }
+@keyframes acting-hop { 0%,100% { transform: translateY(0) } 40% { transform: translateY(-22%) } }
+@keyframes acting-sway { 0%,100% { transform: rotate(-10deg) } 50% { transform: rotate(10deg) } }
+@keyframes acting-lie { 0%,100% { transform: rotate(-80deg) scale(1) } 50% { transform: rotate(-80deg) scale(1.06) } }
+.acting-bob { display: inline-block; animation: acting-bob 1.6s ease-in-out infinite }
+.acting-hop { display: inline-block; animation: acting-hop 0.7s ease-in-out infinite }
+.acting-sway { display: inline-block; animation: acting-sway 1.2s ease-in-out infinite }
+.acting-lie { display: inline-block; animation: acting-lie 2.4s ease-in-out infinite }
+@media (prefers-reduced-motion: reduce) {
+  .acting-bob, .acting-hop, .acting-sway { animation: none }
+  .acting-lie { animation: none; transform: rotate(-80deg) }
+}

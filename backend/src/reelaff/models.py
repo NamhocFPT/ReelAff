@@ -199,6 +199,9 @@ class Scene(SQLModel, table=True):
     speaker: str = "mascot"  # mascot | friend (ai đang nói trong cảnh)
     bullets_json: str = "[]"  # gạch đầu dòng (Điểm nổi bật) / 2 vế (So sánh)
     stickers_json: str = "[]"  # nhãn dán [{text,x,y,size}] thêm trong trình chỉnh sửa
+    acting_json: str | None = (
+        None  # hoạt cảnh {action, setting, props, emotion, camera}; None = đứng nói
+    )
     background_id: int | None = Field(default=None, foreign_key="stockasset.id")
     approved: bool = False
     status: SceneStatus = Field(default=SceneStatus.DRAFT, index=True)

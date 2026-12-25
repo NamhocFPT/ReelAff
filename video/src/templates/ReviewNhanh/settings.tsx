@@ -146,6 +146,42 @@ function Shop({ color, accent }: { color: string; accent: string }) {
   );
 }
 
+/** Gradient dùng chung cho các bối cảnh (đặt một lần trong mỗi <svg>). */
+export const SettingDefs: React.FC<{ accent: string }> = ({ accent }) => (
+  <defs>
+    <linearGradient id="studio" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stopColor={accent} stopOpacity={0.55} />
+      <stop offset="1" stopColor="#111827" />
+    </linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stopColor="#6EC6FF" />
+      <stop offset="1" stopColor="#CDEBFF" />
+    </linearGradient>
+  </defs>
+);
+
+/** Vẽ một trong 7 bối cảnh gốc (toạ độ 1080x1920, sàn ở y=1300). Trả về null nếu không phải bối cảnh gốc. */
+export function SettingArt({ setting, color, accent, t }: { setting: string; color: string; accent: string; t: number }) {
+  switch (setting) {
+    case "living_room":
+      return <LivingRoom color={color} />;
+    case "kitchen":
+      return <Kitchen color={color} />;
+    case "office":
+      return <Office accent={accent} />;
+    case "outdoor":
+      return <Outdoor t={t} />;
+    case "classroom":
+      return <Classroom color={color} />;
+    case "shop":
+      return <Shop color={color} accent={accent} />;
+    case "studio":
+      return <Studio color={color} accent={accent} t={t} />;
+    default:
+      return null;
+  }
+}
+
 export const SettingBackdrop: React.FC<{ setting: Setting; color: string; accent: string }> = ({ setting, color, accent }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
@@ -154,23 +190,8 @@ export const SettingBackdrop: React.FC<{ setting: Setting; color: string; accent
   return (
     <AbsoluteFill data-testid={`setting-${setting}`}>
       <svg width={width} height={height} viewBox="0 0 1080 1920" preserveAspectRatio="xMidYMax slice">
-        <defs>
-          <linearGradient id="studio" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={accent} stopOpacity={0.55} />
-            <stop offset="1" stopColor="#111827" />
-          </linearGradient>
-          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#6EC6FF" />
-            <stop offset="1" stopColor="#CDEBFF" />
-          </linearGradient>
-        </defs>
-        {setting === "living_room" ? <LivingRoom color={color} /> : null}
-        {setting === "kitchen" ? <Kitchen color={color} /> : null}
-        {setting === "office" ? <Office accent={accent} /> : null}
-        {setting === "outdoor" ? <Outdoor t={t} /> : null}
-        {setting === "classroom" ? <Classroom color={color} /> : null}
-        {setting === "shop" ? <Shop color={color} accent={accent} /> : null}
-        {setting === "studio" ? <Studio color={color} accent={accent} t={t} /> : null}
+        <SettingDefs accent={accent} />
+        <SettingArt setting={setting} color={color} accent={accent} t={t} />
       </svg>
       {/* làm tối nhẹ để chữ trắng luôn đọc được */}
       <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(10,12,20,0.35), rgba(10,12,20,0.05) 45%, rgba(10,12,20,0.55))" }} />

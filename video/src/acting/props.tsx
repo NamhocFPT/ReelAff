@@ -1,0 +1,176 @@
+/** Đạo cụ SVG tự vẽ, vẽ quanh gốc (0,0), cỡ khoảng 200px trong khung 1080x1920. */
+
+const PROP_ART: Record<string, (t: number, accent: string) => React.ReactNode> = {
+  sun: (t) => (
+    <>
+      {Array.from({ length: 12 }).map((_, i) => (
+        <rect key={i} x={-8} y={-190} width={16} height={60} rx={8} fill="#FFD24A" transform={`rotate(${i * 30 + t * 20})`} />
+      ))}
+      <circle r={110} fill="#FFC21A" />
+      <circle r={86} fill="#FFDD55" />
+    </>
+  ),
+  lounger: () => (
+    <>
+      <path d="M -260 0 L 170 0 L 260 -150" stroke="#B45309" strokeWidth={22} fill="none" strokeLinecap="round" />
+      <rect x={-260} y={-34} width={440} height={34} rx={14} fill="#38BDF8" />
+      <path d="M 170 -34 L 250 -170" stroke="#38BDF8" strokeWidth={34} strokeLinecap="round" />
+      <line x1={-230} y1={0} x2={-230} y2={70} stroke="#B45309" strokeWidth={16} />
+      <line x1={150} y1={0} x2={150} y2={70} stroke="#B45309" strokeWidth={16} />
+    </>
+  ),
+  sunglasses: () => (
+    <>
+      <rect x={-70} y={-18} width={60} height={36} rx={14} fill="#111827" />
+      <rect x={10} y={-18} width={60} height={36} rx={14} fill="#111827" />
+      <rect x={-12} y={-8} width={24} height={8} fill="#111827" />
+    </>
+  ),
+  bed: (_t, accent) => (
+    <>
+      <rect x={-320} y={-60} width={640} height={110} rx={20} fill="#F5F5F5" />
+      <rect x={-320} y={-60} width={360} height={110} rx={20} fill={accent} opacity={0.75} />
+      <rect x={-340} y={-200} width={40} height={300} rx={14} fill="#8B5E3C" />
+      <rect x={300} y={-110} width={40} height={210} rx={14} fill="#8B5E3C" />
+      <rect x={-290} y={-110} width={150} height={60} rx={28} fill="#FFFFFF" />
+    </>
+  ),
+  dumbbell: () => (
+    <>
+      <rect x={-70} y={-10} width={140} height={20} rx={8} fill="#9CA3AF" />
+      <rect x={-100} y={-40} width={36} height={80} rx={10} fill="#1F2937" />
+      <rect x={64} y={-40} width={36} height={80} rx={10} fill="#1F2937" />
+    </>
+  ),
+  food: () => (
+    <>
+      <ellipse cx={0} cy={0} rx={110} ry={36} fill="#FFFFFF" />
+      <path d="M -90 -6 Q 0 70 90 -6 Z" fill="#E5E7EB" />
+      <circle cx={-30} cy={-22} r={26} fill="#F97316" />
+      <circle cx={20} cy={-28} r={22} fill="#22C55E" />
+      <circle cx={52} cy={-16} r={18} fill="#EF4444" />
+    </>
+  ),
+  water: () => (
+    <>
+      <rect x={-34} y={-110} width={68} height={140} rx={16} fill="#BAE6FD" opacity={0.9} />
+      <rect x={-34} y={-50} width={68} height={80} rx={14} fill="#38BDF8" />
+      <rect x={-22} y={-130} width={44} height={24} rx={6} fill="#0EA5E9" />
+    </>
+  ),
+  pot: () => (
+    <>
+      <rect x={-120} y={-90} width={240} height={110} rx={24} fill="#6B7280" />
+      <rect x={-140} y={-100} width={280} height={24} rx={12} fill="#4B5563" />
+      <rect x={-190} y={-70} width={60} height={18} rx={9} fill="#374151" />
+      <rect x={130} y={-70} width={60} height={18} rx={9} fill="#374151" />
+      <rect x={-160} y={20} width={320} height={26} rx={8} fill="#1F2937" />
+    </>
+  ),
+  book: (_t, accent) => (
+    <>
+      <path d="M 0 -60 Q -60 -80 -110 -60 L -110 50 Q -60 30 0 50 Z" fill="#FFFFFF" stroke={accent} strokeWidth={10} />
+      <path d="M 0 -60 Q 60 -80 110 -60 L 110 50 Q 60 30 0 50 Z" fill="#F8FAFC" stroke={accent} strokeWidth={10} />
+      {[0, 1, 2].map((i) => (
+        <g key={i}>
+          <rect x={-90} y={-36 + i * 24} width={70} height={6} rx={3} fill="#CBD5E1" />
+          <rect x={20} y={-36 + i * 24} width={70} height={6} rx={3} fill="#CBD5E1" />
+        </g>
+      ))}
+    </>
+  ),
+  phone: (t) => (
+    <>
+      <rect x={-50} y={-90} width={100} height={180} rx={18} fill="#111827" />
+      <rect x={-40} y={-76} width={80} height={150} rx={10} fill="#60A5FA" opacity={0.6 + 0.4 * Math.abs(Math.sin(t * 2))} />
+    </>
+  ),
+  bag: (_t, accent) => (
+    <>
+      <path d="M -45 -70 Q 0 -140 45 -70" stroke="#7C2D12" strokeWidth={12} fill="none" />
+      <rect x={-80} y={-70} width={160} height={170} rx={16} fill={accent} />
+      <rect x={-80} y={-70} width={160} height={30} rx={10} fill="#000" opacity={0.12} />
+    </>
+  ),
+  cart: () => (
+    <>
+      <path d="M -170 -160 L -120 -160 L -80 20 L 130 20 L 160 -110 L -100 -110" stroke="#475569" strokeWidth={16} fill="#E2E8F0" fillOpacity={0.5} strokeLinejoin="round" />
+      <circle cx={-60} cy={70} r={26} fill="#1F2937" />
+      <circle cx={110} cy={70} r={26} fill="#1F2937" />
+      <rect x={-60} y={-160} width={70} height={60} rx={8} fill="#F97316" />
+      <rect x={20} y={-150} width={60} height={50} rx={8} fill="#22C55E" />
+    </>
+  ),
+  gift: (t, accent) => {
+    const lid = Math.min(1, Math.max(0, (t - 0.6) * 1.4));
+    return (
+      <>
+        <rect x={-120} y={-100} width={240} height={180} rx={14} fill={accent} />
+        <rect x={-18} y={-100} width={36} height={180} fill="#FFFFFF" />
+        <g transform={`translate(${lid * 110} ${-lid * 160}) rotate(${lid * 35})`}>
+          <rect x={-135} y={-140} width={270} height={50} rx={12} fill={accent} />
+          <rect x={-18} y={-140} width={36} height={50} fill="#FFFFFF" />
+        </g>
+      </>
+    );
+  },
+  umbrella: (_t, accent) => (
+    <>
+      <path d="M -220 0 Q 0 -230 220 0 Q 165 -30 110 0 Q 55 -30 0 0 Q -55 -30 -110 0 Q -165 -30 -220 0 Z" fill={accent} />
+      <line x1={0} y1={-110} x2={0} y2={260} stroke="#374151" strokeWidth={12} />
+      <path d="M 0 260 q 0 40 -36 40" stroke="#374151" strokeWidth={12} fill="none" />
+    </>
+  ),
+  broom: () => (
+    <>
+      <rect x={-8} y={-280} width={16} height={300} rx={8} fill="#A16207" />
+      <path d="M -70 20 L 70 20 L 50 120 L -50 120 Z" fill="#FACC15" />
+    </>
+  ),
+  towel: () => <path d="M -90 -60 L 90 -60 L 70 80 L -70 80 Z" fill="#F9A8D4" stroke="#EC4899" strokeWidth={6} />,
+  desk: () => (
+    <>
+      <rect x={-320} y={-30} width={640} height={36} rx={10} fill="#A47148" />
+      <rect x={-290} y={6} width={30} height={190} fill="#7C5434" />
+      <rect x={260} y={6} width={30} height={190} fill="#7C5434" />
+    </>
+  ),
+  laptop: (t) => (
+    <>
+      <rect x={-120} y={-170} width={240} height={150} rx={12} fill="#1F2937" />
+      <rect x={-104} y={-156} width={208} height={122} rx={6} fill="#93C5FD" opacity={0.7 + 0.3 * Math.sin(t * 3)} />
+      <rect x={-150} y={-20} width={300} height={20} rx={8} fill="#374151" />
+    </>
+  ),
+  coins: (t) => (
+    <>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <ellipse key={i} cx={-60} cy={-i * 18} rx={60} ry={20} fill="#FBBF24" stroke="#B45309" strokeWidth={5} />
+      ))}
+      {[0, 1, 2].map((i) => (
+        <ellipse key={i} cx={70} cy={-i * 18 - (i === 2 ? Math.abs(Math.sin(t * 4)) * 20 : 0)} rx={60} ry={20} fill="#FCD34D" stroke="#B45309" strokeWidth={5} />
+      ))}
+    </>
+  ),
+  clock: (t) => (
+    <>
+      <circle r={90} fill="#FFFFFF" stroke="#EF4444" strokeWidth={14} />
+      <line x1={0} y1={0} x2={0} y2={-60} stroke="#111827" strokeWidth={10} strokeLinecap="round" transform={`rotate(${t * 360})`} />
+      <line x1={0} y1={0} x2={40} y2={0} stroke="#111827" strokeWidth={10} strokeLinecap="round" />
+      <circle cx={-60} cy={-90} r={22} fill="#EF4444" />
+      <circle cx={60} cy={-90} r={22} fill="#EF4444" />
+    </>
+  ),
+};
+
+export const PROP_IDS = Object.keys(PROP_ART);
+
+export const PropArt: React.FC<{ id: string; x: number; y: number; scale?: number; rotate?: number; t: number; accent: string }> = ({ id, x, y, scale = 1, rotate = 0, t, accent }) => {
+  const art = PROP_ART[id];
+  if (!art) return null;
+  return (
+    <g data-prop={id} transform={`translate(${x} ${y}) rotate(${rotate}) scale(${scale})`}>
+      {art(t, accent)}
+    </g>
+  );
+};

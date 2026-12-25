@@ -7,6 +7,7 @@ import { ReviewNhanh } from "@video/templates/ReviewNhanh/ReviewNhanh";
 import { durationInFrames, FPS, HEIGHT, WIDTH } from "@video/templates/ReviewNhanh/schema";
 
 import { Card } from "@/components/ui/Card";
+import { ActingThumb, useActingCatalog } from "@/features/acting/ActingPicker";
 import { DEFAULT_BRAND } from "@/features/brand/BrandKitCard";
 import { BULLET_SLOTS, DEFAULT_POSE, POSE_LABEL, TEMPLATES } from "@/features/storyboard/labels";
 import { templateThumb } from "@/features/storyboard/TemplatePicker";
@@ -24,20 +25,24 @@ export function SceneLibrary() {
   const [caption, setCaption] = useState(SAMPLES.hook.caption);
   const [bullets, setBullets] = useState<string[]>([]);
   const [pose, setPose] = useState<MascotPose | null>(null);
+  const [acting, setActing] = useState<string | null>(null);
 
   useEffect(() => {
     api.brand().then(setBrand, () => undefined);
   }, []);
+  const catalog = useActingCatalog();
 
   function choose(t: SceneTemplate) {
     setTemplate(t);
     setCaption(SAMPLES[t].caption);
     setBullets(SAMPLES[t].bullets ?? []);
     setPose(null);
+    setActing(null);
   }
 
   const props = useMemo(() => {
-    const scene = sampleScene(template, { caption, bullets: bullets.length ? bullets : undefined, pose });
+    const base = sampleScene(template, { caption, bullets: bullets.length ? bullets : undefined, pose });
+    const scene = acting ? { ...base, acting: { action: acting, camera: "zoom_in" as const } } : base;
     return {
       productName: "Bình giữ nhiệt 500ml",
       productImage: SAMPLE_IMAGE,
@@ -45,10 +50,11 @@ export function SceneLibrary() {
       mascot: { name: brand.mascot_name, color: brand.color, accent: brand.accent, show: brand.show_mascot },
       scenes: [scene],
     };
-  }, [template, caption, bullets, pose, brand]);
+  }, [template, caption, bullets, pose, brand, acting]);
 
   const slots = BULLET_SLOTS[template];
   const info = TEMPLATES.find((t) => t.id === template)!;
+  const actingInfo = catalog?.actions.find((a) => a.id === acting);
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
@@ -72,8 +78,43 @@ export function SceneLibrary() {
         </ul>
       </Card>
 
-      <div className="space-y-4 lg:sticky lg:top-4 lg:self-start">
-        <Card title={info.label} subtitle={info.hint}>
+      <Card
+        className="lg:col-start-1"
+        title="Hoạt cảnh"
+        subtitle="Nhân vật diễn theo lời nói thay vì chỉ đứng nói. Khi chia cảnh, AI tự chọn; bạn đổi ở trang Phân cảnh hoặc trình chỉnh sửa."
+      >
+        {!catalog ? (
+          <p className="text-sm text-muted">Đang tải danh mục…</p>
+        ) : (
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2" aria-label="Các hoạt cảnh">
+            {catalog.actions.map((a) => (
+              <li key={a.id}>
+                <button
+                  type="button"
+                  aria-pressed={a.id === acting}
+                  onClick={() => {
+                    setActing(a.id);
+                    setCaption(a.label);
+                  }}
+                  className={`flex w-full items-center gap-2 rounded-xl border p-2 text-left text-xs hover:border-primary/60 ${a.id === acting ? "border-primary bg-primary/10" : "border-border"}`}
+                >
+                  <ActingThumb emoji={a.emoji} motion={a.motion} size={34} />
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{a.label}</span>
+                    <span className="block truncate text-muted">
+                      {catalog.stages.find((s) => s.id === a.stage)?.label}
+                      {a.product ? " · sản phẩm" : ""}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <div className="space-y-4 lg:sticky lg:row-span-2 lg:row-start-1 lg:col-start-2 lg:top-4 lg:self-start">
+        <Card title={actingInfo ? `Hoạt cảnh: ${actingInfo.label}` : info.label} subtitle={actingInfo ? "Xem trước nhân vật diễn trong bối cảnh tự vẽ" : info.hint}>
           <div className="mx-auto max-w-[280px] overflow-hidden rounded-2xl" data-testid="template-player">
             <Player
               component={ReviewNhanh}

@@ -1,0 +1,236 @@
+"""Hoạt cảnh: chọn hành động / bối cảnh / đạo cụ cho từng cảnh để nhân vật diễn theo lời nói
+(ví dụ "phơi nắng" → Vẹt nằm phơi nắng ở bãi biển), thay vì chỉ đứng nói.
+
+Danh mục dùng chung với bộ dựng video: video/src/acting/catalog.json (một nguồn duy nhất).
+AI (Gemini / Claude) gợi ý khi chia cảnh; luật từ khoá tiếng Việt lấp chỗ trống; cuối cùng
+một lượt "chống nhàm" để hai cảnh liền nhau không cùng hành động và video có ≥3 hành động.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import unicodedata
+from enum import StrEnum
+from pathlib import Path
+
+from reelaff.models import SceneRole, SceneTemplate
+
+_CATALOG_PATH = Path(__file__).resolve().parents[4] / "video" / "src" / "acting" / "catalog.json"
+
+
+def _load() -> dict:
+    try:
+        return json.loads(_CATALOG_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):  # thiếu thư mục video: tắt hoạt cảnh, mọi thứ khác vẫn chạy
+        return {"actions": [], "stages": [], "props": [], "emotions": [], "cameras": []}
+
+
+CATALOG = _load()
+ACTIONS: dict[str, dict] = {a["id"]: a for a in CATALOG["actions"]}
+STAGES: dict[str, str] = {s["id"]: s["label"] for s in CATALOG["stages"]}
+PROPS: tuple[str, ...] = tuple(CATALOG["props"])
+EMOTIONS: tuple[str, ...] = tuple(CATALOG["emotions"])
+CAMERAS: tuple[str, ...] = tuple(CATALOG["cameras"])
+PRODUCT_ACTIONS = tuple(a for a, spec in ACTIONS.items() if spec.get("product"))
+
+# Enum cho đầu ra có cấu trúc của AI (chỉ chọn được trong danh mục).
+ActingAction = StrEnum("ActingAction", {k: k for k in ACTIONS} or {"think": "think"})
+ActingStage = StrEnum("ActingStage", {k: k for k in STAGES} or {"studio": "studio"})
+
+# Mẫu cảnh có nội dung chữ riêng (gạch đầu dòng, so sánh, mẹo, thoại 2 người, kêu gọi) giữ nguyên;
+# hoạt cảnh dành cho cảnh "nói" để hình động thay cho đứng nói.
+ACTING_TEMPLATES = {
+    SceneTemplate.CLASSIC,
+    SceneTemplate.HOOK,
+    SceneTemplate.VAN_DE,
+    SceneTemplate.SAN_PHAM,
+    SceneTemplate.TALK,
+    SceneTemplate.STORY,
+}
+
+
+def _fold(text: str) -> str:
+    """Bỏ dấu + chữ thường để so khớp ổn định ("Phơi nắng" ~ "phoi nang")."""
+    s = unicodedata.normalize("NFD", text.lower().replace("đ", "d"))
+    return "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
+
+
+# Luật từ khoá (đã bỏ dấu). Thứ tự = ưu tiên khi nhiều từ cùng khớp.
+_KEYWORDS: list[tuple[str, str]] = [
+    (
+        "sunbathe",
+        r"phoi nang|tam nang|nang som|vitamin d|bai bien|di bien|kem chong nang|chong nang",
+    ),
+    ("sleep", r"\bngu\b|giac ngu|buon ngu|mat ngu|thuc khuya|di ngu|ngu som"),
+    ("late", r"tre gio|di muon|den muon|voi vang|chay voi|tre hen|bao thuc"),
+    ("jog", r"chay bo|di bo|the duc|cardio|van dong|chay quanh"),
+    ("lift", r"tap ta|\bgym\b|ta tay|co bap|tap luyen|tap the hinh|hiep"),
+    ("umbrella", r"\bmua\b|troi mua|uot|\bo\b|cai du|ao mua"),
+    ("cook", r"nau an|nau|\bchien\b|\bluoc\b|cong thuc|vao bep|xao"),
+    ("eat", r"\ban\b|bua sang|bua trua|bua toi|mon an|do an|an vat|ngon mieng"),
+    ("drink", r"uong|nuoc loc|khat|binh nuoc|giu nhiet|ca phe|tra sua|hai lit"),
+    ("bath", r"\btam\b|goi dau|xa phong|sua tam|duong da|cham soc da|rua mat"),
+    ("clean", r"don dep|lau nha|quet nha|ve sinh|giat do|lau chui|sach se"),
+    ("study", r"hoc bai|on thi|\bthi\b|kien thuc|ghi nho|hoc sinh|sinh vien|tu vung"),
+    ("work", r"lam viec|van phong|may tinh|laptop|deadline|cong viec|hop hanh"),
+    ("read", r"doc sach|cuon sach|doc truyen|\bsach\b"),
+    ("phone", r"dien thoai|\bapp\b|ung dung|nhan tin|luot|mang xa hoi|zalo|facebook"),
+    ("save_money", r"tiet kiem|tien|\bgia\b|\bre\b|giam gia|uu dai|khuyen mai|\d+k\b|dong\b"),
+    ("shopping", r"mua sam|di cho|sieu thi|gio hang|dat hang|san sale|\bmua\b"),
+    ("unbox", r"mo hop|unbox|dap hop|nhan hang|giao hang|hop qua"),
+    ("compare", r"so sanh|khac nhau|loai nao|hay la|chon cai nao|hon han"),
+    ("sad", r"\bbuon\b|chan nan|that vong|met moi|\bmet\b|kho chiu|\bte\b|dau dau"),
+    ("surprised", r"bat ngo|khong ngo|\bwow\b|soc|that su|co biet|ai ngo"),
+    ("celebrate", r"tuyet voi|thanh cong|chuc mung|\byeah\b|qua da|xong roi|dinh"),
+    ("laugh", r"\bcuoi\b|haha|\bhai\b|vui nhon|buon cuoi"),
+    ("think", r"tai sao|vi sao|lieu|co nen|suy nghi|\?"),
+]
+_KW = [(a, re.compile(p)) for a, p in _KEYWORDS if a in ACTIONS]
+
+# Không khớp từ khoá: chọn theo vai trò cảnh, xoay vòng để không đơn điệu.
+_BY_ROLE: dict[SceneRole, tuple[str, ...]] = {
+    SceneRole.HOOK: ("surprised", "think", "laugh"),
+    SceneRole.PROBLEM: ("sad", "think", "late"),
+    SceneRole.PRODUCT: ("point_product", "hold_product", "unbox"),
+    SceneRole.PROOF: ("celebrate", "point_product", "laugh"),
+    SceneRole.CTA: ("celebrate", "phone", "laugh"),
+}
+_ROTATION = ("think", "laugh", "celebrate", "phone", "read", "surprised")
+
+
+def keyword_actions(text: str) -> list[str]:
+    """Các hành động khớp lời đọc / mô tả, theo vị trí xuất hiện sớm nhất."""
+    folded = _fold(text)
+    hits = []
+    for action, rx in _KW:
+        m = rx.search(folded)
+        if m:
+            hits.append((m.start(), action))
+    return [a for _, a in sorted(hits)]
+
+
+def valid_acting(raw: dict | None) -> dict | None:
+    """Làm sạch một hoạt cảnh (từ AI, người dùng hay DB): bỏ giá trị ngoài danh mục."""
+    if not raw or raw.get("action") not in ACTIONS:
+        return None
+    out: dict = {"action": raw["action"]}
+    if raw.get("setting") in STAGES:
+        out["setting"] = raw["setting"]
+    props = [p for p in (raw.get("props") or []) if p in PROPS]
+    if props:
+        out["props"] = list(dict.fromkeys(props))[:4]
+    if raw.get("emotion") in EMOTIONS:
+        out["emotion"] = raw["emotion"]
+    if raw.get("camera") in CAMERAS:
+        out["camera"] = raw["camera"]
+    if raw.get("caption_position") in ("top", "bottom"):
+        out["caption_position"] = raw["caption_position"]
+    return out
+
+
+def _candidates(text: str, role: SceneRole, product_hero: bool, ai: dict | None) -> list[str]:
+    cands: list[str] = []
+    if ai:
+        cands.append(ai["action"])
+    found = keyword_actions(text)
+    if product_hero:
+        # Cảnh sản phẩm: ảnh thật là trung tâm, Vẹt làm động tác với sản phẩm.
+        cands += [a for a in found if a in PRODUCT_ACTIONS] + list(PRODUCT_ACTIONS)
+    else:
+        cands += [a for a in found if a not in PRODUCT_ACTIONS]
+        cands += [a for a in _BY_ROLE.get(role, ()) if a not in PRODUCT_ACTIONS]
+        cands += list(_ROTATION)
+    return [a for a in dict.fromkeys(cands) if a in ACTIONS]
+
+
+def direct(scenes: list[dict], has_product: bool) -> list[dict | None]:
+    """Chọn hoạt cảnh cho cả video.
+
+    `scenes`: [{narration, caption, visual, role, template, asset, acting?}] theo thứ tự.
+    Trả về hoạt cảnh (hoặc None cho mẫu cảnh có nội dung chữ riêng) cho từng cảnh.
+    """
+    if not ACTIONS:
+        return [None] * len(scenes)
+    cameras = ("zoom_in", "pan_right", "zoom_out", "pan_left")
+    out: list[dict | None] = []
+    candidates: list[list[str]] = []
+    prev: str | None = None
+    for i, s in enumerate(scenes):
+        template = SceneTemplate(s.get("template") or SceneTemplate.CLASSIC)
+        if template not in ACTING_TEMPLATES:
+            out.append(None)
+            candidates.append([])
+            prev = None
+            continue
+        ai = valid_acting(s.get("acting"))
+        hero = (
+            has_product and str(s.get("asset")) == "product" and template == SceneTemplate.SAN_PHAM
+        )
+        text = " ".join(str(s.get(k) or "") for k in ("narration", "caption", "visual"))
+        cands = _candidates(text, SceneRole(s.get("role") or SceneRole.PRODUCT), hero, ai)
+        candidates.append(cands)
+        action = next((a for a in cands if a != prev), cands[0])
+        chosen = dict(ai) if ai and ai["action"] == action else {"action": action}
+        chosen.setdefault("camera", cameras[i % len(cameras)])
+        out.append(chosen)
+        prev = action
+    return _ensure_variety(out, candidates)
+
+
+def _ensure_variety(
+    out: list[dict | None], candidates: list[list[str]], minimum: int = 3
+) -> list[dict | None]:
+    """Ít nhất `minimum` hành động khác nhau khi đủ cảnh; không lặp hai cảnh liền nhau."""
+    idx = [i for i, a in enumerate(out) if a]
+    want = min(minimum, len(idx))
+    used = {out[i]["action"] for i in idx}  # type: ignore[index]
+    for i in reversed(idx):
+        if len(used) >= want:
+            break
+        current = out[i]["action"]  # type: ignore[index]
+        if sum(1 for j in idx if out[j]["action"] == current) < 2:  # type: ignore[index]
+            continue  # đừng bỏ hành động duy nhất
+        neighbours = {out[j]["action"] for j in (i - 1, i + 1) if 0 <= j < len(out) and out[j]}  # type: ignore[index]
+        alt = next(
+            (
+                a
+                for a in candidates[i] + list(_ROTATION)
+                if a not in used and a not in neighbours and a in ACTIONS
+            ),
+            None,
+        )
+        if alt:
+            out[i] = {**{k: v for k, v in out[i].items() if k == "camera"}, "action": alt}  # type: ignore[union-attr]
+            used.add(alt)
+    return out
+
+
+def suggest_again(
+    scene: dict, neighbours: list[str], has_product: bool, current: str | None
+) -> dict:
+    """Nút "Gợi ý lại": hành động khác hành động hiện tại và cảnh kề bên."""
+    template = SceneTemplate(scene.get("template") or SceneTemplate.CLASSIC)
+    hero = (
+        has_product and str(scene.get("asset")) == "product" and template == SceneTemplate.SAN_PHAM
+    )
+    text = " ".join(str(scene.get(k) or "") for k in ("narration", "caption", "visual"))
+    cands = _candidates(text, SceneRole(scene.get("role") or SceneRole.PRODUCT), hero, None)
+    pool = cands + [a for a in ACTIONS if a not in cands and (hero or a not in PRODUCT_ACTIONS)]
+    nxt = next((a for a in pool if a != current and a not in neighbours), None)
+    if nxt is None:
+        nxt = next((a for a in pool if a != current), current or "think")
+    return {"action": nxt, "camera": "zoom_in"}
+
+
+def catalog_out() -> dict:
+    return {
+        "actions": [
+            {k: a[k] for k in ("id", "label", "emoji", "stage", "props", "motion", "particles")}
+            | {"product": bool(a.get("product"))}
+            for a in ACTIONS.values()
+        ],
+        "stages": [{"id": k, "label": v} for k, v in STAGES.items()],
+        "props": list(PROPS),
+        "cameras": list(CAMERAS),
+    }

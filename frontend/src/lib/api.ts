@@ -6,57 +6,7 @@ import type { ReviewNhanhProps } from "@video/templates/ReviewNhanh/schema";
 
 import { ApiError } from "./api-error";
 import { startTask } from "./tasks";
-import type {
-  AiChoice,
-  ContentLength,
-  ContentSection,
-  MainContent,
-  Reference,
-  ReferenceApply,
-  ReferenceLinkResult,
-  AiSettings,
-  AutoBatch,
-  AutoInput,
-  BatchInput,
-  AutoRun,
-  Character,
-  CharacterInput,
-  CharacterLibrary,
-  Series,
-  SeriesInput,
-  Onboarding,
-  QueueData,
-  QueueItem,
-  Workflow,
-  BrandKit,
-  ChannelProfile,
-  FreeformOptions,
-  SettingId,
-  IdeaStatus,
-  IdeasResult,
-  PostDraft,
-  ScriptsResult,
-  CheckResponse,
-  CheckResult,
-  DashboardData,
-  Idea,
-  Integration,
-  ManualProductInput,
-  Offer,
-  OfferPage,
-  OfferSort,
-  Product,
-  Provider,
-  ReportSummary,
-  Aspect,
-  SaveResult,
-  SceneEdit,
-  StockItem,
-  StockProvider,
-  Storyboard,
-  User,
-  Video,
-} from "./types";
+import type { Acting, ActingCatalog, AiChoice, AiSettings, Aspect, AutoBatch, AutoInput, AutoRun, BatchInput, BrandKit, ChannelProfile, Character, CharacterInput, CharacterLibrary, CheckResponse, CheckResult, ContentLength, ContentSection, DashboardData, FreeformOptions, Idea, IdeasResult, IdeaStatus, Integration, MainContent, ManualProductInput, Offer, OfferPage, OfferSort, Onboarding, PostDraft, Product, Provider, QueueData, QueueItem, Reference, ReferenceApply, ReferenceLinkResult, ReportSummary, SaveResult, SceneEdit, ScriptsResult, Series, SeriesInput, SettingId, StockItem, StockProvider, Storyboard, User, Video, Workflow } from "./types";
 
 export { ApiError } from "./api-error";
 
@@ -303,6 +253,8 @@ export const api = {
     request<Storyboard>("PATCH", `/api/videos/${id}`, b),
   resplit: (id: number, script: string) => startTask<Storyboard>({ label: "Chia lại cảnh", path: `/api/videos/${id}/resplit`, body: { script } }),
   updateScene: (id: number, b: SceneEdit) => request<Storyboard>("PATCH", `/api/scenes/${id}`, b),
+  actingCatalog: () => request<ActingCatalog>("GET", "/api/acting/catalog"),
+  suggestActing: (sceneId: number) => request<Acting>("POST", `/api/scenes/${sceneId}/acting/suggest`),
 
   // Bộ nhận diện (linh vật vẹt)
   brand: () => request<BrandKit>("GET", "/api/brand"),

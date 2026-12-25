@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { ACCESSORIES, EXPRESSIONS, SPECIES } from "../../mascot/Character";
+import { ACTION_IDS, CAMERAS, EMOTIONS, PROPS, STAGES } from "../../acting/catalog";
 import { POSES } from "../../mascot/pose";
 
 export const FPS = 30;
@@ -89,7 +90,18 @@ export const stickerSchema = z.object({
   size: z.number().min(0.5).max(3).default(1),
 });
 
+/** Hoạt cảnh: nhân vật diễn theo lời nói (danh mục trong acting/catalog.json). Trống = mẫu cảnh thường. */
+export const actingSchema = z.object({
+  action: z.enum(ACTION_IDS),
+  setting: z.enum(STAGES).nullish(),
+  props: z.array(z.enum(PROPS)).max(4).nullish(),
+  emotion: z.enum(EMOTIONS).nullish(),
+  camera: z.enum(CAMERAS).nullish(),
+  caption_position: z.enum(["top", "bottom"]).nullish(),
+});
+
 export const sceneSchema = z.object({
+  acting: actingSchema.nullish(),
   template: z.enum(SCENE_TEMPLATES).default("classic"),
   pose: z.enum(POSES).nullish(),
   /** Gạch đầu dòng (Điểm nổi bật) hoặc 2 vế so sánh (Trước / Sau). */

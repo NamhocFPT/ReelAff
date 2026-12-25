@@ -43,6 +43,7 @@ from reelaff.models import (
     utcnow,
 )
 from reelaff.products.images import image_url, images_of
+from reelaff.storyboard import acting as acting_mod
 from reelaff.storyboard.pipeline import (
     ASSEMBLE_JOB,
     BUSY,
@@ -50,6 +51,7 @@ from reelaff.storyboard.pipeline import (
     effective_duration,
     ordered_scenes,
     queue_scene,
+    scene_acting,
     scene_bullets,
     scene_stickers,
     transition,
@@ -144,6 +146,7 @@ class SceneIn(BaseModel):
     bullets: list[str] | None = Field(default=None, max_length=3)
     speaker: str | None = Field(default=None, pattern="^(mascot|friend)$")
     stickers: list[StickerIn] | None = Field(default=None, max_length=4)
+    acting: dict | None = None  # hoạt cảnh; null = tắt (đứng nói)
     approved: bool | None = None
 
     @field_validator("bullets")
@@ -255,7 +258,24 @@ def _back_to_draft(video: Video) -> None:
         video.render_path = None
 
 
-def _scene_from_draft(video_id: int, i: int, d: SceneDraft) -> Scene:
+def direct_drafts(drafts: list[SceneDraft], has_product: bool) -> list[dict | None]:
+    """Chọn hoạt cảnh cho các cảnh vừa chia (AI gợi ý + luật từ khoá + chống lặp)."""
+    rows = [
+        {
+            "narration": d.narration,
+            "caption": d.caption,
+            "visual": d.visual,
+            "role": d.role,
+            "template": d.template or SceneTemplate.SAN_PHAM,
+            "asset": d.asset,
+            "acting": d.acting,
+        }
+        for d in drafts
+    ]
+    return acting_mod.direct(rows, has_product)
+
+
+def _scene_from_draft(video_id: int, i: int, d: SceneDraft, acting: dict | None = None) -> Scene:
     return Scene(
         video_id=video_id,
         position=i,
@@ -271,6 +291,7 @@ def _scene_from_draft(video_id: int, i: int, d: SceneDraft) -> Scene:
         pose=d.pose if d.pose != DEFAULT_POSE[d.template or SceneTemplate.SAN_PHAM] else None,
         bullets_json=json.dumps(list(d.bullets), ensure_ascii=False),
         speaker=d.speaker,
+        acting_json=json.dumps(acting, ensure_ascii=False) if acting else None,
     )
 
 
@@ -331,6 +352,7 @@ def scene_out(s: Scene, session: Session | None = None) -> dict:
         "pose_is_default": s.pose is None,
         "bullets": scene_bullets(s),
         "stickers": scene_stickers(s),
+        "acting": scene_acting(s),
         "speaker": s.speaker,
         "background": background_out(session, s),
         "effective_duration": effective_duration(s),
@@ -535,8 +557,10 @@ def build_video(
     apply_series(video, series, session)
     session.add(video)
     session.flush()  # lấy id, video và cảnh lưu cùng một lần: lỗi giữa chừng không để video rỗng
-    for i, d in enumerate(drafts):
-        session.add(_scene_from_draft(video.id, i, d))
+    for i, (d, a) in enumerate(
+        zip(drafts, direct_drafts(drafts, product is not None), strict=True)
+    ):
+        session.add(_scene_from_draft(video.id, i, d, a))
     session.commit()
     session.refresh(video)
     return video, product
@@ -554,8 +578,10 @@ def resplit(
     for s in ensure_editable(session, video):
         session.delete(s)
     drafts, source = _split_for(session, c, user, video, product, body.script)
-    for i, d in enumerate(drafts):
-        session.add(_scene_from_draft(video.id, i, d))
+    for i, (d, a) in enumerate(
+        zip(drafts, direct_drafts(drafts, product is not None), strict=True)
+    ):
+        session.add(_scene_from_draft(video.id, i, d, a))
     video.script_text, video.split_source = body.script, source
     _back_to_draft(video)
     session.add(video)
@@ -637,6 +663,44 @@ def update_video(
     return storyboard_out(session, video, product)
 
 
+# ---------- Hoạt cảnh ----------
+
+
+@router.get("/acting/catalog")
+def acting_catalog(user: User = Depends(current_user)) -> dict:
+    return acting_mod.catalog_out()
+
+
+@router.post("/scenes/{scene_id}/acting/suggest")
+def suggest_scene_acting(
+    scene_id: int,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Nút "Gợi ý lại": đổi sang hoạt cảnh khác hợp lời đọc, khác cảnh kề bên (chưa lưu)."""
+    scene, video = owned_scene(session, user, scene_id)
+    product = owned_video(session, user, video.id)[1]
+    scenes = session.exec(
+        select(Scene).where(Scene.video_id == video.id).order_by(Scene.position)
+    ).all()
+    idx = next(i for i, s in enumerate(scenes) if s.id == scene.id)
+    neighbours = [
+        a["action"]
+        for j in (idx - 1, idx + 1)
+        if 0 <= j < len(scenes) and (a := scene_acting(scenes[j]))
+    ]
+    current = (scene_acting(scene) or {}).get("action")
+    row = {
+        "narration": scene.narration,
+        "caption": scene.caption,
+        "visual": scene.visual,
+        "role": scene.role,
+        "template": scene.template,
+        "asset": scene.asset,
+    }
+    return acting_mod.suggest_again(row, neighbours, product is not None, current)
+
+
 # ---------- Sửa cảnh ----------
 
 
@@ -669,6 +733,14 @@ def update_scene(
         changes["bullets_json"] = json.dumps(changes.pop("bullets") or [], ensure_ascii=False)
     if "stickers" in changes:
         changes["stickers_json"] = json.dumps(changes.pop("stickers") or [], ensure_ascii=False)
+    if "acting" in changes:
+        raw = changes.pop("acting")
+        clean = acting_mod.valid_acting(raw)
+        if raw and clean is None:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "Hoạt cảnh không có trong danh mục"
+            )
+        changes["acting_json"] = json.dumps(clean, ensure_ascii=False) if clean else None
     # Đổi lời đọc -> tạo lại giọng; chỉ đổi phần hình -> giữ giọng, dựng lại ảnh xem trước.
     visual_fields = {
         "caption",
@@ -681,6 +753,7 @@ def update_scene(
         "pose",
         "bullets_json",
         "stickers_json",
+        "acting_json",
     }
     changed = {k for k in changes if k != "approved" and changes[k] != getattr(scene, k)}
     if "narration" in changed or "speaker" in changed:  # lời / người nói đổi -> đọc lại
@@ -808,6 +881,7 @@ def split_scene(
         template=scene.template,
         pose=scene.pose,
         bullets_json=scene.bullets_json,
+        acting_json=scene.acting_json,
     )
     # Mở đầu giữ ở nửa đầu, Kêu gọi giữ ở nửa sau; nửa còn lại thành cảnh Sản phẩm.
     if scene.template == SceneTemplate.HOOK:

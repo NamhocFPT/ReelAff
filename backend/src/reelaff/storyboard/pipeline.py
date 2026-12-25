@@ -370,6 +370,18 @@ def scene_bullets(scene: Scene) -> list[str]:
     return [str(b)[:80] for b in items if str(b).strip()][:3]
 
 
+def scene_acting(scene: Scene) -> dict | None:
+    """Hoạt cảnh đã lưu (đã làm sạch theo danh mục hiện tại)."""
+    from reelaff.storyboard.acting import valid_acting
+
+    if not scene.acting_json:
+        return None
+    try:
+        return valid_acting(json.loads(scene.acting_json))
+    except ValueError:
+        return None
+
+
 def scene_props(
     scene: Scene,
     product: Product | None = None,
@@ -396,6 +408,7 @@ def scene_props(
         "audio": scene.audio_path,
         "words": json.loads(scene.timing_json) if scene.timing_json else None,
         "stickers": scene_stickers(scene) or None,
+        "acting": scene_acting(scene),
     }
 
 

@@ -77,6 +77,10 @@ tốc độ nói, chữ trên màn hình, kêu gọi, kỹ thuật giữ chân, 
 - Viết xong: **Dùng trong Video tự do** (mở Tạo video › Chủ đề tự do với bản nháp sẵn) hoặc **Tạo video với sản phẩm này** (sang Phân cảnh).
 - Gemini gói miễn phí: Google có thể dùng nội dung gửi lên để cải thiện sản phẩm — không gửi video có thông tin cá nhân.
 
+### Hoạt cảnh (nhân vật diễn theo lời nói)
+
+Khi chia cảnh, ReelAff tự chọn cho mỗi cảnh một hoạt cảnh hợp lời đọc: "phơi nắng" → Vẹt nằm dưới nắng ở bãi biển, "tập tạ" → nâng tạ ở phòng gym, "mở hộp" → mở hộp cạnh ảnh thật của sản phẩm. Hai cảnh liền nhau không lặp lại cùng một hoạt cảnh. Ở trang Phân cảnh hoặc trình chỉnh sửa, dòng **Hoạt cảnh** có các nút **Đổi hoạt cảnh** (tìm theo tên), **Gợi ý lại** và **Tắt** (quay về đứng nói). Xem toàn bộ danh mục ở **Thư viện cảnh**.
+
 ## 3. Kho video (`/videos`)
 
 - Tab: Tất cả · Bản nháp · Đang dựng · Chờ duyệt · Đã lên lịch · Đã đăng · Lỗi · Lưu trữ (kèm số lượng).

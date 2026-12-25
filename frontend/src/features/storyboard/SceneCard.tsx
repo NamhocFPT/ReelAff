@@ -17,6 +17,8 @@ import { useState } from "react";
 
 import type { MascotPose, ProductImage, Scene, SceneEdit, SceneTemplate, StockItem } from "@/lib/types";
 
+import { ActingPicker } from "@/features/acting/ActingPicker";
+
 import { BackgroundPicker } from "./BackgroundPicker";
 import { BULLET_SLOTS, DEFAULT_POSE, isBusy, POSE_LABEL, SCENE_STATUS, TEMPLATE_LABEL } from "./labels";
 import { TemplatePicker } from "./TemplatePicker";
@@ -32,6 +34,9 @@ export interface SceneActions {
   pickBackground: (id: number, item: StockItem, query: string) => Promise<void>;
   clearBackground: (id: number) => void;
 }
+
+/** Mẫu cảnh có chữ riêng (gạch đầu dòng, so sánh, mẹo, kêu gọi…) giữ bố cục; các mẫu "nói" dùng được hoạt cảnh. */
+const ACTING_TEMPLATES = new Set<SceneTemplate>(["classic", "hook", "van_de", "san_pham", "talk", "story"] as SceneTemplate[]);
 
 const field = "w-full rounded-xl bg-surface px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-primary/60 disabled:opacity-60";
 const iconBtn = "grid size-8 place-items-center rounded-full bg-surface hover:brightness-125 disabled:opacity-40";
@@ -264,6 +269,15 @@ export function SceneCard({
             </>
           )}
         </div>
+        {ACTING_TEMPLATES.has(scene.template) && (
+          <ActingPicker
+            sceneId={scene.id}
+            acting={scene.acting}
+            disabled={disabled}
+            productScene={scene.asset === "product"}
+            onChange={(a) => actions.edit(scene.id, { acting: a })}
+          />
+        )}
         {picking && !disabled && (
           <BackgroundPicker
             sceneId={scene.id}

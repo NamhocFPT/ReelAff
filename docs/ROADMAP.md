@@ -82,3 +82,5 @@
 - [x] Tác vụ AI dài chạy nền trên máy chủ, không dừng khi chuyển trang / đổi tab; nút "Tác vụ" trên thanh trên (2026-12-25) — docs/sessions/2026-12-25-background-tasks.md
 - [x] Một quy trình "Tạo video" (/create): nguồn × cách làm × số lượng, trang cũ chuyển hướng (2026-12-25) — docs/sessions/2026-12-25-create-wizard.md
 - [ ] `uv lock` để cập nhật uv.lock cho google-genai (máy này chưa có lệnh uv)
+- [x] 2026-12-25 Hoạt cảnh: nhân vật diễn theo lời nói (26 hành động, 15 bối cảnh, 20 đạo cụ tự vẽ, hiệu ứng, máy quay); AI + luật từ khoá chọn khi chia cảnh, chống lặp; chọn ở Phân cảnh / trình chỉnh sửa / Thư viện cảnh.
+- [ ] Sau này: ảnh nền minh hoạ do AI vẽ cho từng cảnh (chưa làm).

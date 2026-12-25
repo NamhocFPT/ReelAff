@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Combine, Copy, ImagePlus, Plus, Scissors, Trash2
 import { useState } from "react";
 
 import { Button } from "@/components/ui/Card";
+import { ActingPicker } from "@/features/acting/ActingPicker";
 import { POSE_LABEL, TEMPLATES } from "@/features/storyboard/labels";
 import type { MascotPose, Scene, SceneEdit, SceneTemplate, Sticker } from "@/lib/types";
 
@@ -109,6 +110,10 @@ export function Inspector({
           </select>
         </label>
       </div>
+
+      {!["so_sanh", "diem_noi_bat", "cta", "dialogue", "list_tips", "fact_card", "qanda"].includes(scene.template) && (
+        <ActingPicker sceneId={scene.id} acting={scene.acting} disabled={disabled} productScene={scene.asset === "product"} onChange={(a) => onSave({ acting: a })} />
+      )}
 
       <label className="block space-y-1">
         <span className="text-xs text-muted">
