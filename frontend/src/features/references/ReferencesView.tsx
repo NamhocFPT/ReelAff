@@ -331,7 +331,7 @@ function ApplyPanel({ r }: { r: Reference }) {
     } catch {
       /* bỏ qua */
     }
-    router.push("/videos/free");
+    router.push("/create?source=topic&mode=manual&count=one&step=2");
   }
 
   async function createWithProduct() {

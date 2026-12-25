@@ -149,13 +149,13 @@ export function RunProgress({ run, onChange }: { run: AutoRun; onChange: (r: Aut
   );
 }
 
-function StartForm({ productId, onStarted }: { productId?: number; onStarted: (r: AutoRun) => void }) {
+function StartForm({ productId, onStarted, fixedMode }: { productId?: number; onStarted: (r: AutoRun) => void; fixedMode?: "product" | "topic" }) {
   const toast = useToast();
   const products = useApi(api.products);
   const lib = useApi(api.characters);
   const series = useApi(api.series);
   const ai = useApi(api.aiSettings);
-  const [mode, setMode] = useState<"product" | "topic">("product");
+  const [mode, setMode] = useState<"product" | "topic">(fixedMode ?? "product");
   const [form, setForm] = useState<AutoInput>({ product_id: productId ?? null, topic: "", series_id: null, host_id: null, guest_id: null, pillar: "", stock_mode: "auto", length: "medium" });
   const [preview, setPreview] = useState<ScriptsResult | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
@@ -201,6 +201,7 @@ function StartForm({ productId, onStarted }: { productId?: number; onStarted: (r
   return (
     <Card title="Bắt đầu" subtitle="Một lần bấm: ý tưởng → kịch bản → cảnh → giọng → phụ đề → dựng video. Dừng ở bước chờ duyệt.">
       <form onSubmit={submit} className="space-y-4" noValidate>
+        {!fixedMode && (
         <div role="radiogroup" aria-label="Tạo từ" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {(["product", "topic"] as const).map((m) => (
             <button
@@ -217,6 +218,7 @@ function StartForm({ productId, onStarted }: { productId?: number; onStarted: (r
             </button>
           ))}
         </div>
+        )}
 
         {mode === "product" ? (
           products.error && !products.data ? (
@@ -375,7 +377,7 @@ function StartForm({ productId, onStarted }: { productId?: number; onStarted: (r
   );
 }
 
-export function AutoView({ productId, runId }: { productId?: number; runId?: number }) {
+export function AutoView({ productId, runId, mode }: { productId?: number; runId?: number; mode?: "product" | "topic" }) {
   const { data, error, reload, setData } = useApi(api.autoRuns);
   const [selected, setSelected] = useState<number | undefined>(runId);
   const anyActive = (data ?? []).some((r) => ACTIVE.has(r.status));
@@ -393,6 +395,7 @@ export function AutoView({ productId, runId }: { productId?: number; runId?: num
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
       <StartForm
         productId={productId}
+        fixedMode={mode}
         onStarted={(r) => {
           upsert(r);
           setSelected(r.id);

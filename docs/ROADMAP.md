@@ -80,4 +80,5 @@
 - [x] Logo ReelAff từ linh vật Vẹt (2026-12-25): biểu tượng, chữ, favicon, manifest, ảnh 1024 cho Meta — docs/sessions/2026-12-25-logo.md
 - [x] Bố cục không che / chen + luồng Video tự do gọn (2 cột, 1 nút chính, nháp) + Học từ video mẫu (YouTube qua Gemini, file, lời thoại, video của mình; áp dụng cấu trúc / xoay mới, chống trùng 8 từ) (2026-12-25) — docs/sessions/2026-12-25-layout-flow-references.md
 - [x] Tác vụ AI dài chạy nền trên máy chủ, không dừng khi chuyển trang / đổi tab; nút "Tác vụ" trên thanh trên (2026-12-25) — docs/sessions/2026-12-25-background-tasks.md
+- [x] Một quy trình "Tạo video" (/create): nguồn × cách làm × số lượng, trang cũ chuyển hướng (2026-12-25) — docs/sessions/2026-12-25-create-wizard.md
 - [ ] `uv lock` để cập nhật uv.lock cho google-genai (máy này chưa có lệnh uv)

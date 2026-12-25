@@ -28,7 +28,7 @@ export function QuickStart() {
 
   return (
     <section aria-label="Bắt đầu nhanh" className="grid grid-cols-1 gap-4 md:grid-cols-3">
-      <Link href="/auto" className={card}>
+      <Link href="/create" className={card}>
         <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/15 text-primary">
           <Wand2 size={22} />
         </span>
@@ -38,7 +38,7 @@ export function QuickStart() {
           Bắt đầu <ArrowRight size={14} className="transition group-hover:translate-x-1" /> <kbd className="ml-auto hidden rounded bg-surface-2 px-1.5 text-[11px] text-muted md:inline">N</kbd>
         </span>
       </Link>
-      <Link href="/auto?tab=batch" className={card}>
+      <Link href="/create?source=product&mode=auto&count=batch&step=2" className={card}>
         <span className="flex size-11 items-center justify-center rounded-2xl bg-violet/15 text-violet">
           <Layers size={22} />
         </span>

@@ -180,7 +180,7 @@ function BatchCard({ batch, onChange }: { batch: AutoBatch; onChange: (b: AutoBa
       <ul className="divide-y divide-border text-sm">
         {batch.runs.map((r) => (
           <li key={r.id} className="flex items-center justify-between gap-3 py-2">
-            <Link href={`/auto?run=${r.id}`} className="min-w-0 flex-1 truncate hover:underline">
+            <Link href={`/create?source=product&mode=auto&count=one&step=2&run=${r.id}`} className="min-w-0 flex-1 truncate hover:underline">
               {r.product_name ?? r.topic}
             </Link>
             <span className={`shrink-0 text-xs ${r.status === "failed" ? "text-danger" : r.status === "done" ? "text-green" : "text-muted"}`}>

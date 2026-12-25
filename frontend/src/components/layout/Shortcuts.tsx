@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 export const SHORTCUTS: { keys: string; label: string; href?: string }[] = [
-  { keys: "N", label: "Tạo 1 video", href: "/auto" },
-  { keys: "B", label: "Tạo hàng loạt", href: "/auto?tab=batch" },
+  { keys: "N", label: "Tạo video", href: "/create" },
+  { keys: "B", label: "Tạo hàng loạt", href: "/create?source=product&mode=auto&count=batch&step=2" },
   { keys: "H", label: "Về Tổng quan", href: "/" },
   { keys: "V", label: "Kho video", href: "/videos" },
   { keys: "Q", label: "Hàng đợi đăng", href: "/queue" },

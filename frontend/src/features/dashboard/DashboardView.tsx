@@ -108,7 +108,7 @@ export function DashboardView({ data, now = new Date() }: { data: DashboardData;
               icon={CalendarDays}
               title="Chưa có video nào trong 14 ngày qua"
               description="Biểu đồ hiện khi bạn tạo hoặc đăng video."
-              action={{ href: "/auto", label: "Tạo video" }}
+              action={{ href: "/create", label: "Tạo video" }}
             />
           )}
         </div>

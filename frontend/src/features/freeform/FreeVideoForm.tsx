@@ -44,7 +44,7 @@ function goTo(id: string) {
  * Video nội dung tự do (không cần sản phẩm): chủ đề → ý tưởng → 2 kịch bản → chia cảnh.
  * Không có link tiếp thị nên video không có dòng công khai và không mời xem link ở bình luận.
  */
-export function FreeVideoForm() {
+export function FreeVideoForm({ embedded = false }: { embedded?: boolean } = {}) {
   const options = useApi(api.freeformOptions);
   const voices = useApi(api.voices);
   const router = useRouter();
@@ -192,7 +192,7 @@ export function FreeVideoForm() {
 
   return (
     <div className="space-y-6">
-      <Stepper steps={preVideoSteps(script.trim() ? "script" : "idea", script.trim() ? "#script" : "#topic")} sticky={false} />
+      {!embedded && <Stepper steps={preVideoSteps(script.trim() ? "script" : "idea", script.trim() ? "#script" : "#topic")} sticky={false} />}
       {error && <Notice kind="error">{error}</Notice>}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
       <div className="min-w-0 space-y-6">

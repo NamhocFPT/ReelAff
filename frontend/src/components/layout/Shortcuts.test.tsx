@@ -15,7 +15,7 @@ describe("Shortcuts", () => {
       </>,
     );
     fireEvent.keyDown(window, { key: "n" });
-    expect(push).toHaveBeenCalledWith("/auto");
+    expect(push).toHaveBeenCalledWith("/create");
     fireEvent.keyDown(screen.getByLabelText("Ô gõ"), { key: "b" });
     expect(push).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(window, { key: "?" });

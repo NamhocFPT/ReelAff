@@ -31,7 +31,22 @@ Mỗi video có thanh tiến trình ở đầu trang, luôn có nút **Bước t
 | 7 | Lên lịch đăng | Bạn làm | Chọn giờ (giờ VN) hoặc khung gợi ý | Gợi ý giờ trống, chặn vượt giới hạn | — |
 | 8 | Đã đăng / Báo cáo | Tự động | Không cần; có thể tạm dừng / Đăng ngay | Đăng Reel, bình luận link, thử lại khi lỗi | — |
 
-### Luồng nhanh (Video tự do)
+### Một quy trình “Tạo video” (menu **Tạo video**, nút **Tạo video mới**, phím N)
+
+Mọi cách tạo video nằm chung một trang `/create`:
+
+1. **Bước 1 – Nguồn nội dung**: chọn **Từ sản phẩm** · **Chủ đề tự do** · **Từ video mẫu** · **Tiếp tục bản nháp**;
+   **Cách làm**: *Tự làm từng bước* hoặc *Tự động 1 bấm*; **Số lượng**: *1 video* hoặc *Hàng loạt* (hàng loạt luôn tự động;
+   video mẫu và bản nháp chỉ làm từng bước). Cột phải tóm tắt lựa chọn. Bấm **Tiếp tục**.
+2. **Bước 2 – Nội dung**: hiện đúng phần cần làm (viết nội dung chính / kịch bản, hoặc form tự động, hoặc bảng hàng loạt,
+   hoặc thư viện video mẫu, hoặc danh sách video dở). Thanh trên cùng có **Sửa lựa chọn** để quay lại bước 1.
+3. Từ **Phân cảnh** trở đi video mở ở trang riêng với thanh 8 bước; tiến trình lưu trên máy chủ nên làm dở quay lại vẫn còn.
+
+Lựa chọn nằm trên địa chỉ trang, nên chuyển trang rồi quay lại (hoặc lưu dấu trang) vẫn giữ nguyên. Các địa chỉ cũ
+`/auto`, `/auto?tab=batch`, `/videos/free`, `/videos/new` tự chuyển sang đúng lựa chọn trong `/create`.
+Việc AI dài chạy nền trên máy chủ — xem nút **Tác vụ** trên thanh trên.
+
+### Luồng tự làm (chủ đề tự do)
 
 1. Nhập tiêu đề / chủ đề → bấm **Viết kịch bản bằng AI** (nút chính). Muốn xem ý tưởng trước thì bấm
    **hoặc xem ý tưởng trước** rồi chọn **Viết kịch bản** trên thẻ ý tưởng.
@@ -59,7 +74,7 @@ tốc độ nói, chữ trên màn hình, kêu gọi, kỹ thuật giữ chân, 
 - **Xoay mới nội dung**: cùng chủ đề, góc nhìn và lời nói mới.
 - **Chống trùng lời gốc**: lời mới không được trùng chuỗi từ 8 từ liên tiếp trở lên với lời gốc (AI viết lại; còn trùng thì bỏ câu đó).
   Không bao giờ dùng hình / tiếng của video gốc. Chỉ dùng lại nội dung gốc khi bạn sở hữu hoặc được phép.
-- Viết xong: **Dùng trong Video tự do** (mở sẵn bản nháp) hoặc **Tạo video với sản phẩm này** (sang Phân cảnh).
+- Viết xong: **Dùng trong Video tự do** (mở Tạo video › Chủ đề tự do với bản nháp sẵn) hoặc **Tạo video với sản phẩm này** (sang Phân cảnh).
 - Gemini gói miễn phí: Google có thể dùng nội dung gửi lên để cải thiện sản phẩm — không gửi video có thông tin cá nhân.
 
 ## 3. Kho video (`/videos`)

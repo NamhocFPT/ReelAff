@@ -14,7 +14,8 @@ describe("Sidebar", () => {
     for (const label of [
       "Tổng quan",
       "Ý tưởng",
-      "Video tự do",
+      "Tạo video",
+      "Video mẫu",
       "Thư viện cảnh",
       "Kho video",
       "Hàng đợi đăng",
@@ -36,10 +37,10 @@ describe("Sidebar", () => {
       within(screen.getByRole("group", { name: group }))
         .getAllByRole("link")
         .map((a) => a.getAttribute("aria-label"));
-    expect(names("Tạo video")).toEqual(["Tự động tạo video", "Video tự do", "Ý tưởng", "Học từ video mẫu"]);
+    expect(names("Tạo video")).toEqual(["Tạo video", "Ý tưởng", "Video mẫu"]);
     expect(names("Kho & đăng")).toEqual(["Kho video", "Hàng đợi đăng", "Báo cáo"]);
     expect(names("Tài nguyên")).toEqual(["Sản phẩm", "Nhân vật & chuỗi", "Thư viện cảnh"]);
-    expect(screen.getByRole("link", { name: "Tạo video mới" })).toHaveAttribute("href", "/auto");
+    expect(screen.getByRole("link", { name: "Tạo video mới" })).toHaveAttribute("href", "/create");
     const nav = screen.getByRole("navigation", { name: "Điều hướng chính" });
     expect(within(nav).queryByRole("link", { name: "Cài đặt" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Hướng dẫn" })).toHaveAttribute("href", "/guide");
@@ -68,7 +69,7 @@ describe("MobileNav", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     rerender(<MobileNav open onClose={onClose} />);
     const dialog = screen.getByRole("dialog", { name: "Menu" });
-    expect(within(dialog).getByText("Video tự do")).toBeInTheDocument();
+    expect(within(dialog).getByText("Video mẫu")).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("link", { name: "Báo cáo" }));
     expect(onClose).toHaveBeenCalledTimes(1);
     await userEvent.keyboard("{Escape}");

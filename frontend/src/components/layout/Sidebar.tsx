@@ -16,7 +16,6 @@ import {
   ShoppingBag,
   Users,
   Wand2,
-  Sparkles,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -44,10 +43,9 @@ export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
   {
     label: "Tạo video",
     items: [
-      { href: "/auto", label: "Tự động tạo video", icon: Wand2 },
-      { href: "/videos/free", label: "Video tự do", icon: Sparkles },
+      { href: "/create", label: "Tạo video", icon: Wand2 },
       { href: "/ideas", label: "Ý tưởng", icon: Lightbulb },
-      { href: "/references", label: "Học từ video mẫu", icon: BookOpenCheck },
+      { href: "/references", label: "Video mẫu", icon: BookOpenCheck },
     ],
   },
   {
@@ -83,7 +81,6 @@ export function isActive(href: string, pathname: string | null): boolean {
 /** Trang con không có mục menu riêng. */
 const SUB_TITLES: [RegExp, string][] = [
   [/^\/videos\/\d+\/edit/, "Chỉnh sửa video"],
-  [/^\/videos\/new/, "Tạo video"],
   [/^\/videos\/\d+/, "Phân cảnh"],
 ];
 
@@ -168,7 +165,7 @@ function NavList({ expanded, onNavigate }: { expanded: boolean; onNavigate?: () 
     <>
       <div className={`shrink-0 px-3 ${expanded ? "" : "flex justify-center"}`}>
         <Link
-          href="/auto"
+          href="/create"
           onClick={onNavigate}
           aria-label="Tạo video mới"
           title={expanded ? "Phím tắt: N" : "Tạo video mới (N)"}

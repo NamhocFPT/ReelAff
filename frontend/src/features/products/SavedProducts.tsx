@@ -185,7 +185,7 @@ export function SavedProducts({ resource, voices }: { resource: Resource<Product
                   <Link href={`/ideas?product=${p.id}`} className="inline-flex items-center gap-2 rounded-full bg-surface-2 px-4 py-2 text-sm font-medium hover:brightness-125">
                     <Sparkles size={16} /> Vẹt lên ý tưởng
                   </Link>
-                  <Link href={`/videos/new?product=${p.id}`} className="inline-flex items-center gap-2 rounded-full bg-surface-2 px-4 py-2 text-sm font-medium hover:brightness-125">
+                  <Link href={`/create?source=product&mode=manual&count=one&step=2&product=${p.id}`} className="inline-flex items-center gap-2 rounded-full bg-surface-2 px-4 py-2 text-sm font-medium hover:brightness-125">
                     <Clapperboard size={16} /> Tạo video
                   </Link>
                   <Button aria-label={`Xoá ${p.name}`} onClick={() => void remove(p)} className="text-danger">

@@ -19,8 +19,8 @@ describe("QuickStart", () => {
       ],
     });
     render(<QuickStart />);
-    expect(screen.getByRole("link", { name: /Tạo 1 video/ })).toHaveAttribute("href", "/auto");
-    expect(screen.getByRole("link", { name: /Tạo hàng loạt/ })).toHaveAttribute("href", "/auto?tab=batch");
+    expect(screen.getByRole("link", { name: /Tạo 1 video/ })).toHaveAttribute("href", "/create");
+    expect(screen.getByRole("link", { name: /Tạo hàng loạt/ })).toHaveAttribute("href", "/create?source=product&mode=auto&count=batch&step=2");
     const items = await screen.findAllByRole("listitem");
     expect(items.map((li) => li.textContent)).toEqual([expect.stringMatching(/^Bị lỗi/), expect.stringMatching(/^Nháp cũ/)]);
     expect(screen.getByRole("link", { name: "Nháp cũ" })).toHaveAttribute("href", "/videos/1/edit");

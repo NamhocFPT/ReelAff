@@ -30,6 +30,21 @@ const RULES = [
 export function GuideView() {
   return (
     <div className="max-w-4xl space-y-6">
+      <Card title="Bắt đầu: một trang Tạo video" subtitle="Menu Tạo video, nút Tạo video mới hoặc phím N">
+        <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted">
+          <li>
+            <b className="text-text">Nguồn nội dung</b>: Từ sản phẩm, Chủ đề tự do, Từ video mẫu hoặc Tiếp tục bản nháp. Chọn tự làm từng bước hay tự động 1 bấm, 1 video
+            hay hàng loạt.
+          </li>
+          <li>
+            <b className="text-text">Nội dung</b>: AI viết nội dung chính (hoặc máy chạy tự động / hàng loạt). Bấm “Sửa lựa chọn” để đổi bước 1.
+          </li>
+          <li>Từ Phân cảnh trở đi, video mở ở trang riêng với thanh 8 bước bên dưới. Việc AI dài chạy nền — xem nút “Tác vụ” trên thanh trên.</li>
+        </ol>
+        <Link href="/create" className="mt-4 inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full bg-primary px-5 text-sm font-semibold text-on-accent">
+          Mở Tạo video
+        </Link>
+      </Card>
       <Card title="Quy trình một video" subtitle="8 bước, thanh tiến trình ở đầu mỗi video cho biết bạn đang ở đâu">
         <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {STEP_ORDER.map((s, i) => (

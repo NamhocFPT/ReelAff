@@ -30,7 +30,7 @@ export const scriptOutline = (name: string) =>
     "Link sản phẩm mình để ở bình luận đầu tiên nhé!",
   ].join("\n");
 
-export function CreateVideoForm({ productId }: { productId?: number }) {
+export function CreateVideoForm({ productId, embedded = false }: { productId?: number; embedded?: boolean }) {
   const products = useApi(api.products);
   const voices = useApi(api.voices);
   const channel = useApi(api.channel);
@@ -61,7 +61,7 @@ export function CreateVideoForm({ productId }: { productId?: number }) {
           icon={Wand2}
           title="Chưa có sản phẩm đã lưu"
           description="Vào trang Sản phẩm, lưu một sản phẩm Shopee rồi quay lại tạo video, hoặc tạo video tự do không cần sản phẩm."
-          action={{ href: "/videos/free", label: "Tạo video tự do" }}
+          action={{ href: "/create?source=topic&mode=manual&count=one&step=2", label: "Tạo video tự do" }}
         />
       </Card>
     );
@@ -117,7 +117,7 @@ export function CreateVideoForm({ productId }: { productId?: number }) {
 
   return (
     <div className="max-w-3xl space-y-6">
-    <Stepper steps={preVideoSteps("script", "#script")} sticky={false} />
+    {!embedded && <Stepper steps={preVideoSteps("script", "#script")} sticky={false} />}
     <Card className="animate-fade-up">
       <form onSubmit={onSubmit} className="space-y-4">
         {error && <Notice kind="error">{error}</Notice>}

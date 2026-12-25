@@ -12,7 +12,6 @@ import {
   Scissors,
   Plus,
   Search,
-  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -210,11 +209,8 @@ export function VideoLibrary({ load = api.videos, initialTab = "all" }: { load?:
           <CalendarClock size={16} /> Hàng đợi đăng
         </Link>
         <div className="flex flex-wrap gap-2">
-          <Link href="/videos/free" className="inline-flex items-center gap-2 rounded-full bg-surface-2 px-4 py-2 text-sm font-semibold text-primary hover:brightness-125">
-            <Sparkles size={16} /> Tạo video tự do
-          </Link>
-          <Link href="/videos/new" className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-accent hover:brightness-95">
-            <Plus size={16} /> Tạo video sản phẩm
+          <Link href="/create" className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-accent hover:brightness-95">
+            <Plus size={16} /> Tạo video
           </Link>
         </div>
       </div>
@@ -312,7 +308,7 @@ export function VideoLibrary({ load = api.videos, initialTab = "all" }: { load?:
       ) : shown.length === 0 ? (
         <Card>
           {videos.length === 0 ? (
-            <EmptyState icon={Clapperboard} title="Kho video đang trống" description="Tạo video tự do (không cần sản phẩm) hoặc video sản phẩm, video sẽ nằm ở đây cùng tiến trình từng bước." action={{ href: "/videos/free", label: "Tạo video tự do" }} />
+            <EmptyState icon={Clapperboard} title="Kho video đang trống" description="Tạo video tự do (không cần sản phẩm) hoặc video sản phẩm, video sẽ nằm ở đây cùng tiến trình từng bước." action={{ href: "/create", label: "Tạo video" }} />
           ) : (
             <EmptyState icon={Search} title="Không có video khớp" description="Thử tab khác hoặc bỏ bớt bộ lọc." />
           )}

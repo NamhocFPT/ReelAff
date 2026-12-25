@@ -116,7 +116,7 @@ describe("ReferencesView", () => {
     await userEvent.click(screen.getByRole("button", { name: "Xoay mới nội dung" }));
     expect(await screen.findByText(/Không trùng lời gốc/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Dùng trong Video tự do" }));
-    expect(push).toHaveBeenCalledWith("/videos/free");
+    expect(push).toHaveBeenCalledWith("/create?source=topic&mode=manual&count=one&step=2");
     const draft = JSON.parse(window.localStorage.getItem("reelaff.draft.free") || "{}");
     expect(draft.script).toBe(APPLY.script);
     expect(draft.caption).toContain("#ngutrua");
