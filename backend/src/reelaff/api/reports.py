@@ -19,6 +19,7 @@ from reelaff.api.deps import (
 )
 from reelaff.api.shopee import shopee_client
 from reelaff.models import ConversionKind, IntegrationProvider, Product, User, VideoStatus
+from reelaff.products.images import image_url, images_of
 from reelaff.products.shopee import ShopeeApiError
 from reelaff.reports.service import (
     aware,
@@ -125,6 +126,13 @@ def summary(
     }
 
 
+def _trend(now: float, before: float) -> float | None:
+    """% thay đổi so với kỳ trước; None khi kỳ trước bằng 0 (không bịa xu hướng)."""
+    if not before:
+        return None
+    return round((now - before) / before * 100, 1)
+
+
 def _month_key(d: date) -> tuple[int, int]:
     return d.year, d.month
 
@@ -144,6 +152,12 @@ def dashboard(
     valid = conversions(session, user.id, ConversionKind.VALIDATED)
     videos = user_videos(session, user)
     t30 = totals(prov30)
+    since60 = since30 - timedelta(days=30)
+    prev30 = [
+        r for r in prov_all if r.purchase_time and since60 <= aware(r.purchase_time) < since30
+    ]
+    made30 = sum(1 for v in videos if aware(v.created_at) >= since30)
+    made_prev = sum(1 for v in videos if since60 <= aware(v.created_at) < since30)
     pending = sum(1 for v in videos if v.status == VideoStatus.PENDING_REVIEW)
 
     # 6 tháng gần nhất
@@ -197,6 +211,51 @@ def dashboard(
         )
     ]
     approved = [v for v in reviewed if v.status != VideoStatus.REJECTED]
+
+    # 14 ngày gần nhất: video tạo ra và video đã đăng mỗi ngày
+    start = today - timedelta(days=13)
+    output = {start + timedelta(days=i): [0, 0] for i in range(14)}
+    for v in videos:
+        d = aware(v.created_at).astimezone(tz).date()
+        if d in output:
+            output[d][0] += 1
+        if v.published_at:
+            d = aware(v.published_at).astimezone(tz).date()
+            if d in output:
+                output[d][1] += 1
+
+    # Sắp đăng: video đã lên lịch, gần nhất trước
+    upcoming = sorted(
+        (v for v in videos if v.status == VideoStatus.SCHEDULED and v.scheduled_at),
+        key=lambda v: aware(v.scheduled_at),
+    )[:5]
+
+    # Sản phẩm nổi bật: hoa hồng theo Reel, rồi số video
+    per_product: dict[int, dict] = {}
+    for v in videos:
+        if v.product_id in names:
+            b = per_product.setdefault(v.product_id, {"videos": 0, "commission": 0.0})
+            b["videos"] += 1
+            b["commission"] += reel_commission.get(f"r{v.id}", 0)
+    by_id = {p.id: p for p in products}
+
+    def thumb(p: Product) -> str | None:
+        imgs = images_of(p)
+        return image_url(p.id, imgs[0]) if imgs else p.image_url
+
+    top_products = [
+        {
+            "id": pid,
+            "name": by_id[pid].name,
+            "price": by_id[pid].price,
+            "image": thumb(by_id[pid]),
+            "videos": b["videos"],
+            "commission": round(b["commission"]),
+        }
+        for pid, b in sorted(
+            per_product.items(), key=lambda kv: (-kv[1]["commission"], -kv[1]["videos"])
+        )[:5]
+    ]
     validated_total = totals(valid)["commission"]
 
     return {
@@ -213,6 +272,7 @@ def dashboard(
                 "hint": f"{t30['orders']} đơn hợp lệ",
                 "tone": "mint",
                 "href": "/reports",
+                "trend": _trend(t30["commission"], totals(prev30)["commission"]),
             },
             {
                 "label": "Hoa hồng đã đối soát",
@@ -229,6 +289,15 @@ def dashboard(
                 "hint": "Không duyệt = không đăng",
                 "tone": "lilac",
                 "href": "/queue#review",
+            },
+            {
+                "label": "Video đã tạo (30 ngày)",
+                "value": made30,
+                "format": "number",
+                "hint": f"{len(published)} Reels đã đăng",
+                "tone": "sky",
+                "href": "/videos",
+                "trend": _trend(made30, made_prev),
             },
         ],
         "monthly": [
@@ -272,4 +341,19 @@ def dashboard(
             {"label": "Video được duyệt", "value": len(approved), "target": max(len(reviewed), 1)},
         ],
         "pending_review": pending,
+        "output": [
+            {"day": d.strftime("%d/%m"), "created": n[0], "published": n[1]}
+            for d, n in output.items()
+        ],
+        "upcoming": [
+            {
+                "id": v.id,
+                "title": v.title,
+                "product": names.get(v.product_id, ""),
+                "at": aware(v.scheduled_at).astimezone(tz).strftime("%H:%M · %d/%m"),
+            }
+            for v in upcoming
+        ],
+        "top_products": top_products,
+        "video_status": video_status_counts(session, videos),
     }

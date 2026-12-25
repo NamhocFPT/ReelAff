@@ -53,7 +53,9 @@ def test_empty_dashboard_for_new_user(auth_client):
     d = auth_client.get("/api/dashboard").json()
     assert d["greeting_name"] == "An"
     assert d["connections"] == {"facebook": False, "shopee": False}
-    assert [k["value"] for k in d["kpis"]] == [0, 0, 0]
+    assert [k["value"] for k in d["kpis"]] == [0, 0, 0, 0]
+    assert d["kpis"][0]["trend"] is None  # không có kỳ trước thì không bịa xu hướng
+    assert len(d["output"]) == 14 and d["upcoming"] == [] and d["top_products"] == []
     assert len(d["monthly"]) == 6 and len(d["weekly"]) == 7
     assert d["posts"] == [] and d["order_status"] == []
 
@@ -63,3 +65,20 @@ def test_dashboard_counts_pending_and_posts(auth_client):
     d = auth_client.get("/api/dashboard").json()
     assert d["pending_review"] == 1 and d["kpis"][2]["value"] == 1
     assert d["posts"][0]["title"] == "t"
+    assert sum(o["created"] for o in d["output"]) == 1
+    assert d["kpis"][3]["value"] == 1 and d["video_status"]["pending_review"] == 1
+    top = d["top_products"][0]
+    assert top["name"] == "X" and top["videos"] == 1 and top["commission"] == 0
+
+
+def test_dashboard_upcoming_lists_scheduled_videos(auth_client):
+    from datetime import UTC, datetime, timedelta
+
+    vid = _seed_video(auth_client, VideoStatus.SCHEDULED)
+    with Session(auth_client.app.state.engine) as s:
+        v = s.get(Video, vid)
+        v.scheduled_at = datetime.now(UTC) + timedelta(days=1)
+        s.add(v)
+        s.commit()
+    d = auth_client.get("/api/dashboard").json()
+    assert [u["id"] for u in d["upcoming"]] == [vid]
