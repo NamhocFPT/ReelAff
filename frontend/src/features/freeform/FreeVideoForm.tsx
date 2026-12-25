@@ -1,6 +1,6 @@
 "use client";
 
-import { Lightbulb, Sparkles, Wand2 } from "lucide-react";
+import { BookOpenCheck, Lightbulb, RotateCcw, Sparkles, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
@@ -21,6 +21,23 @@ import { useApi } from "@/lib/useApi";
 
 const field = "w-full rounded-xl bg-surface-2 px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-primary/60";
 const chip = "rounded-full px-3 py-1 text-xs";
+export const DRAFT_KEY = "reelaff.draft.free";
+
+type Draft = { topic: string; pillar: string; useFriend: boolean; setting: SettingId; script: string; caption: string };
+
+/** Nháp lưu trên trình duyệt: tải lại trang / quay lại sau vẫn còn chủ đề và kịch bản đang viết. */
+function loadDraft(): Partial<Draft> {
+  try {
+    return JSON.parse(window.localStorage.getItem(DRAFT_KEY) || "{}") as Partial<Draft>;
+  } catch {
+    return {};
+  }
+}
+
+/** Cuộn tới bước tiếp theo sau khi AI viết xong (tự sang bước). */
+function goTo(id: string) {
+  document.getElementById(id)?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+}
 
 /**
  * Video nội dung tự do (không cần sản phẩm): chủ đề → ý tưởng → 2 kịch bản → chia cảnh.
@@ -30,22 +47,32 @@ export function FreeVideoForm() {
   const options = useApi(api.freeformOptions);
   const voices = useApi(api.voices);
   const router = useRouter();
-  const [topic, setTopic] = useState("");
-  const [pillar, setPillar] = useState("");
-  const [useFriend, setUseFriend] = useState(false);
-  const [setting, setSetting] = useState<SettingId>("studio");
+  const [draft] = useState(loadDraft);
+  const [topic, setTopic] = useState(draft.topic ?? "");
+  const [pillar, setPillar] = useState(draft.pillar ?? "");
+  const [useFriend, setUseFriend] = useState(draft.useFriend ?? false);
+  const [setting, setSetting] = useState<SettingId>(draft.setting ?? "studio");
   const [aiInfo, setAiInfo] = useState<AiSettings | null>(null);
   const [ideas, setIdeas] = useState<IdeasResult | null>(null);
   const [idea, setIdea] = useState<Idea | null>(null);
   const [scripts, setScripts] = useState<ScriptsResult | null>(null);
-  const [script, setScript] = useState("");
-  const [caption, setCaption] = useState("");
+  const [script, setScript] = useState(draft.script ?? "");
+  const [caption, setCaption] = useState(draft.caption ?? "");
   const [working, setWorking] = useState<"ideas" | "scripts" | "create" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     api.aiSettings().then(setAiInfo, () => undefined);
   }, []);
+  useEffect(() => {
+    try {
+      const d: Draft = { topic, pillar, useFriend, setting, script, caption };
+      if (topic || script || caption) window.localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+      else window.localStorage.removeItem(DRAFT_KEY);
+    } catch {
+      /* trình duyệt chặn localStorage */
+    }
+  }, [topic, pillar, useFriend, setting, script, caption]);
 
   if (options.error) return <LoadError error={options.error} onRetry={options.reload} />;
   if (options.loading || !options.data) return <PageSkeleton cards={2} />;
@@ -93,6 +120,7 @@ export function FreeVideoForm() {
       setIdea(i);
       setScripts(r);
       applyVariant(r, 0);
+      goTo("script");
     }
   }
 
@@ -102,7 +130,17 @@ export function FreeVideoForm() {
       setIdea(null);
       setScripts(r);
       applyVariant(r, 0);
+      goTo("script");
     }
+  }
+
+  function clearDraft() {
+    setTopic("");
+    setScript("");
+    setCaption("");
+    setIdeas(null);
+    setIdea(null);
+    setScripts(null);
   }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -125,13 +163,22 @@ export function FreeVideoForm() {
         aspect: (String(f.get("aspect")) || "9:16") as Aspect,
       }),
     );
-    if (sb) router.push(`/videos/${sb.video.id}`);
+    if (sb) {
+      try {
+        window.localStorage.removeItem(DRAFT_KEY);
+      } catch {
+        /* bỏ qua */
+      }
+      router.push(`/videos/${sb.video.id}`);
+    }
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="space-y-6">
       <Stepper steps={preVideoSteps(script.trim() ? "script" : "idea", script.trim() ? "#script" : "#topic")} sticky={false} />
       {error && <Notice kind="error">{error}</Notice>}
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="min-w-0 space-y-6">
 
       <span id="topic" className="block scroll-mt-24" aria-hidden />
       <Card
@@ -165,25 +212,27 @@ export function FreeVideoForm() {
             Thêm bạn diễn “{friend}” (cảnh thoại)
           </label>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <button
             type="button"
             onClick={() => void suggest()}
             disabled={working !== null}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-accent transition hover:brightness-95 disabled:opacity-60"
+            className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition disabled:opacity-60 ${
+              script.trim() ? "border border-border bg-surface-2 text-text hover:brightness-110" : "bg-primary text-on-accent hover:brightness-95"
+            }`}
           >
-            <Sparkles size={16} /> {working === "scripts" && !ideas ? "AI đang viết chi tiết..." : "Gợi ý kịch bản ngay"}
+            <Sparkles size={16} /> {working === "scripts" && !ideas ? "AI đang viết chi tiết..." : script.trim() ? "Viết lại bằng AI" : "Viết kịch bản bằng AI"}
           </button>
           <button
             type="button"
             onClick={() => void brainstorm()}
             disabled={working !== null}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-border bg-surface-2 px-4 py-2 text-sm font-semibold text-text transition hover:brightness-125 disabled:opacity-60"
+            className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-primary hover:underline disabled:opacity-60"
           >
-            <Lightbulb size={16} /> {working === "ideas" ? "Vẹt đang nghĩ..." : "Vẹt lên ý tưởng"}
+            <Lightbulb size={15} /> {working === "ideas" ? "Vẹt đang nghĩ..." : "hoặc xem ý tưởng trước"}
           </button>
           {aiInfo && (
-            <span className="ml-auto text-xs text-muted">
+            <span className="text-xs text-muted sm:ml-auto">
               AI: <b className="text-text">{aiInfo.active_label}</b>{" "}
               {!aiInfo.active && (
                 <Link href="/settings?tab=connections#gemini" className="text-primary hover:underline">
@@ -219,32 +268,11 @@ export function FreeVideoForm() {
         )}
       </Card>
 
-      <Card title="2. Bối cảnh" className="animate-fade-up">
-        <div role="radiogroup" aria-label="Bối cảnh" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {opts.settings.map((s) => {
-            const [a, b] = SETTING_COLORS[s.id] ?? ["#333", "#111"];
-            return (
-              <button
-                key={s.id}
-                type="button"
-                role="radio"
-                aria-checked={setting === s.id}
-                onClick={() => setSetting(s.id)}
-                className={`overflow-hidden rounded-2xl bg-surface-2 text-left text-sm ${setting === s.id ? "ring-2 ring-primary" : "hover:brightness-125"}`}
-              >
-                <span aria-hidden className="block h-14" style={{ background: `linear-gradient(180deg, ${a} 62%, ${b} 62%)` }} />
-                <span className="block px-3 py-2">{s.label}</span>
-              </button>
-            );
-          })}
-        </div>
-        <p className="mt-2 text-xs text-muted">Bối cảnh vẽ sẵn, dùng khi cảnh không có cảnh nền. Ở trang Phân cảnh vẫn chọn được video/ảnh Pexels, Pixabay cho từng cảnh.</p>
-      </Card>
 
       <span id="script" className="block scroll-mt-24" aria-hidden />
       <Card
-        title="3. Nội dung chi tiết & kịch bản"
-        subtitle={script.trim() ? `${sentencesCount} câu · ước lượng ~${estSeconds} giây đọc` : "Bấm “Gợi ý kịch bản ngay” ở mục 1 hoặc tự nhập từng dòng lời đọc."}
+        title="2. Nội dung chi tiết & kịch bản"
+        subtitle={script.trim() ? `${sentencesCount} câu · ước lượng ~${estSeconds} giây đọc` : "Bấm “Viết kịch bản bằng AI” ở mục 1 hoặc tự nhập từng dòng lời đọc."}
         className="animate-fade-up"
       >
         <form onSubmit={onSubmit} className="space-y-4">
@@ -358,6 +386,65 @@ export function FreeVideoForm() {
           </button>
         </form>
       </Card>
+      </div>
+      <aside aria-label="Tuỳ chọn video" className="min-w-0 space-y-6 xl:sticky xl:top-[88px]">
+      <Card title="Bối cảnh" className="animate-fade-up">
+        <div role="radiogroup" aria-label="Bối cảnh" className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-2">
+          {opts.settings.map((s) => {
+            const [a, b] = SETTING_COLORS[s.id] ?? ["#333", "#111"];
+            return (
+              <button
+                key={s.id}
+                type="button"
+                role="radio"
+                aria-checked={setting === s.id}
+                onClick={() => setSetting(s.id)}
+                className={`overflow-hidden rounded-2xl bg-surface-2 text-left text-sm ${setting === s.id ? "ring-2 ring-primary" : "hover:brightness-125"}`}
+              >
+                <span aria-hidden className="block h-14" style={{ background: `linear-gradient(180deg, ${a} 62%, ${b} 62%)` }} />
+                <span className="block px-3 py-2">{s.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-xs text-muted">Bối cảnh vẽ sẵn, dùng khi cảnh không có cảnh nền. Ở trang Phân cảnh vẫn chọn được video/ảnh Pexels, Pixabay cho từng cảnh.</p>
+      </Card>
+        <Card title="Tóm tắt" className="animate-fade-up">
+          <dl className="space-y-2 text-sm">
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted">Chủ đề</dt>
+              <dd className="min-w-0 truncate text-right font-medium">{topic.trim() || "—"}</dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted">Kịch bản</dt>
+              <dd className="font-medium">{script.trim() ? `${sentencesCount} câu · ~${estSeconds}s` : "Chưa có"}</dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted">Chỗ cần điền</dt>
+              <dd className={`font-medium ${slots.length ? "text-amber" : ""}`}>{slots.length}</dd>
+            </div>
+          </dl>
+          <p className="mt-3 text-xs text-muted">Nháp tự lưu trên trình duyệt này.</p>
+          {(topic || script || caption) && (
+            <button type="button" onClick={clearDraft} className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-text">
+              <RotateCcw size={13} /> Bỏ nháp, làm lại từ đầu
+            </button>
+          )}
+        </Card>
+        <Link
+          href="/references"
+          className="lift flex items-start gap-3 rounded-[24px] border border-border bg-surface p-5 shadow-[var(--shadow-card)] hover:border-primary/40"
+        >
+          <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-lilac/15 text-lilac">
+            <BookOpenCheck size={20} />
+          </span>
+          <span>
+            <span className="block font-semibold">Học từ video mẫu</span>
+            <span className="block text-sm text-muted">Dán link YouTube, tải video hoặc dán lời thoại để AI phân tích cấu trúc, rồi viết kịch bản mới theo giọng Vẹt.</span>
+          </span>
+        </Link>
+      </aside>
+      </div>
     </div>
   );
 }

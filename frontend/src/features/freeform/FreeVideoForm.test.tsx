@@ -8,7 +8,10 @@ import { FreeVideoForm } from "./FreeVideoForm";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  window.localStorage.clear();
+});
 
 const OPTIONS = {
   settings: [
@@ -46,7 +49,7 @@ describe("Tạo video tự do (không cần sản phẩm)", () => {
     render(<FreeVideoForm />);
     await userEvent.type(await screen.findByLabelText("Chủ đề video"), "Ngủ trưa");
     await userEvent.click(screen.getByRole("checkbox", { name: /Thêm bạn diễn “Mây”/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Vẹt lên ý tưởng" }));
+    await userEvent.click(screen.getByRole("button", { name: "hoặc xem ý tưởng trước" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Mẫu có sẵn (chưa dùng AI)");
     const card = screen.getByRole("article", { name: "Ý tưởng: Hỏi Vẹt: Ngủ trưa?" });
     await userEvent.click(within(card).getByRole("button", { name: "Viết kịch bản" }));
@@ -74,7 +77,7 @@ describe("Tạo video tự do (không cần sản phẩm)", () => {
     });
     render(<FreeVideoForm />);
     await userEvent.selectOptions(await screen.findByLabelText("Chủ đề kênh"), "Hỏi Vẹt đáp");
-    await userEvent.click(screen.getByRole("button", { name: "Gợi ý kịch bản ngay" }));
+    await userEvent.click(screen.getByRole("button", { name: "Viết kịch bản bằng AI" }));
     await userEvent.click(await screen.findByRole("radio", { name: "Bản 2" }));
     expect(screen.getByLabelText("Kịch bản")).toHaveValue("Bản hai đủ dài để chia cảnh luôn nha.");
     expect(screen.getByRole("button", { name: "Chia cảnh" })).toBeEnabled();
@@ -105,12 +108,23 @@ describe("Tạo video tự do (không cần sản phẩm)", () => {
     });
     render(<FreeVideoForm />);
     await userEvent.type(await screen.findByLabelText("Chủ đề video"), "Bí quyết giảm cân");
-    await userEvent.click(screen.getByRole("button", { name: "Gợi ý kịch bản ngay" }));
+    await userEvent.click(screen.getByRole("button", { name: "Viết kịch bản bằng AI" }));
     expect(await screen.findByText(/Do Gemini viết/)).toBeInTheDocument();
     expect(screen.getByLabelText("Caption bài đăng")).toHaveValue("Caption gợi ý từ Gemini\n\n#giamcan");
     await userEvent.click(screen.getByRole("button", { name: "Chia cảnh" }));
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/videos/55"));
     const call = f.mock.calls.find(([url, init]) => String(url).endsWith("/api/videos") && init?.method === "POST");
     expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({ title: "Bí quyết giảm cân", topic: "Bí quyết giảm cân" });
+  });
+
+  it("lưu nháp trên trình duyệt và khôi phục khi mở lại", async () => {
+    vi.stubGlobal("fetch", routeFetch({ "GET /api/freeform/options": OPTIONS, "GET /api/voices": [], "GET /api/ai/settings": { active: false, active_label: "Mẫu có sẵn" } }));
+    const first = render(<FreeVideoForm />);
+    await userEvent.type(await screen.findByRole("textbox", { name: "Chủ đề video" }), "Ngủ trưa");
+    first.unmount();
+    render(<FreeVideoForm />);
+    expect(await screen.findByRole("textbox", { name: "Chủ đề video" })).toHaveValue("Ngủ trưa");
+    await userEvent.click(screen.getByRole("button", { name: /Bỏ nháp/ }));
+    expect(screen.getByRole("textbox", { name: "Chủ đề video" })).toHaveValue("");
   });
 });
