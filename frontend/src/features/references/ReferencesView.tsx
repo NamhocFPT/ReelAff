@@ -3,13 +3,14 @@
 import { BookOpenCheck, ClipboardList, Film, Link2, Repeat2, ShieldCheck, Sparkles, Trash2, Upload, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { Card } from "@/components/ui/Card";
 import { EmptyState, Notice } from "@/components/ui/Feedback";
 import { LoadError, PageSkeleton } from "@/components/ui/PageState";
 import { DRAFT_KEY } from "@/features/freeform/FreeVideoForm";
 import { api } from "@/lib/api";
+import { useBgTask } from "@/lib/useBgTask";
 import type { Reference, ReferenceApply } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
@@ -50,6 +51,21 @@ function AddReference({ onAdded }: { onAdded: (r: Reference) => void }) {
   const [error, setError] = useState<string | null>(null);
   const [needs, setNeeds] = useState<string | null>(null);
   const videos = useApi(api.videos);
+  // Phân tích chạy nền (Gemini xem video có thể mất 1–2 phút): rời trang vẫn chạy, quay lại nhận kết quả.
+  const bg = useBgTask<Reference & { needs_transcript?: boolean; message?: string }>("refs:add", (r) => {
+    if (r.needs_transcript) setNeeds(r.message ?? null);
+    else onAdded(r);
+  }, setError);
+  const working = busy || bg.running;
+  // Đang tải file lên: đóng tab sẽ mất file → hỏi lại trước khi đóng.
+  useEffect(() => {
+    if (!(busy && tab === "upload")) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [busy, tab]);
 
   async function run(fn: () => Promise<Reference | null>) {
     setBusy(true);
@@ -75,7 +91,7 @@ function AddReference({ onAdded }: { onAdded: (r: Reference) => void }) {
     e.preventDefault();
     if (tab === "link")
       void run(async () => {
-        const r = await api.referenceFromLink(url.trim(), transcript);
+        const r = await bg.run(() => api.referenceFromLink(url.trim(), transcript));
         if (r.needs_transcript) {
           setNeeds(r.message);
           return null;
@@ -83,12 +99,12 @@ function AddReference({ onAdded }: { onAdded: (r: Reference) => void }) {
         return r;
       });
     if (tab === "upload" && file) void run(() => api.referenceFromUpload(file, transcript));
-    if (tab === "transcript") void run(() => api.referenceFromTranscript(transcript, title, url.trim()));
-    if (tab === "own" && videoId) void run(() => api.referenceFromVideo(Number(videoId)));
+    if (tab === "transcript") void run(() => bg.run(() => api.referenceFromTranscript(transcript, title, url.trim())));
+    if (tab === "own" && videoId) void run(() => bg.run(() => api.referenceFromVideo(Number(videoId))));
   }
 
   const canSubmit =
-    !busy &&
+    !working &&
     ((tab === "link" && url.trim().length > 8 && (!needs || transcript.trim().length >= 20)) ||
       (tab === "upload" && !!file) ||
       (tab === "transcript" && transcript.trim().length >= 20) ||
@@ -174,7 +190,7 @@ function AddReference({ onAdded }: { onAdded: (r: Reference) => void }) {
         {error && <Notice kind="error">{error}</Notice>}
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" disabled={!canSubmit} className={primary}>
-            <Sparkles size={16} /> {busy ? (tab === "upload" || tab === "link" ? "AI đang xem video..." : "Đang phân tích...") : "Phân tích"}
+            <Sparkles size={16} /> {working ? (tab === "upload" || tab === "link" ? "AI đang xem video..." : "Đang phân tích...") : "Phân tích"}
           </button>
           <span className="text-xs text-muted">Gemini gói miễn phí: Google có thể dùng nội dung gửi lên để cải thiện sản phẩm.</span>
         </div>
@@ -292,12 +308,14 @@ function ApplyPanel({ r }: { r: Reference }) {
   const [busy, setBusy] = useState<"write" | "create" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [out, setOut] = useState<ReferenceApply | null>(null);
+  const applyBg = useBgTask<ReferenceApply>(`refs:apply:${r.id}`, setOut, setError);
+  const busyNow = busy ?? (applyBg.running ? "write" : null);
 
   async function write() {
     setBusy("write");
     setError(null);
     try {
-      setOut(await api.applyReference(r.id, { mode, product_id: productId ? Number(productId) : undefined, topic: topic.trim() || undefined }));
+      setOut(await applyBg.run(() => api.applyReference(r.id, { mode, product_id: productId ? Number(productId) : undefined, topic: topic.trim() || undefined })));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -373,8 +391,8 @@ function ApplyPanel({ r }: { r: Reference }) {
             <input aria-label="Chủ đề áp dụng" className={field} value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={160} placeholder={r.analysis.topic || "Ví dụ: Mẹo ngủ trưa"} />
           </label>
         </div>
-        <button type="button" onClick={() => void write()} disabled={busy !== null || needSubject} className={primary}>
-          <Sparkles size={16} /> {busy === "write" ? "AI đang viết..." : mode === "remix" ? "Xoay mới nội dung" : "Viết theo cấu trúc"}
+        <button type="button" onClick={() => void write()} disabled={busyNow !== null || needSubject} className={primary}>
+          <Sparkles size={16} /> {busyNow === "write" ? "AI đang viết..." : mode === "remix" ? "Xoay mới nội dung" : "Viết theo cấu trúc"}
         </button>
         {needSubject && <p className="text-xs text-muted">Chọn sản phẩm hoặc nhập chủ đề.</p>}
         {error && <Notice kind="error">{error}</Notice>}
@@ -408,15 +426,15 @@ function ApplyPanel({ r }: { r: Reference }) {
             {out.disclosure && <p className="text-xs text-muted">Bình luận đầu tiên: {out.first_comment.split("\n")[0]} · {out.disclosure}</p>}
             <div className="flex flex-wrap gap-2 pt-1">
               {out.product_id ? (
-                <button type="button" onClick={() => void createWithProduct()} disabled={busy !== null} className={primary}>
-                  <Wand2 size={16} /> {busy === "create" ? "Đang chia cảnh..." : "Tạo video với sản phẩm này"}
+                <button type="button" onClick={() => void createWithProduct()} disabled={busyNow !== null} className={primary}>
+                  <Wand2 size={16} /> {busyNow === "create" ? "Đang chia cảnh..." : "Tạo video với sản phẩm này"}
                 </button>
               ) : (
                 <button type="button" onClick={useInFree} className={primary}>
                   <Wand2 size={16} /> Dùng trong Video tự do
                 </button>
               )}
-              <button type="button" onClick={() => void write()} disabled={busy !== null} className="rounded-full border border-border px-4 py-2 text-sm font-semibold hover:bg-surface">
+              <button type="button" onClick={() => void write()} disabled={busyNow !== null} className="rounded-full border border-border px-4 py-2 text-sm font-semibold hover:bg-surface">
                 Viết lại
               </button>
             </div>

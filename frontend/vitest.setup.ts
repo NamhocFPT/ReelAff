@@ -7,3 +7,10 @@ class ResizeObserverStub {
   disconnect() {}
 }
 globalThis.ResizeObserver ??= ResizeObserverStub as unknown as typeof ResizeObserver;
+
+// Kho tác vụ nền nằm ngoài React: xoá sau mỗi test để không lẫn kết quả giữa các test.
+import { afterEach } from "vitest";
+
+import { resetTasks } from "@/lib/tasks";
+
+afterEach(() => resetTasks());

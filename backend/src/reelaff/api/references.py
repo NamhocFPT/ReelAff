@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, model_validator
 from sqlmodel import Session, select
 
@@ -336,61 +337,65 @@ async def from_upload(
                         status.HTTP_422_UNPROCESSABLE_CONTENT, "Video quá lớn (tối đa 200 MB)"
                     )
                 out.write(chunk)
-        duration, cuts = probe_duration(path), detect_cuts(path)
-        if duration is None:
-            raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_CONTENT, "Không đọc được file video này"
-            )
         name = (file.filename or "video")[:120]
-        gem = _gemini(session, c, user)
-        if gem is not None:
-            try:
-                a = ai_analysis_media(
-                    gem, {"title": name}, file_path=str(path), transcript=transcript
-                )
-                return ref_out(
-                    _save(
-                        session,
-                        user,
-                        a,
-                        kind="upload",
-                        provider="gemini",
-                        attribution=name,
-                        transcript=transcript,
-                        duration=duration,
-                        cuts=cuts,
-                        note=GEMINI_NOTE,
-                    )
-                )
-            except Exception as e:  # noqa: BLE001
-                log.warning("Gemini không xem được file video: %s", e)
-                why = f"Gemini không xem được file ({_err(e)})."
-        else:
-            why = ""
-        text = transcript.strip() or (transcribe_local(path) or "")
-        if not text:
-            raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_CONTENT,
-                f"{why} Chưa có cách chuyển giọng nói thành chữ trên máy — thêm khoá Gemini, "
-                "hoặc dán lời thoại cùng file.".strip(),
-            )
-        a, provider, note = _analyze_text(session, c, user, text, {"title": name}, duration, cuts)
-        return ref_out(
-            _save(
-                session,
-                user,
-                a,
-                kind="upload",
-                provider=provider,
-                attribution=name,
-                transcript=text,
-                duration=duration,
-                cuts=cuts,
-                note=" ".join(x for x in (why, note) if x),
-            )
-        )
+        # Chạy ngoài vòng sự kiện: trang khác vẫn tải được trong lúc phân tích (1–2 phút).
+        return await run_in_threadpool(_analyze_upload, path, name, transcript, user, session, c)
     finally:
         path.unlink(missing_ok=True)  # không giữ video gốc: chỉ học cấu trúc
+
+
+def _analyze_upload(
+    path: Path, name: str, transcript: str, user: User, session: Session, c: AppContext
+) -> dict:
+    """Phần chậm (ffmpeg, Gemini, chuyển giọng nói): chạy trong luồng riêng, không chặn máy chủ."""
+    duration, cuts = probe_duration(path), detect_cuts(path)
+    if duration is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Không đọc được file video này")
+    gem = _gemini(session, c, user)
+    if gem is not None:
+        try:
+            a = ai_analysis_media(gem, {"title": name}, file_path=str(path), transcript=transcript)
+            return ref_out(
+                _save(
+                    session,
+                    user,
+                    a,
+                    kind="upload",
+                    provider="gemini",
+                    attribution=name,
+                    transcript=transcript,
+                    duration=duration,
+                    cuts=cuts,
+                    note=GEMINI_NOTE,
+                )
+            )
+        except Exception as e:  # noqa: BLE001
+            log.warning("Gemini không xem được file video: %s", e)
+            why = f"Gemini không xem được file ({_err(e)})."
+    else:
+        why = ""
+    text = transcript.strip() or (transcribe_local(path) or "")
+    if not text:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"{why} Chưa có cách chuyển giọng nói thành chữ trên máy — thêm khoá Gemini, "
+            "hoặc dán lời thoại cùng file.".strip(),
+        )
+    a, provider, note = _analyze_text(session, c, user, text, {"title": name}, duration, cuts)
+    return ref_out(
+        _save(
+            session,
+            user,
+            a,
+            kind="upload",
+            provider=provider,
+            attribution=name,
+            transcript=text,
+            duration=duration,
+            cuts=cuts,
+            note=" ".join(x for x in (why, note) if x),
+        )
+    )
 
 
 @router.post("/own/{video_id}")

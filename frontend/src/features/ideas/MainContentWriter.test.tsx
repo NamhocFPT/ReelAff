@@ -51,7 +51,8 @@ describe("Viết nội dung chính", () => {
     await userEvent.type(screen.getByLabelText("Ghi chú cho AI"), "Màu xanh rêu");
     await userEvent.click(screen.getByRole("button", { name: /Viết nội dung chính/ }));
 
-    const body = JSON.parse(String(f.mock.calls[0][1]?.body));
+    const bodyOf = (path: string, n = 0) => JSON.parse(String(f.mock.calls.filter(([u]) => String(u) === path)[n]![1]?.body));
+    const body = bodyOf("/api/writer/main");
     expect(body).toMatchObject({ product_id: 7, length: "short", notes: "Màu xanh rêu" });
     expect(await screen.findByDisplayValue("Giữ nóng 12 giờ")).toBeInTheDocument();
     expect(screen.getByText(/Mẫu dự phòng – thêm khoá Gemini/)).toBeInTheDocument();
@@ -61,7 +62,7 @@ describe("Viết nội dung chính", () => {
     const rewriteButtons = screen.getAllByRole("button", { name: "Viết lại" });
     await userEvent.click(rewriteButtons[1]);
     expect(await screen.findByDisplayValue("Nắp chống tràn")).toBeInTheDocument();
-    const rw = JSON.parse(String(f.mock.calls[1][1]?.body));
+    const rw = bodyOf("/api/writer/rewrite");
     expect(rw).toMatchObject({ section: "points", index: 1, product_id: 7 });
 
     const hook = screen.getByLabelText("Mở đầu");

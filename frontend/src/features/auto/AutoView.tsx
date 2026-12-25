@@ -10,6 +10,7 @@ import { LoadError } from "@/components/ui/PageState";
 import { useToast } from "@/components/ui/Toast";
 import { AiSourceBanner } from "@/features/ideas/AiSourceBanner";
 import { api } from "@/lib/api";
+import { useBgTask } from "@/lib/useBgTask";
 import type { AutoInput, AutoRun, AutoStage, Product, ScriptsResult } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
@@ -160,6 +161,7 @@ function StartForm({ productId, onStarted }: { productId?: number; onStarted: (r
   const [previewBusy, setPreviewBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const previewBg = useBgTask<ScriptsResult>("auto:preview", setPreview, setError);
 
   async function previewContent() {
     const t = form.topic?.trim();
@@ -167,7 +169,7 @@ function StartForm({ productId, onStarted }: { productId?: number; onStarted: (r
     setPreviewBusy(true);
     setError(null);
     try {
-      setPreview(await api.suggestTopicScripts(t, form.pillar?.trim() || "Vẹt mách mẹo", !!form.guest_id));
+      setPreview(await previewBg.run(() => api.suggestTopicScripts(t, form.pillar?.trim() || "Vẹt mách mẹo", !!form.guest_id)));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -256,8 +258,8 @@ function StartForm({ productId, onStarted }: { productId?: number; onStarted: (r
               />
             </label>
             <div className="flex flex-wrap items-center gap-2">
-              <Button disabled={!form.topic?.trim() || previewBusy} onClick={() => void previewContent()}>
-                {previewBusy ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Sparkles size={14} className="text-primary" aria-hidden />}
+              <Button disabled={!form.topic?.trim() || previewBusy || previewBg.running} onClick={() => void previewContent()}>
+                {previewBusy || previewBg.running ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Sparkles size={14} className="text-primary" aria-hidden />}
                 {previewBusy ? "AI đang gợi ý..." : "Gợi ý & xem trước nội dung AI"}
               </Button>
               <span className="text-xs text-muted">Kiểm tra nội dung chi tiết từ tiêu đề trước khi dựng video.</span>

@@ -29,10 +29,12 @@ from reelaff.api import (
     shopee,
     stock,
     storyboard,
+    tasks,
     writer,
 )
 from reelaff.api.deps import AppContext
 from reelaff.auto import process_auto_job, recover_runs
+from reelaff.bgtasks import TaskRunner, recover_tasks
 from reelaff.config import Settings, get_settings
 from reelaff.db import init_db, make_engine
 from reelaff.models import utcnow
@@ -192,6 +194,8 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         init_db(engine)
+        with Session(engine) as session:
+            recover_tasks(session)
         stop = threading.Event()
         thread = None
         if run_worker:
@@ -208,6 +212,7 @@ def create_app(
             sched.start()
         yield
         stop.set()
+        app.state.tasks.shutdown()
         if thread:
             thread.join(timeout=5)
 
@@ -221,6 +226,7 @@ def create_app(
         allow_headers=["*"],
     )
     app.state.engine = engine
+    app.state.tasks = TaskRunner(app, engine)
     app.state.ctx = AppContext(
         settings=settings,
         engine=engine,
@@ -261,6 +267,7 @@ def create_app(
         editor,
         writer,
         references,
+        tasks,
     ):
         app.include_router(module.router)
     return app

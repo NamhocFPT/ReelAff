@@ -21,6 +21,9 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Tắt bong bóng "N" của Next khi chạy dev: nó đè lên nút/nội dung góc phải dưới.
   devIndicators: false,
+  // Tải video mẫu lên (tới 200 MB) có thể lâu hơn 30 giây mặc định của proxy /api → nới ra 10 phút.
+  // Các việc AI dài khác đã chạy nền (/api/tasks) nên không phụ thuộc giới hạn này.
+  experimental: { proxyTimeout: 600_000 },
   outputFileTracingRoot: ROOT,
   turbopack: { root: ROOT, resolveAlias: shared },
   async rewrites() {

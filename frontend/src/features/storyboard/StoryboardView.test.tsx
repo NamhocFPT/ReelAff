@@ -174,7 +174,11 @@ describe("StoryboardView video nội dung tự do", () => {
 describe("StoryboardView tự chọn cảnh nền", () => {
   it("nút cho tất cả cảnh gọi API và báo kết quả", async () => {
     const sb = storyboard([scene(1), scene(2)]);
-    const fetch = mockFetch({ body: sb }, { body: { ...sb, auto_background: { picked: 2, skipped: 0, note: "Cảnh nền: 2 cảnh (Pixabay)" } } });
+    const fetch = routeFetch({
+      "GET /api/videos/7/storyboard": sb,
+      "GET /api/products": [],
+      "POST /api/videos/7/auto-backgrounds": { ...sb, auto_background: { picked: 2, skipped: 0, note: "Cảnh nền: 2 cảnh (Pixabay)" } },
+    });
     view();
     await userEvent.click(await screen.findByRole("button", { name: /Tự chọn cảnh nền cho tất cả cảnh/ }));
     expect(await screen.findByText("Cảnh nền: 2 cảnh (Pixabay)")).toBeInTheDocument();

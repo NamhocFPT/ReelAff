@@ -16,6 +16,7 @@ import { MainContentWriter } from "@/features/ideas/MainContentWriter";
 import { findSlots, removeSlots } from "@/features/ideas/slots";
 import { SETTING_COLORS } from "@/features/storyboard/labels";
 import { api } from "@/lib/api";
+import { useBgTask } from "@/lib/useBgTask";
 import type { AiSettings, Aspect, Idea, IdeasResult, ScriptsResult, SettingId } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
@@ -74,6 +75,22 @@ export function FreeVideoForm() {
     }
   }, [topic, pillar, useFriend, setting, script, caption]);
 
+  // AI chạy nền: rời trang giữa chừng, quay lại vẫn nhận ý tưởng / kịch bản.
+  const ideasBg = useBgTask<IdeasResult>("free:ideas", (r) => {
+    setIdeas(r);
+    setIdea(null);
+    setScripts(null);
+  }, setError);
+  const scriptsBg = useBgTask<ScriptsResult>("free:scripts", (r) => {
+    setScripts(r);
+    const v = r.variants[0];
+    if (v) {
+      setScript(v.script);
+      setCaption([v.caption, v.hashtags.join(" ")].filter(Boolean).join("\n\n"));
+    }
+  }, setError);
+  const workingNow = working ?? (ideasBg.running ? "ideas" : scriptsBg.running ? "scripts" : null);
+
   if (options.error) return <LoadError error={options.error} onRetry={options.reload} />;
   if (options.loading || !options.data) return <PageSkeleton cards={2} />;
   const opts = options.data;
@@ -106,7 +123,7 @@ export function FreeVideoForm() {
   }
 
   async function brainstorm() {
-    const r = await guard("ideas", () => api.generateTopicIdeas(topic, useFriend));
+    const r = await guard("ideas", () => ideasBg.run(() => api.generateTopicIdeas(topic, useFriend)));
     if (r) {
       setIdeas(r);
       setIdea(null);
@@ -115,7 +132,7 @@ export function FreeVideoForm() {
   }
 
   async function writeFor(i: Idea) {
-    const r = await guard("scripts", () => api.ideaScripts(i.id, useFriend));
+    const r = await guard("scripts", () => scriptsBg.run(() => api.ideaScripts(i.id, useFriend)));
     if (r) {
       setIdea(i);
       setScripts(r);
@@ -125,7 +142,7 @@ export function FreeVideoForm() {
   }
 
   async function suggest() {
-    const r = await guard("scripts", () => api.suggestTopicScripts(topic, pillar || opts.pillars[0], useFriend));
+    const r = await guard("scripts", () => scriptsBg.run(() => api.suggestTopicScripts(topic, pillar || opts.pillars[0], useFriend)));
     if (r) {
       setIdea(null);
       setScripts(r);
@@ -216,20 +233,20 @@ export function FreeVideoForm() {
           <button
             type="button"
             onClick={() => void suggest()}
-            disabled={working !== null}
+            disabled={workingNow !== null}
             className={`inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition disabled:opacity-60 ${
               script.trim() ? "border border-border bg-surface-2 text-text hover:brightness-110" : "bg-primary text-on-accent hover:brightness-95"
             }`}
           >
-            <Sparkles size={16} /> {working === "scripts" && !ideas ? "AI đang viết chi tiết..." : script.trim() ? "Viết lại bằng AI" : "Viết kịch bản bằng AI"}
+            <Sparkles size={16} /> {workingNow === "scripts" && !ideas ? "AI đang viết chi tiết..." : script.trim() ? "Viết lại bằng AI" : "Viết kịch bản bằng AI"}
           </button>
           <button
             type="button"
             onClick={() => void brainstorm()}
-            disabled={working !== null}
+            disabled={workingNow !== null}
             className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-primary hover:underline disabled:opacity-60"
           >
-            <Lightbulb size={15} /> {working === "ideas" ? "Vẹt đang nghĩ..." : "hoặc xem ý tưởng trước"}
+            <Lightbulb size={15} /> {workingNow === "ideas" ? "Vẹt đang nghĩ..." : "hoặc xem ý tưởng trước"}
           </button>
           {aiInfo && (
             <span className="text-xs text-muted sm:ml-auto">
@@ -255,7 +272,7 @@ export function FreeVideoForm() {
                     <button
                       type="button"
                       onClick={() => void writeFor(i)}
-                      disabled={working !== null}
+                      disabled={workingNow !== null}
                       className="text-sm font-semibold text-primary hover:underline disabled:opacity-60"
                     >
                       Viết kịch bản
@@ -379,10 +396,10 @@ export function FreeVideoForm() {
           </div>
           <button
             type="submit"
-            disabled={working !== null || slots.length > 0 || script.trim().length < 20}
+            disabled={workingNow !== null || slots.length > 0 || script.trim().length < 20}
             className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-accent hover:brightness-95 disabled:opacity-60"
           >
-            <Wand2 size={16} /> {working === "create" ? "Đang chia cảnh..." : "Chia cảnh"}
+            <Wand2 size={16} /> {workingNow === "create" ? "Đang chia cảnh..." : "Chia cảnh"}
           </button>
         </form>
       </Card>

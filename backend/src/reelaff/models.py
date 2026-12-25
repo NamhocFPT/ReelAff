@@ -422,6 +422,30 @@ class AutoRun(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=utcnow)
 
 
+class BgTask(SQLModel, table=True):
+    """Tác vụ dài chạy nền trên máy chủ (AI viết, phân tích video mẫu…): chạy tiếp dù người dùng
+    chuyển trang, đổi tab hay đóng trình duyệt; kết quả lưu lại để trang mở lại lấy về."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    key: str = Field(
+        default="", index=True
+    )  # khoá để trang nhận lại kết quả, vd "writer:product:5"
+    label: str = ""
+    link: str = ""  # trang xem kết quả
+    method: str = "POST"
+    path: str = ""
+    body_json: str = "{}"
+    status: str = Field(default="queued", index=True)  # queued | running | done | failed
+    result_json: str | None = None
+    error: str | None = None
+    error_status: int | None = None
+    dismissed: bool = False
+    created_at: datetime = Field(default_factory=utcnow)
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+
+
 class Reference(SQLModel, table=True):
     """ "Mẫu tham khảo": cấu trúc học được từ một video mẫu (link YouTube, file tải lên, lời thoại
     dán vào, hoặc video của chính mình). Chỉ lưu phân tích + lời thoại để học cấu trúc;

@@ -204,22 +204,48 @@ export const product = (id: number, over: Partial<import("@/lib/types").Product>
 
 /** fetch giả theo đường dẫn: { "POST /api/ideas/1/scripts": body | (init) => body }. Khớp tiền tố dài nhất. */
 export function routeFetch(routes: Record<string, unknown | ((init?: RequestInit) => unknown)>) {
-  const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const method = (init?.method ?? "GET").toUpperCase();
-    const url = String(input);
+  const resolve = (method: string, url: string, init?: RequestInit): { status: number; body: unknown } | null => {
     const key = Object.keys(routes)
       .filter((k) => {
         const [m, p] = k.split(" ");
         return m === method && url.startsWith(p);
       })
       .sort((a, b) => b.length - a.length)[0];
-    if (!key) return new Response(JSON.stringify({ detail: `Không có route giả: ${method} ${url}` }), { status: 404 });
+    if (!key) return null;
     const r = routes[key];
     const raw = typeof r === "function" ? (r as (i?: RequestInit) => unknown)(init) : r;
     const wrapped = raw && typeof raw === "object" && "__status" in raw ? (raw as unknown as { __status: number; body: unknown }) : null;
-    const status = wrapped ? wrapped.__status : 200;
-    const body = wrapped ? wrapped.body : raw;
-    return new Response(status === 204 ? null : JSON.stringify(body ?? null), { status, headers: { "Content-Type": "application/json" } });
+    return { status: wrapped ? wrapped.__status : 200, body: wrapped ? wrapped.body : raw };
+  };
+  // Giả lập tác vụ nền: POST /api/tasks chạy ngay route thật bên trong và trả về tác vụ đã xong.
+  const done = new Map<number, unknown>();
+  let seq = 0;
+  const json = (status: number, body: unknown) =>
+    new Response(status === 204 ? null : JSON.stringify(body ?? null), { status, headers: { "Content-Type": "application/json" } });
+  const fn: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>> = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const method = (init?.method ?? "GET").toUpperCase();
+    const url = String(input);
+    const direct = resolve(method, url, init);
+    if (direct) return json(direct.status, direct.body);
+    if (method === "POST" && url === "/api/tasks") {
+      const t = JSON.parse(String(init?.body ?? "{}")) as { method: string; path: string; body: unknown; key: string; label: string; link: string };
+      // Gọi lại chính fetch giả để test vẫn thấy yêu cầu thật (đường dẫn + body) trong mock.calls.
+      const innerRes = await fn(t.path, { method: t.method, body: JSON.stringify(t.body ?? {}) });
+      const inner = innerRes.status === 404 && !resolve(t.method, t.path) ? null : { status: innerRes.status, body: await innerRes.json().catch(() => null) };
+      const id = ++seq;
+      const base = { id, key: t.key, label: t.label, link: t.link, created_at: "2026-12-25T00:00:00Z", finished_at: "2026-12-25T00:00:01Z" };
+      const ok = inner && inner.status < 400;
+      const detail = inner && !ok && inner.body && typeof inner.body === "object" ? (inner.body as { detail?: unknown }).detail : null;
+      const task = ok
+        ? { ...base, status: "done", result: inner!.body, error: null, error_status: null }
+        : { ...base, status: "failed", result: null, error: typeof detail === "string" ? detail : `Không có route giả: ${t.method} ${t.path}`, error_status: inner?.status ?? 404 };
+      done.set(id, task);
+      return json(202, task);
+    }
+    const m = /^\/api\/tasks\/(\d+)$/.exec(url);
+    if (method === "GET" && m && done.has(Number(m[1]))) return json(200, done.get(Number(m[1])));
+    if (method === "GET" && url === "/api/tasks") return json(200, []);
+    return json(404, { detail: `Không có route giả: ${method} ${url}` });
   });
   vi.stubGlobal("fetch", fn);
   return fn;

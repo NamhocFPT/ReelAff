@@ -8,7 +8,8 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState, Notice } from "@/components/ui/Feedback";
 import { LoadError, PageSkeleton } from "@/components/ui/PageState";
 import { api } from "@/lib/api";
-import type { ContentSource, Idea, IdeaStatus, ScriptsResult } from "@/lib/types";
+import { useBgTask } from "@/lib/useBgTask";
+import type { ContentSource, Idea, IdeasResult, IdeaStatus, ScriptsResult } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
 import { AiSourceBanner } from "./AiSourceBanner";
@@ -40,6 +41,12 @@ export function IdeasView() {
   const product = list.find((p) => p.id === selected) ?? list[0];
 
   const productId = product?.id;
+  // Chạy nền: rời trang lúc Vẹt đang nghĩ, quay lại vẫn nhận ý tưởng (không bị trùng).
+  const ideasBg = useBgTask<IdeasResult>(`ideas:${productId ?? ""}`, (out) => {
+    setLast({ source: out.source, error: out.ai_error });
+    setIdeas((xs) => [...out.ideas, ...(xs ?? []).filter((x) => !out.ideas.some((n) => n.id === x.id))]);
+  }, setError);
+  const thinking = busy || ideasBg.running;
   useEffect(() => {
     if (productId === undefined) return;
     let alive = true;
@@ -62,9 +69,9 @@ export function IdeasView() {
     setError(null);
     setComposer(null);
     try {
-      const out = await api.generateIdeas(product.id);
+      const out = await ideasBg.run(() => api.generateIdeas(product.id));
       setLast({ source: out.source, error: out.ai_error });
-      setIdeas((xs) => [...out.ideas, ...(xs ?? [])]);
+      setIdeas((xs) => [...out.ideas, ...(xs ?? []).filter((x) => !out.ideas.some((n) => n.id === x.id))]);
       setFilter("all");
     } catch (e) {
       setError((e as Error).message);
@@ -138,10 +145,10 @@ export function IdeasView() {
           <button
             type="button"
             onClick={() => void generate()}
-            disabled={busy}
+            disabled={thinking}
             className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-accent hover:brightness-95 disabled:opacity-60"
           >
-            <Sparkles size={16} /> {busy ? "Vẹt đang nghĩ..." : "Vẹt lên ý tưởng"}
+            <Sparkles size={16} /> {thinking ? "Vẹt đang nghĩ..." : "Vẹt lên ý tưởng"}
           </button>
         </div>
         {channel.data && (

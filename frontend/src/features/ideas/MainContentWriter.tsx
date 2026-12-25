@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { api } from "@/lib/api";
+import { useBgTask } from "@/lib/useBgTask";
 import type { ContentLength, ContentSection, MainContent, MainPoint } from "@/lib/types";
 
 const field = "w-full rounded-xl bg-surface px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-primary/60";
@@ -43,12 +44,16 @@ export function MainContentWriter({
   const [variant, setVariant] = useState(1);
   const subject = { product_id: productId, topic: topic?.trim() || undefined, idea_id: ideaId };
   const ready = Boolean(productId || topic?.trim() || ideaId);
+  // Chạy nền: rời trang lúc AI đang viết, quay lại vẫn thấy "đang viết" rồi nhận nội dung.
+  const taskKey = `writer:${productId ?? ""}:${ideaId ?? ""}:${topic?.trim() ?? ""}`;
+  const bg = useBgTask<MainContent>(taskKey, (r) => setContent(r), setError);
+  const busyNow = busy ?? (bg.running ? "all" : null);
 
   async function write() {
     setBusy("all");
     setError(null);
     try {
-      setContent(await api.writeMain({ ...subject, notes, length }));
+      setContent(await bg.run(() => api.writeMain({ ...subject, notes, length })));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -61,7 +66,7 @@ export function MainContentWriter({
     setBusy(`${section}${index ?? ""}`);
     setError(null);
     try {
-      const next = await api.rewriteMain({ ...subject, notes, length: content.length, content, section, index, variant });
+      const next = await bg.run(() => api.rewriteMain({ ...subject, notes, length: content.length, content, section, index, variant }));
       setVariant((v) => v + 1);
       setContent(next);
     } catch (e) {
@@ -91,10 +96,10 @@ export function MainContentWriter({
     <button
       type="button"
       onClick={() => void rewrite(section, index)}
-      disabled={busy !== null}
+      disabled={busyNow !== null}
       className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-semibold text-primary hover:underline disabled:opacity-50"
     >
-      <RefreshCw size={12} className={busy === `${section}${index ?? ""}` ? "animate-spin" : ""} /> {label}
+      <RefreshCw size={12} className={busyNow === `${section}${index ?? ""}` ? "animate-spin" : ""} /> {label}
     </button>
   );
 
@@ -121,10 +126,10 @@ export function MainContentWriter({
         <button
           type="button"
           onClick={() => void write()}
-          disabled={!ready || busy !== null}
+          disabled={!ready || busyNow !== null}
           className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-accent hover:brightness-95 disabled:opacity-60"
         >
-          <Sparkles size={16} /> {busy === "all" ? "Đang viết nội dung..." : content ? "Viết lại toàn bộ" : "Viết nội dung chính"}
+          <Sparkles size={16} /> {busyNow === "all" ? "Đang viết nội dung..." : content ? "Viết lại toàn bộ" : "Viết nội dung chính"}
         </button>
       </div>
       <label className="block space-y-1 text-sm">

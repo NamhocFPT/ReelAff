@@ -3,6 +3,9 @@
  * Gọi đường dẫn tương đối /api/* (Next chuyển tiếp sang backend), cookie phiên tự đi kèm.
  */
 import type { ReviewNhanhProps } from "@video/templates/ReviewNhanh/schema";
+
+import { ApiError } from "./api-error";
+import { startTask } from "./tasks";
 import type {
   AiChoice,
   ContentLength,
@@ -55,16 +58,7 @@ import type {
   Video,
 } from "./types";
 
-export class ApiError extends Error {
-  constructor(
-    message: string,
-    public status: number,
-    public code?: string,
-  ) {
-    super(message);
-    this.name = "ApiError";
-  }
-}
+export { ApiError } from "./api-error";
 
 const FIELD_LABELS: Record<string, string> = {
   email: "Email",
@@ -95,7 +89,9 @@ export function parseError(status: number, body: unknown): ApiError {
     }
     return new ApiError(msg || "Dữ liệu không hợp lệ", status);
   }
-  if (status >= 500) return new ApiError("Máy chủ đang gặp lỗi. Kiểm tra backend đã chạy chưa.", status);
+  if (status === 502 || status === 503 || status === 504)
+    return new ApiError("Không gọi được máy chủ (backend cổng 8000 chưa chạy, hoặc trả lời quá lâu). Thử lại sau ít giây.", status);
+  if (status >= 500) return new ApiError("Máy chủ gặp lỗi khi xử lý yêu cầu này. Thử lại; nếu vẫn lỗi, xem log backend.", status);
   return new ApiError(`Lỗi ${status}`, status);
 }
 
@@ -218,34 +214,34 @@ export const api = {
   ideas: (f: { product_id?: number; status?: IdeaStatus; kind?: "product" | "free" } = {}) =>
     request<Idea[]>("GET", `/api/ideas${qs(f)}`),
   generateIdeas: (productId: number, count = 5) =>
-    request<IdeasResult>("POST", `/api/products/${productId}/ideas`, { count }),
+    startTask<IdeasResult>({ label: "Vẹt lên ý tưởng", path: `/api/products/${productId}/ideas`, body: { count } }),
   setIdeaStatus: (id: number, status: IdeaStatus) => request<Idea>("PATCH", `/api/ideas/${id}`, { status }),
   ideaScripts: (id: number, useFriend = false) =>
-    request<ScriptsResult>("POST", `/api/ideas/${id}/scripts`, { use_friend: useFriend }),
+    startTask<ScriptsResult>({ label: "Viết kịch bản từ ý tưởng", path: `/api/ideas/${id}/scripts`, body: { use_friend: useFriend } }),
   // Nội dung tự do (không cần sản phẩm)
   freeformOptions: () => request<FreeformOptions>("GET", "/api/freeform/options"),
   generateTopicIdeas: (topic: string, useFriend = false, count = 5) =>
-    request<IdeasResult>("POST", "/api/topics/ideas", { topic, count, use_friend: useFriend }),
+    startTask<IdeasResult>({ label: "Lên ý tưởng theo chủ đề", path: "/api/topics/ideas", body: { topic, count, use_friend: useFriend } }),
   suggestTopicScripts: (topic: string, pillar: string, useFriend = false) =>
-    request<ScriptsResult>("POST", "/api/topics/script-suggestions", { topic, pillar, use_friend: useFriend }),
+    startTask<ScriptsResult>({ label: "Gợi ý kịch bản", path: "/api/topics/script-suggestions", body: { topic, pillar, use_friend: useFriend } }),
   suggestScripts: (productId: number, pillar: string) =>
-    request<ScriptsResult>("POST", `/api/products/${productId}/script-suggestions`, { pillar }),
+    startTask<ScriptsResult>({ label: "Gợi ý kịch bản", path: `/api/products/${productId}/script-suggestions`, body: { pillar } }),
   references: () => request<Reference[]>("GET", "/api/references"),
   deleteReference: (id: number) => request<void>("DELETE", `/api/references/${id}`),
-  referenceFromLink: (url: string, transcript = "") => request<ReferenceLinkResult>("POST", "/api/references/link", { url, transcript }),
+  referenceFromLink: (url: string, transcript = "") => startTask<ReferenceLinkResult>({ label: "Phân tích video mẫu", path: "/api/references/link", body: { url, transcript } }),
   referenceFromTranscript: (transcript: string, title = "", source_url = "") =>
-    request<Reference>("POST", "/api/references/transcript", { transcript, title, source_url }),
+    startTask<Reference>({ label: "Phân tích lời thoại mẫu", path: "/api/references/transcript", body: { transcript, title, source_url } }),
   referenceFromUpload: (file: File, transcript = "") => {
     const form = new FormData();
     form.append("file", file);
     if (transcript.trim()) form.append("transcript", transcript);
     return requestForm<Reference>("/api/references/upload", form);
   },
-  referenceFromVideo: (videoId: number) => request<Reference>("POST", `/api/references/own/${videoId}`),
+  referenceFromVideo: (videoId: number) => startTask<Reference>({ label: "Phân tích video của tôi", path: `/api/references/own/${videoId}` }),
   applyReference: (id: number, b: { mode: "structure" | "remix"; product_id?: number; topic?: string }) =>
-    request<ReferenceApply>("POST", `/api/references/${id}/apply`, b),
+    startTask<ReferenceApply>({ label: b.mode === "remix" ? "Xoay mới nội dung" : "Viết theo cấu trúc mẫu", path: `/api/references/${id}/apply`, body: b }),
   writeMain: (b: { product_id?: number; topic?: string; idea_id?: number; notes?: string; length: ContentLength }) =>
-    request<MainContent>("POST", "/api/writer/main", b),
+    startTask<MainContent>({ label: "Viết nội dung chính", path: "/api/writer/main", body: b }),
   rewriteMain: (b: {
     product_id?: number;
     topic?: string;
@@ -255,7 +251,7 @@ export const api = {
     section: ContentSection;
     index?: number;
     variant?: number;
-  }) => request<MainContent>("POST", "/api/writer/rewrite", b),
+  }) => startTask<MainContent>({ label: "Viết lại một phần", path: "/api/writer/rewrite", body: b }),
   postDraft: (videoId: number) => request<PostDraft>("GET", `/api/videos/${videoId}/post-draft`),
   videos: () => request<Video[]>("GET", "/api/videos"),
   approveVideo: (id: number, note?: string) => request<Video>("POST", `/api/videos/${id}/approve`, { note }),
@@ -305,7 +301,7 @@ export const api = {
     },
   ) =>
     request<Storyboard>("PATCH", `/api/videos/${id}`, b),
-  resplit: (id: number, script: string) => request<Storyboard>("POST", `/api/videos/${id}/resplit`, { script }),
+  resplit: (id: number, script: string) => startTask<Storyboard>({ label: "Chia lại cảnh", path: `/api/videos/${id}/resplit`, body: { script } }),
   updateScene: (id: number, b: SceneEdit) => request<Storyboard>("PATCH", `/api/scenes/${id}`, b),
 
   // Bộ nhận diện (linh vật vẹt)
@@ -353,7 +349,7 @@ export const api = {
       query,
     }),
   autoBackgrounds: (videoId: number, replace = false) =>
-    request<Storyboard & { auto_background: { picked: number; skipped: number; note: string } }>("POST", `/api/videos/${videoId}/auto-backgrounds`, { provider: "auto", replace }),
+    startTask<Storyboard & { auto_background: { picked: number; skipped: number; note: string } }>({ label: "Tự chọn cảnh nền", path: `/api/videos/${videoId}/auto-backgrounds`, body: { provider: "auto", replace } }),
   clearBackground: (sceneId: number) => request<Storyboard>("DELETE", `/api/scenes/${sceneId}/background`),
   addScene: (videoId: number, afterId?: number) =>
     request<Storyboard>("POST", `/api/videos/${videoId}/scenes`, { after_id: afterId }),

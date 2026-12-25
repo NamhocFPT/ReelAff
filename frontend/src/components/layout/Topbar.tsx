@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { useAuth } from "@/features/auth/AuthProvider";
 
 import { MobileNav, pageTitle } from "./Sidebar";
+import { TaskTray } from "./TaskTray";
 import { setTheme, useTheme } from "./theme";
 
 export function Topbar() {
@@ -65,6 +66,7 @@ export function Topbar() {
             />
           </label>
         </form>
+        <TaskTray />
         <button
           type="button"
           onClick={() => setTheme(light ? "dark" : "light")}

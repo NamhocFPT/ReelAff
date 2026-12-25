@@ -79,4 +79,5 @@
 - [x] Giao diện kiểu analytics (2026-12-25): token màu mới, giao diện sáng/tối (mặc định tối), thanh bên chia nhóm mở rộng, thanh trên gọn, thẻ có bóng, viên trạng thái; Tổng quan có sản lượng video 14 ngày, KPI có xu hướng thật, sản phẩm nổi bật, lịch sắp đăng
 - [x] Logo ReelAff từ linh vật Vẹt (2026-12-25): biểu tượng, chữ, favicon, manifest, ảnh 1024 cho Meta — docs/sessions/2026-12-25-logo.md
 - [x] Bố cục không che / chen + luồng Video tự do gọn (2 cột, 1 nút chính, nháp) + Học từ video mẫu (YouTube qua Gemini, file, lời thoại, video của mình; áp dụng cấu trúc / xoay mới, chống trùng 8 từ) (2026-12-25) — docs/sessions/2026-12-25-layout-flow-references.md
+- [x] Tác vụ AI dài chạy nền trên máy chủ, không dừng khi chuyển trang / đổi tab; nút "Tác vụ" trên thanh trên (2026-12-25) — docs/sessions/2026-12-25-background-tasks.md
 - [ ] `uv lock` để cập nhật uv.lock cho google-genai (máy này chưa có lệnh uv)

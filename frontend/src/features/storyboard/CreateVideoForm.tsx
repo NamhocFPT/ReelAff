@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState, Notice } from "@/components/ui/Feedback";
 import { LoadError, PageSkeleton } from "@/components/ui/PageState";
 import { api } from "@/lib/api";
+import { useBgTask } from "@/lib/useBgTask";
 import { MainContentWriter } from "@/features/ideas/MainContentWriter";
 import { AiSourceBanner } from "@/features/ideas/AiSourceBanner";
 import { findSlots, removeSlots } from "@/features/ideas/slots";
@@ -42,6 +43,14 @@ export function CreateVideoForm({ productId }: { productId?: number }) {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<number | undefined>(productId);
   const [script, setScript] = useState("");
+  const suggestBg = useBgTask<ScriptsResult>(`create:suggest:${selected ?? ""}`, (r) => {
+    setSuggestion(r);
+    const v = r.variants[0];
+    if (v) {
+      setScript(v.script);
+      setCaption([v.caption, v.hashtags.join(" ")].filter(Boolean).join("\n\n"));
+    }
+  }, setError);
 
   if (products.error) return <LoadError error={products.error} onRetry={products.reload} />;
   if (products.loading || !products.data) return <PageSkeleton cards={1} />;
@@ -72,7 +81,7 @@ export function CreateVideoForm({ productId }: { productId?: number }) {
     setSuggesting(true);
     setError(null);
     try {
-      const r = await api.suggestScripts(product.id, pillar || pillars[0] || "Review nhanh");
+      const r = await suggestBg.run(() => api.suggestScripts(product.id, pillar || pillars[0] || "Review nhanh"));
       setSuggestion(r);
       applyVariant(r, 0);
     } catch (err) {
@@ -135,10 +144,10 @@ export function CreateVideoForm({ productId }: { productId?: number }) {
             <button
               type="button"
               onClick={() => void suggest()}
-              disabled={suggesting}
+              disabled={suggesting || suggestBg.running}
               className="inline-flex items-center gap-2 rounded-full bg-surface px-4 py-2 text-sm font-semibold text-primary hover:brightness-125 disabled:opacity-60"
             >
-              <Sparkles size={16} /> {suggesting ? "Vẹt đang viết..." : "Gợi ý kịch bản"}
+              <Sparkles size={16} /> {suggesting || suggestBg.running ? "Vẹt đang viết..." : "Gợi ý kịch bản"}
             </button>
           </div>
           {suggestion && (
