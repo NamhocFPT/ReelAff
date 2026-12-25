@@ -1,5 +1,7 @@
 """Viết nội dung chính: AI (giả) + mẫu dự phòng điền từ dữ liệu thật, luật giữ nguyên."""
 
+from dataclasses import replace
+
 from sqlmodel import Session
 
 from reelaff.ai.llm import AIError
@@ -10,6 +12,7 @@ from reelaff.ideas.main_content import (
     PointOut,
     SectionOut,
     ai_main,
+    fix_names,
     rules_main,
 )
 from reelaff.ideas.persona import Persona
@@ -184,3 +187,43 @@ def test_api_rewrite_section(auth_client, gemini_box):
     ).json()
     assert r2["points"][1]["title"] == "Đặt báo thức"
     assert r2["points"][0] == d["points"][0] and r2["source"] == "gemini"
+
+
+def test_fix_names_keeps_real_mascot_and_page_names():
+    p = Persona()  # Vẹt / Vẹt Biết Hết
+    assert (
+        fix_names("Theo dõi Vẹt Vàng để đón xem thêm nhé!", p)
+        == "Theo dõi Vẹt Biết Hết để đón xem thêm nhé!"
+    )
+    assert (
+        fix_names("Vẹt Biết Hết nè! Vẹt Xanh Lá soi giúp bạn.", p)
+        == "Vẹt Biết Hết nè! Vẹt soi giúp bạn."
+    )
+    assert fix_names("Vẹt chỉ bạn mẹo này", p) == "Vẹt chỉ bạn mẹo này"
+    assert fix_names("Vẹt Vàng nói: Rửa nhẹ tay", p) == "Vẹt nói: Rửa nhẹ tay"
+    host = replace(p, mascot_name="Mèo Mun", page_name="Nhà Mèo Mun")
+    assert fix_names("Theo dõi Mèo Mun Béo nhé, Mèo Mun Béo kể bạn nghe", host) == (
+        "Theo dõi Nhà Mèo Mun nhé, Mèo Mun kể bạn nghe"
+    )
+
+
+def test_ai_main_prompt_names_host_and_output_is_corrected():
+    out = AI_OUT.model_copy(
+        update={
+            "caption": "Vẹt Vàng mách bạn 3 mẹo. Theo dõi Vẹt Vàng nhé!",
+            "narration": [
+                "Vẹt Vàng đây!",
+                "Theo mô tả, giữ nóng tới 12 giờ.",
+                "Link ở bình luận đầu tiên nha!",
+            ],
+        }
+    )
+    llm = FakeLLM(out)
+    c = ai_main(llm, Persona(), product(), length="short", mode="manual")
+    system = llm.calls[0][0]
+    assert (
+        "linh vật / người dẫn tên đúng là “Vẹt”" in system and "Fanpage là “Vẹt Biết Hết”" in system
+    )
+    everything = "\n".join([c.caption, *c.narration])
+    assert "Vẹt Vàng" not in everything
+    assert "Theo dõi Vẹt Biết Hết" in c.caption

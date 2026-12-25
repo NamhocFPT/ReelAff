@@ -119,7 +119,11 @@ def _system(persona: Persona, product, mode: str) -> str:
     return (
         "Bạn là biên kịch video ngắn (Reels) cho Fanpage tiếng Việt. Viết NỘI DUNG CHÍNH đầy đủ, "
         "có giá trị thật cho người xem — không chỉ tiêu đề.\n\n"
-        f"Hồ sơ kênh:\n{persona.describe()}\n\n{rules}{auto}"
+        f"Hồ sơ kênh:\n{persona.describe()}\n\n{rules}{auto}\n"
+        f"- TÊN: linh vật / người dẫn tên đúng là “{persona.mascot_name}”, "
+        f"Fanpage là “{persona.page_name}”. "
+        "Không đặt tên khác, biệt danh, hay thêm chữ sau tên (ví dụ không viết "
+        f"“{persona.mascot_name} Vàng”)."
     )
 
 
@@ -138,8 +142,39 @@ def _subject(product, topic: str, notes: str, idea: str) -> str:
 # ---------- Hậu kiểm theo luật ----------
 
 
+def fix_names(text: str, persona: Persona) -> str:
+    """Giữ đúng tên linh vật / Fanpage: AI hay thêm chữ sau tên (vd. "Vẹt Vàng") → bỏ phần bịa."""
+    name, page = persona.mascot_name.strip(), persona.page_name.strip()
+    if not name or not text:
+        return text
+
+    def keep(m: re.Match) -> str:
+        words = m.group(2).split(" ")[1:]
+        out, i = name, 0
+        # Chữ sau tên trùng tên Fanpage (vd. "Vẹt Biết Hết") → giữ
+        while i < len(words) and page.lower().startswith(f"{out} {words[i]}".lower()):
+            out, i = f"{out} {words[i]}", i + 1
+        # Không phải tên Fanpage: tối đa 2 chữ viết hoa ngay sau tên là tên bịa → bỏ
+        if out == name:
+            while i < 2 and i < len(words) and words[i][:1].isupper():
+                i += 1
+        tail = words[i:]
+        return out + (" " + " ".join(tail) if tail else "")
+
+    text = re.sub(rf"(?<!\w)({re.escape(name)})((?: [^\s,.!?…:;()\"“”]+)+)", keep, text)
+    # "Theo dõi Vẹt" → "Theo dõi Vẹt Biết Hết" (mời theo dõi thì dùng tên Fanpage)
+    if page and page != name:
+        rest = re.escape(page[len(name) :].strip())
+        text = re.sub(
+            rf"(?i)(theo dõi|follow)\s+{re.escape(name)}(?!\s+{rest})(?!\w)",
+            lambda m: f"{m.group(1)} {page}",
+            text,
+        )
+    return text
+
+
 def _clean(text: str, persona: Persona) -> str:
-    return scrub(str(text or ""), persona.avoid_words)
+    return fix_names(scrub(str(text or ""), persona.avoid_words), persona)
 
 
 def _narration(lines, persona: Persona, product, length: str, mode: str) -> list[str]:
