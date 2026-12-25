@@ -32,9 +32,9 @@ import { useApi } from "@/lib/useApi";
 import { fromVnInput, scheduleWarnings, toVnInput, vnDayKey, vnSlotLabel, vnTime } from "./time";
 
 const btn = "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 disabled:cursor-not-allowed disabled:opacity-50";
-const ghost = `${btn} border border-surface-2 bg-surface-2 hover:brightness-125`;
+const ghost = `${btn} border border-border bg-surface-2 hover:brightness-125`;
 const primary = `${btn} bg-primary font-semibold text-on-accent hover:brightness-95`;
-const field = "rounded-2xl border border-surface-2 bg-surface-2 px-3 py-2 text-sm outline-none transition focus-visible:border-primary/70 focus-visible:ring-2 focus-visible:ring-primary/20";
+const field = "rounded-2xl border border-border bg-surface-2 px-3 py-2 text-sm outline-none transition focus-visible:border-primary/70 focus-visible:ring-2 focus-visible:ring-primary/20";
 
 type Run = (fn: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 
@@ -334,7 +334,7 @@ export function QueueView({ load = api.queue, focus }: { load?: () => Promise<Qu
         </p>
       </Card>
 
-      <div className="flex rounded-full border border-surface-2/80 bg-surface p-1" role="radiogroup" aria-label="Cách xem">
+      <div className="flex rounded-full border border-border bg-surface p-1" role="radiogroup" aria-label="Cách xem">
         {(
           [
             ["list", "Danh sách", List],
@@ -432,7 +432,7 @@ export function QueueView({ load = api.queue, focus }: { load?: () => Promise<Qu
               </Card>
             ) : (
               <Card>
-                <ul className="divide-y divide-surface-2">
+                <ul className="divide-y divide-border">
                   {q.scheduled.map((v) => (
                     <li key={v.id} id={`item-${v.id}`} className={`space-y-3 py-4 first:pt-0 last:pb-0 ${ring(v.id)}`}>
                       <div className="flex flex-wrap items-center gap-3">
@@ -493,7 +493,7 @@ export function QueueView({ load = api.queue, focus }: { load?: () => Promise<Qu
               </Card>
             ) : (
               <Card>
-                <ul className="divide-y divide-surface-2">
+                <ul className="divide-y divide-border">
                   {q.published.map((v) => (
                     <li key={v.id} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
                       <span className="text-sm text-green">{formatDateTime(v.published_at)}</span>

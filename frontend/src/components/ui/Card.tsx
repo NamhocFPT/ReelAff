@@ -14,7 +14,7 @@ export function Card({
   className?: string;
 }) {
   return (
-    <section className={`rounded-[24px] border border-surface-2/80 bg-surface p-6 ${className}`}>
+    <section className={`rounded-[24px] border border-border bg-surface p-6 shadow-[var(--shadow-card)] ${className}`}>
       {(title || action) && (
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -41,12 +41,12 @@ export function PageHeader({ title, description }: { title: string; description?
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" };
 
-/** Nút theo Figma: chính = nền vàng chữ tối; phụ = nền Charleston Green. */
+/** Nút: chính = nền xanh chủ đạo; phụ = nền bề mặt phụ có viền. */
 export function Button({ variant = "ghost", className = "", ...props }: ButtonProps) {
   const cls =
     variant === "primary"
-      ? "bg-primary font-semibold text-on-accent hover:brightness-95"
-      : "border border-surface-2 bg-surface-2 text-text hover:brightness-125";
+      ? "bg-primary font-semibold text-on-accent shadow-sm shadow-primary/25 hover:brightness-110"
+      : "border border-border bg-surface-2 text-text hover:border-primary/40 hover:text-primary";
   return (
     <button
       type="button"
@@ -60,7 +60,7 @@ export function Select({ label, options }: { label: string; options: string[] })
   return (
     <select
       aria-label={label}
-      className="rounded-full bg-surface-2 px-4 py-2 text-sm text-text outline-none"
+      className="rounded-full border border-border bg-surface-2 px-4 py-2 text-sm text-text outline-none"
       defaultValue={options[0]}
     >
       {options.map((o) => (

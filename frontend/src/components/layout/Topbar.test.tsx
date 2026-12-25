@@ -40,3 +40,14 @@ it("màn hình nhỏ: nút Mở menu mở ngăn kéo điều hướng", async ()
   await userEvent.click(screen.getByRole("button", { name: "Đóng" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
+
+it("nút đổi giao diện sáng/tối đặt data-theme và nhớ lựa chọn", async () => {
+  window.localStorage.clear();
+  render(<Topbar />);
+  await userEvent.click(screen.getByRole("button", { name: "Chuyển sang giao diện sáng" }));
+  expect(document.documentElement.dataset.theme).toBe("light");
+  expect(window.localStorage.getItem("reelaff.theme")).toBe("light");
+  await userEvent.click(screen.getByRole("button", { name: "Chuyển sang giao diện tối" }));
+  expect(document.documentElement.dataset.theme).toBeUndefined();
+  expect(window.localStorage.getItem("reelaff.theme")).toBe("dark");
+});

@@ -18,7 +18,7 @@ export function unfinished(videos: Video[]): Video[] {
 }
 
 const card =
-  "lift group flex flex-col gap-3 rounded-[24px] border border-surface-2 bg-surface p-5 transition hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70";
+  "lift group flex flex-col gap-3 rounded-[24px] border border-border bg-surface shadow-[var(--shadow-card)] p-5 transition hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70";
 
 /** Ba việc chính ở trang chủ: tạo 1 video, tạo hàng loạt, làm tiếp video dở. */
 export function QuickStart() {
@@ -29,7 +29,7 @@ export function QuickStart() {
   return (
     <section aria-label="Bắt đầu nhanh" className="grid grid-cols-1 gap-4 md:grid-cols-3">
       <Link href="/auto" className={card}>
-        <span className="flex size-11 items-center justify-center rounded-2xl bg-primary text-on-accent">
+        <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/15 text-primary">
           <Wand2 size={22} />
         </span>
         <span className="text-lg font-semibold">Tạo 1 video</span>
@@ -39,7 +39,7 @@ export function QuickStart() {
         </span>
       </Link>
       <Link href="/auto?tab=batch" className={card}>
-        <span className="flex size-11 items-center justify-center rounded-2xl bg-violet/20 text-violet">
+        <span className="flex size-11 items-center justify-center rounded-2xl bg-violet/15 text-violet">
           <Layers size={22} />
         </span>
         <span className="text-lg font-semibold">Tạo hàng loạt</span>
@@ -48,8 +48,8 @@ export function QuickStart() {
           Mở hàng loạt <ArrowRight size={14} className="transition group-hover:translate-x-1" /> <kbd className="ml-auto hidden rounded bg-surface-2 px-1.5 text-[11px] text-muted md:inline">B</kbd>
         </span>
       </Link>
-      <div className="flex flex-col gap-3 rounded-[24px] border border-surface-2 bg-surface p-5">
-        <span className="flex size-11 items-center justify-center rounded-2xl bg-mint/20 text-mint">
+      <div className="flex flex-col gap-3 rounded-[24px] border border-border bg-surface shadow-[var(--shadow-card)] p-5">
+        <span className="flex size-11 items-center justify-center rounded-2xl bg-mint/15 text-mint">
           <PlayCircle size={22} />
         </span>
         <span className="text-lg font-semibold">Tiếp tục video dở</span>

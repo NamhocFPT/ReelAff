@@ -71,7 +71,7 @@ export function Timeline({
       </div>
       <div className="overflow-x-auto pb-2">
         <div className="relative" style={{ width: Math.max(total * PX, 320) }}>
-          <div role="slider" aria-label="Tua video" aria-valuemin={0} aria-valuemax={Math.round(total)} aria-valuenow={Math.round(t)} tabIndex={-1} onClick={seek} className="relative h-5 cursor-pointer border-b border-surface-2">
+          <div role="slider" aria-label="Tua video" aria-valuemin={0} aria-valuemax={Math.round(total)} aria-valuenow={Math.round(t)} tabIndex={-1} onClick={seek} className="relative h-5 cursor-pointer border-b border-border">
             {Array.from({ length: Math.floor(total) + 1 }, (_, s) => (
               <span key={s} className="absolute top-0 text-[10px] text-muted" style={{ left: s * PX }}>
                 {s % 2 === 0 ? `${s}s` : "·"}

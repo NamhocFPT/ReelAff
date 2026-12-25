@@ -95,9 +95,9 @@ export const SIDEBAR_KEY = "reelaff.sidebar";
 const listeners = new Set<() => void>();
 function readExpanded(): boolean {
   try {
-    return window.localStorage.getItem(SIDEBAR_KEY) === "expanded";
+    return window.localStorage.getItem(SIDEBAR_KEY) !== "collapsed";
   } catch {
-    return false;
+    return true;
   }
 }
 function subscribe(cb: () => void) {
@@ -117,7 +117,7 @@ export function setSidebarExpanded(v: boolean) {
   listeners.forEach((l) => l());
 }
 export function useSidebarExpanded(): boolean {
-  return useSyncExternalStore(subscribe, readExpanded, () => false);
+  return useSyncExternalStore(subscribe, readExpanded, () => true);
 }
 
 function useWorstHealth(): Health | undefined {
@@ -138,24 +138,18 @@ function NavLink({ item, expanded, worst, onNavigate }: { item: NavItem; expande
       title={expanded ? undefined : item.label}
       aria-current={active ? "page" : undefined}
       onClick={onNavigate}
-      className={`group relative flex h-11 shrink-0 items-center rounded-2xl transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 ${
-        expanded ? "w-full gap-3 px-3" : "w-11 justify-center"
-      } ${active ? "bg-surface text-primary ring-1 ring-surface-2" : "text-muted hover:bg-surface hover:text-text"}`}
+      className={`group relative flex h-10 shrink-0 items-center rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 ${
+        expanded ? "w-full gap-3 px-4" : "w-11 justify-center"
+      } ${active ? "bg-primary/12 font-semibold text-primary" : "text-muted hover:bg-surface-2 hover:text-text"}`}
     >
-      <span
-        aria-hidden
-        className={`absolute -left-3 h-6 w-1 rounded-r-full bg-primary transition-all duration-300 ${
-          active ? "opacity-100" : "scale-y-0 opacity-0"
-        }`}
-      />
-      <Icon size={20} className="shrink-0 transition-transform duration-200 group-hover:scale-110" />
-      {expanded && <span className="truncate whitespace-nowrap text-sm font-medium">{item.label}</span>}
+      <Icon size={19} strokeWidth={active ? 2.2 : 1.8} className="shrink-0 transition-transform duration-200 group-hover:scale-110" />
+      {expanded && <span className="truncate whitespace-nowrap text-sm">{item.label}</span>}
       {item.href === "/settings" && worst && (
         <span
           data-testid="connection-dot"
           data-health={worst}
           aria-label="Kết nối cần chú ý"
-          className={`absolute size-2.5 rounded-full ring-2 ring-background ${expanded ? "right-3" : "right-2 top-2"} ${DOT[worst]} ${
+          className={`absolute size-2.5 rounded-full ring-2 ring-surface ${expanded ? "right-3" : "right-2 top-2"} ${DOT[worst]} ${
             worst === "error" ? "animate-pulse" : ""
           }`}
         />
@@ -175,8 +169,8 @@ function NavList({ expanded, onNavigate }: { expanded: boolean; onNavigate?: () 
           onClick={onNavigate}
           aria-label="Tạo video mới"
           title={expanded ? "Phím tắt: N" : "Tạo video mới (N)"}
-          className={`flex h-11 items-center rounded-2xl bg-primary font-semibold text-on-accent transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 ${
-            expanded ? "w-full gap-2 px-3 text-sm" : "w-11 justify-center"
+          className={`flex h-11 items-center rounded-full bg-primary font-semibold text-on-accent shadow-sm shadow-primary/30 transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 ${
+            expanded ? "w-full justify-center gap-2 px-4 text-sm" : "w-11 justify-center"
           }`}
         >
           <Plus size={20} className="shrink-0" />
@@ -188,9 +182,9 @@ function NavList({ expanded, onNavigate }: { expanded: boolean; onNavigate?: () 
           <div key={g.label ?? "main"} role="group" aria-label={g.label ?? "Chung"} className={`flex flex-col gap-1 ${expanded ? "" : "items-center"}`}>
             {g.label &&
               (expanded ? (
-                <p className="whitespace-nowrap px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-muted/70">{g.label}</p>
+                <p className="whitespace-nowrap px-4 pb-1 pt-4 text-[13px] font-semibold text-text">{g.label}</p>
               ) : (
-                <span aria-hidden className="mx-auto my-2 h-px w-8 bg-surface-2" />
+                <span aria-hidden className="mx-auto my-2 h-px w-8 bg-border" />
               ))}
             {g.items.map((item) => (
               <NavLink key={item.href} item={item} expanded={expanded} onNavigate={onNavigate} />
@@ -198,7 +192,7 @@ function NavList({ expanded, onNavigate }: { expanded: boolean; onNavigate?: () 
           </div>
         ))}
       </nav>
-      <div className={`flex shrink-0 flex-col gap-1 border-t border-surface-2 px-3 pt-3 ${expanded ? "" : "items-center"}`}>
+      <div className={`flex shrink-0 flex-col gap-1 border-t border-border px-3 pt-3 ${expanded ? "" : "items-center"}`}>
         <NavLink item={GUIDE_ITEM} expanded={expanded} onNavigate={onNavigate} />
         <NavLink item={SETTINGS_ITEM} expanded={expanded} worst={worst} onNavigate={onNavigate} />
       </div>
@@ -209,23 +203,28 @@ function NavList({ expanded, onNavigate }: { expanded: boolean; onNavigate?: () 
 function Logo({ expanded, onNavigate }: { expanded: boolean; onNavigate?: () => void }) {
   return (
     <Link href="/" aria-label="ReelAff" onClick={onNavigate} className={`flex shrink-0 items-center gap-3 ${expanded ? "" : "justify-center"}`}>
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary text-lg font-bold text-on-accent">R</span>
-      {expanded && <span className="whitespace-nowrap text-lg font-semibold">ReelAff</span>}
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-violet text-lg font-bold text-white shadow-md shadow-primary/25">R</span>
+      {expanded && (
+        <span className="leading-tight">
+          <span className="block whitespace-nowrap text-lg font-bold tracking-tight">ReelAff</span>
+          <span className="block whitespace-nowrap text-[11px] text-muted">Reels affiliate</span>
+        </span>
+      )}
     </Link>
   );
 }
 
 /**
  * Thanh bên (từ md trở lên): cao đúng màn hình, dính khi cuộn, menu tự cuộn khi không đủ chỗ.
- * Mặc định chỉ có icon (theo Figma, tên ở tooltip); nút ở đáy để mở rộng, lựa chọn được nhớ.
+ * Mặc định mở rộng (tên mục + nhóm); nút ở đáy để thu gọn còn icon, lựa chọn được nhớ.
  */
 export function Sidebar() {
   const expanded = useSidebarExpanded();
   return (
     <aside
       data-expanded={expanded}
-      className={`sticky top-0 z-30 hidden h-screen shrink-0 flex-col gap-5 border-r border-surface-2/60 bg-background py-6 transition-[width] duration-300 md:flex ${
-        expanded ? "w-[232px]" : "w-[88px]"
+      className={`sticky top-0 z-30 hidden h-screen shrink-0 flex-col gap-5 border-r border-border bg-surface py-5 shadow-[var(--shadow-card)] transition-[width] duration-300 md:flex ${
+        expanded ? "w-[264px]" : "w-[88px]"
       }`}
     >
       <div className={expanded ? "px-6" : ""}>
@@ -238,7 +237,7 @@ export function Sidebar() {
           onClick={() => setSidebarExpanded(!expanded)}
           aria-label={expanded ? "Thu gọn menu" : "Mở rộng menu"}
           title={expanded ? "Thu gọn menu" : "Mở rộng menu"}
-          className={`flex h-9 cursor-pointer items-center rounded-xl text-muted transition hover:bg-surface hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 ${
+          className={`flex h-9 cursor-pointer items-center rounded-full text-muted transition hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 ${
             expanded ? "w-full gap-3 whitespace-nowrap px-3 text-sm" : "w-11 justify-center"
           }`}
         >
@@ -270,10 +269,10 @@ export function MobileNav({ open, onClose }: { open: boolean; onClose: () => voi
   return createPortal(
     <div className="fixed inset-0 z-50 md:hidden">
       <button type="button" aria-label="Đóng menu" onClick={onClose} className="absolute inset-0 bg-black/60" />
-      <div role="dialog" aria-modal="true" aria-label="Menu" className="absolute inset-y-0 left-0 flex w-[260px] max-w-[85vw] flex-col gap-5 bg-background py-6 shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-label="Menu" className="absolute inset-y-0 left-0 flex w-[272px] max-w-[85vw] flex-col gap-5 bg-surface py-6 shadow-2xl">
         <div className="flex items-center justify-between pl-6 pr-3">
           <Logo expanded onNavigate={onClose} />
-          <button type="button" aria-label="Đóng" onClick={onClose} className="flex size-10 items-center justify-center rounded-xl text-muted hover:bg-surface hover:text-text">
+          <button type="button" aria-label="Đóng" onClick={onClose} className="flex size-10 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text">
             <X size={20} />
           </button>
         </div>

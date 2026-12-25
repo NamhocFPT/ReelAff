@@ -205,7 +205,7 @@ export function StoryboardView({ videoId, pollMs = POLL_MS }: { videoId: number;
           >
             <ImagePlus size={16} /> Tự chọn cảnh nền cho tất cả cảnh
           </Button>
-          <Link href={`/videos/${video.id}/edit`} className="inline-flex items-center gap-2 rounded-full border border-surface-2 bg-surface-2 px-4 py-2 text-sm font-medium hover:brightness-125">
+          <Link href={`/videos/${video.id}/edit`} className="inline-flex items-center gap-2 rounded-full border border-border bg-surface-2 px-4 py-2 text-sm font-medium hover:brightness-125">
             <Clapperboard size={16} /> Mở trình chỉnh sửa
           </Link>
           <Button onClick={() => void run(() => api.assemble(video.id), "Đang dựng video cuối")} disabled={locked || !allDone}>

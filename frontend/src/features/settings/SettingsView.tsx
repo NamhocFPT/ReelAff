@@ -457,7 +457,7 @@ function SettingsBody() {
       <Readiness data={onboarding.data} onPick={pickSection} />
 
       <div className="grid gap-6 md:grid-cols-[220px_1fr]">
-        <aside className="min-w-0 space-y-3 md:sticky md:top-[104px] md:self-start">
+        <aside className="min-w-0 space-y-3 md:sticky md:top-[88px] md:self-start">
           <SettingsSearch onPick={pickSection} />
           <div role="tablist" aria-label="Nhóm cài đặt" aria-orientation="vertical" className="flex gap-1 overflow-x-auto pb-1 md:flex-col md:overflow-visible">
             {TABS.map((t) => (

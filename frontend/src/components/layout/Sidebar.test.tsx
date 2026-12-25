@@ -45,19 +45,19 @@ describe("Sidebar", () => {
     expect(screen.getByRole("link", { name: "Hướng dẫn" })).toHaveAttribute("href", "/guide");
   });
 
-  it("mặc định chỉ icon; nút mở rộng hiện tên mục và nhớ lựa chọn", async () => {
+  it("mặc định mở rộng (có tên mục); nút thu gọn còn icon và nhớ lựa chọn", async () => {
     const { unmount } = render(<Sidebar />);
-    expect(screen.queryByText("Sản phẩm")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Sản phẩm" })).toHaveAttribute("title", "Sản phẩm");
-    await userEvent.click(screen.getByRole("button", { name: "Mở rộng menu" }));
-    expect(screen.getByText("Sản phẩm")).toBeInTheDocument();
-    expect(window.localStorage.getItem(SIDEBAR_KEY)).toBe("expanded");
-    unmount();
-    render(<Sidebar />);
     expect(screen.getByText("Sản phẩm")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Thu gọn menu" }));
     expect(screen.queryByText("Sản phẩm")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sản phẩm" })).toHaveAttribute("title", "Sản phẩm");
     expect(window.localStorage.getItem(SIDEBAR_KEY)).toBe("collapsed");
+    unmount();
+    render(<Sidebar />);
+    expect(screen.queryByText("Sản phẩm")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Mở rộng menu" }));
+    expect(screen.getByText("Sản phẩm")).toBeInTheDocument();
+    expect(window.localStorage.getItem(SIDEBAR_KEY)).toBe("expanded");
   });
 });
 

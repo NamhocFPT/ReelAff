@@ -221,7 +221,7 @@ export function Inspector({
         )}
       </div>
 
-      <div className="flex flex-wrap gap-2 border-t border-surface-2 pt-3">
+      <div className="flex flex-wrap gap-2 border-t border-border pt-3">
         <Button onClick={() => onAction("left")} disabled={disabled || index === 0} aria-label="Dời cảnh sang trái">
           <ArrowLeft size={14} />
         </Button>

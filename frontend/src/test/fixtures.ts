@@ -10,6 +10,7 @@ export const emptyDashboard: DashboardData = {
     { label: "Hoa hồng tạm tính (30 ngày)", value: 0, format: "vnd", hint: "0 đơn hợp lệ", tone: "mint", href: "/reports" },
     { label: "Hoa hồng đã đối soát", value: 0, format: "vnd", hint: "", tone: "yellow", href: "/reports" },
     { label: "Video chờ duyệt", value: 0, format: "number", hint: "", tone: "lilac", href: "/queue#review" },
+    { label: "Video đã tạo (30 ngày)", value: 0, format: "number", hint: "", tone: "sky", href: "/videos", trend: null },
   ],
   monthly: ["T7/26", "T8/26", "T9/26", "T10/26", "T11/26", "T12/26"].map((month) => ({ month, commission: 0, orders: 0 })),
   weekly: ["T2", "T3", "T4", "T5", "T6", "T7", "CN"].map((day) => ({ day, reels: 0 })),
@@ -19,6 +20,10 @@ export const emptyDashboard: DashboardData = {
   stats: [{ label: "Sản phẩm đã lưu", value: 0 }],
   progress: [{ label: "Reels đăng hôm nay", value: 0, target: 2 }],
   pending_review: 0,
+  output: Array.from({ length: 14 }, (_, i) => ({ day: `${String(i + 10).padStart(2, "0")}/12`, created: 0, published: 0 })),
+  upcoming: [],
+  top_products: [],
+  video_status: { draft: 0, rendering: 0, pending_review: 0, approved: 0, rejected: 0, scheduled: 0, published: 0, failed: 0 },
 };
 
 export const video = (id: number, status: Video["status"], title = `Video ${id}`): Video => ({

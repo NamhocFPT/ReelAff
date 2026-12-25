@@ -1,22 +1,26 @@
 import type { VideoStatus } from "@/lib/types";
 
-// Theo Figma: trạng thái là chữ màu có chấm tròn (Shipped=amber, Delivered=green, Paid=violet).
+// Viên màu nhạt + chữ đậm cùng màu (dễ quét nhanh trong bảng).
 const LABEL: Record<VideoStatus, [string, string]> = {
-  draft: ["Nháp", "text-muted"],
-  rendering: ["Đang dựng", "text-violet"],
-  pending_review: ["Chờ duyệt", "text-amber"],
-  approved: ["Đã duyệt", "text-mint"],
-  rejected: ["Từ chối", "text-danger"],
-  scheduled: ["Đã lên lịch", "text-violet"],
-  published: ["Đã đăng", "text-green"],
-  failed: ["Lỗi", "text-danger"],
+  draft: ["Nháp", "bg-surface-2 text-muted"],
+  rendering: ["Đang dựng", "bg-violet/15 text-violet"],
+  pending_review: ["Chờ duyệt", "bg-amber/15 text-amber"],
+  approved: ["Đã duyệt", "bg-mint/15 text-mint"],
+  rejected: ["Từ chối", "bg-danger/15 text-danger"],
+  scheduled: ["Đã lên lịch", "bg-primary/15 text-primary"],
+  published: ["Đã đăng", "bg-green/15 text-green"],
+  failed: ["Lỗi", "bg-danger/15 text-danger"],
 };
+
+export function statusLabel(status: VideoStatus): string {
+  return LABEL[status][0];
+}
 
 export function StatusBadge({ status }: { status: VideoStatus }) {
   const [label, cls] = LABEL[status];
   return (
-    <span className={`inline-flex items-center gap-2 text-sm font-medium ${cls}`}>
-      <span className="size-2 rounded-full bg-current" aria-hidden />
+    <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${cls}`}>
+      <span className="size-1.5 rounded-full bg-current" aria-hidden />
       {label}
     </span>
   );

@@ -132,7 +132,7 @@ export function SavedProducts({ resource, voices }: { resource: Resource<Product
           description="Tìm sản phẩm Shopee ở trên rồi bấm “Lưu sản phẩm”, hoặc bấm “Thêm sản phẩm thủ công” khi chưa có Shopee Open API."
         />
       ) : (
-        <ul className="stagger divide-y divide-surface-2">
+        <ul className="stagger divide-y divide-border">
           {data.map((p, i) => (
             <li key={p.id} className="py-4" style={{ "--i": i } as React.CSSProperties}>
               <div className="flex flex-wrap items-center gap-4">

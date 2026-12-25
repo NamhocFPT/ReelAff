@@ -30,8 +30,8 @@ import { useApi } from "@/lib/useApi";
 
 import { applyFilter, EMPTY_FILTER, formatDuration, tabCounts, TABS, type LibraryFilter, type LibraryTab, type SortKey } from "./filters";
 
-const pill = "inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-surface-2 bg-surface-2 px-3 py-1.5 text-xs font-medium transition hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 disabled:opacity-50";
-const field = "rounded-full border border-surface-2 bg-surface-2 px-3.5 py-2 text-sm outline-none transition focus-visible:border-primary/70 focus-visible:ring-2 focus-visible:ring-primary/20";
+const pill = "inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs font-medium transition hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 disabled:opacity-50";
+const field = "rounded-full border border-border bg-surface-2 px-3.5 py-2 text-sm outline-none transition focus-visible:border-primary/70 focus-visible:ring-2 focus-visible:ring-primary/20";
 
 function VideoCard({
   v,
@@ -47,7 +47,7 @@ function VideoCard({
   const pct = p ? Math.round((p.done / p.total) * 100) : 0;
   const kind = v.kind ?? (v.product_id ? "product" : "free");
   return (
-    <li className="flex flex-col overflow-hidden rounded-[24px] border border-surface-2/80 bg-surface transition-colors hover:border-primary/40" data-testid={`video-${v.id}`}>
+    <li className="flex flex-col overflow-hidden rounded-[24px] border border-border bg-surface shadow-[var(--shadow-card)] transition-colors hover:border-primary/40" data-testid={`video-${v.id}`}>
       <div className="relative aspect-[16/10] bg-surface-2">
         {v.thumb_url ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -103,7 +103,7 @@ function VideoCard({
             </div>
           </div>
         )}
-        <div className="mt-auto flex items-center justify-between gap-2 border-t border-surface-2/70 pt-3">
+        <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3">
           <Link href={`/videos/${v.id}`} className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary hover:text-on-accent">
             Mở tiến trình
           </Link>

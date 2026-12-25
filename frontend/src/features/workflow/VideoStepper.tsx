@@ -79,7 +79,7 @@ export function Stepper({ steps, sticky = true }: { steps: WorkflowStep[]; stick
   return (
     <nav
       aria-label="Tiến trình video"
-      className={`${sticky ? "z-10 md:sticky md:top-[88px]" : ""} rounded-[24px] border border-surface-2 bg-background/95 p-4 shadow-lg shadow-black/20 backdrop-blur`}
+      className={`${sticky ? "z-10 md:sticky md:top-[76px]" : ""} rounded-[24px] border border-border bg-surface/95 p-4 shadow-lg shadow-black/10 backdrop-blur`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3">
         <p className="whitespace-nowrap text-sm font-semibold">

@@ -331,7 +331,7 @@ function SeriesPanel({ lib }: { lib: CharacterLibrary }) {
           {data.length === 0 && !form ? (
             <p className="text-sm text-muted">Chưa có chuỗi nào. Tạo một chuỗi để các tập giữ cùng nhân vật và bối cảnh.</p>
           ) : (
-            <ul className="divide-y divide-surface-2">
+            <ul className="divide-y divide-border">
               {data.map((s) => (
                 <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <div>
@@ -399,7 +399,7 @@ export function CharacterStudio() {
           type="button"
           onClick={() => setSelected("new")}
           aria-pressed={selected === "new"}
-          className={`flex w-32 shrink-0 flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed p-3 text-sm ${selected === "new" ? "border-primary text-text" : "border-surface-2 text-muted hover:text-text"}`}
+          className={`flex w-32 shrink-0 flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed p-3 text-sm ${selected === "new" ? "border-primary text-text" : "border-border text-muted hover:text-text"}`}
         >
           <Plus aria-hidden /> Thêm nhân vật
         </button>

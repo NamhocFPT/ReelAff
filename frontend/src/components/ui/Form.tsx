@@ -22,7 +22,7 @@ export function TextField({ label, hint, error, className = "", type, ...props }
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-err` : hint ? `${id}-hint` : undefined}
           {...props}
-          className={`w-full rounded-2xl border ${error ? "border-danger/70 focus:ring-2 focus:ring-danger/25" : "border-surface-2 focus:border-primary/70 focus:ring-2 focus:ring-primary/20"} bg-surface-2 px-4 py-3 text-sm text-text outline-none transition placeholder:text-muted/70 ${
+          className={`w-full rounded-2xl border ${error ? "border-danger/70 focus:ring-2 focus:ring-danger/25" : "border-border focus:border-primary/70 focus:ring-2 focus:ring-primary/20"} bg-surface-2 px-4 py-3 text-sm text-text outline-none transition placeholder:text-muted/70 ${
             isPassword ? "pr-12" : ""
           }`}
         />

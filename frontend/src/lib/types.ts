@@ -285,8 +285,10 @@ export interface Kpi {
   value: number;
   format: "vnd" | "number";
   hint: string;
-  tone: "mint" | "yellow" | "lilac";
+  tone: "mint" | "yellow" | "lilac" | "sky";
   href: string;
+  /** % so với 30 ngày trước; null khi kỳ trước chưa có số liệu. */
+  trend?: number | null;
 }
 
 export interface StatItem {
@@ -327,6 +329,10 @@ export interface DashboardData {
   stats: StatItem[];
   progress: ProgressItem[];
   pending_review: number;
+  output: { day: string; created: number; published: number }[];
+  upcoming: { id: number; title: string; product: string; at: string }[];
+  top_products: { id: number; name: string; price: number; image: string | null; videos: number; commission: number }[];
+  video_status: Record<VideoStatus, number>;
 }
 
 export interface Totals {

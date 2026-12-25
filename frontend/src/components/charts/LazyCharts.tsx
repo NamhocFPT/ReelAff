@@ -26,3 +26,7 @@ export const CommissionChart = dynamic(() => import("./Charts").then((m) => m.Co
   ssr: false,
   loading: chartSkeleton("h-64"),
 });
+export const OutputChart = dynamic(() => import("./Charts").then((m) => m.OutputChart), {
+  ssr: false,
+  loading: chartSkeleton("h-64"),
+});

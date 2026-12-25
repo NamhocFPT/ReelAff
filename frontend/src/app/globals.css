@@ -1,23 +1,67 @@
 @import "tailwindcss";
 
-/* Phải khớp với src/styles/tokens.ts — xem docs/DESIGN.md */
-@theme {
-  --color-background: #161717;
-  --color-surface: #242424;
-  --color-surface-2: #2b2c2c;
-  --color-border: #2b2c2c;
-  --color-primary: #fad85d;
-  --color-text: #ffffff;
-  --color-muted: #8a8a8a;
-  --color-on-accent: #161717;
-  --color-mint: #1ce8c4;
-  --color-lilac: #f3a6f7;
-  --color-violet: #7b6cf6;
-  --color-amber: #f7b84b;
-  --color-green: #4ade80;
-  --color-danger: #ff6b81;
+/* Phải khớp với src/styles/tokens.ts — xem docs/DESIGN.md.
+   Màu đi qua biến CSS để đổi giao diện tối / sáng: <html data-theme="light"> (mặc định tối). */
+@theme inline {
+  --color-background: var(--c-background);
+  --color-surface: var(--c-surface);
+  --color-surface-2: var(--c-surface-2);
+  --color-border: var(--c-border);
+  --color-primary: var(--c-primary);
+  --color-text: var(--c-text);
+  --color-muted: var(--c-muted);
+  --color-on-accent: var(--c-on-accent);
+  --color-mint: var(--c-mint);
+  --color-lilac: var(--c-lilac);
+  --color-violet: var(--c-violet);
+  --color-amber: var(--c-amber);
+  --color-green: var(--c-green);
+  --color-danger: var(--c-danger);
   --font-sans: var(--font-be-vietnam), "Poppins", "Segoe UI", system-ui, sans-serif;
   --radius-card: 24px;
+  --shadow-card: var(--c-shadow-card);
+}
+
+:root {
+  --c-background: #0e1525;
+  --c-surface: #172036;
+  --c-surface-2: #212c45;
+  --c-border: #26324d;
+  --c-primary: #4db5ff;
+  --c-text: #e8eef7;
+  --c-muted: #96a3ba;
+  --c-on-accent: #06121f;
+  --c-mint: #2dd4bf;
+  --c-lilac: #e79cf0;
+  --c-violet: #9b8afb;
+  --c-amber: #f7b84b;
+  --c-green: #4ade80;
+  --c-danger: #ff6b81;
+  --c-shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
+  --c-skeleton-a: #212c45;
+  --c-skeleton-b: #2b3856;
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --c-background: #f4f7fb;
+  --c-surface: #ffffff;
+  --c-surface-2: #eef2f8;
+  --c-border: #e3e9f1;
+  --c-primary: #1677d6;
+  --c-text: #111c2d;
+  --c-muted: #5e6e82;
+  --c-on-accent: #ffffff;
+  --c-mint: #0e8f82;
+  --c-lilac: #b545c4;
+  --c-violet: #6a4fe8;
+  --c-amber: #b7791f;
+  --c-green: #0b8a5f;
+  --c-danger: #d93b5e;
+  --c-shadow-card: 0 1px 4px rgb(133 146 173 / 0.2);
+  --c-skeleton-a: #eef2f8;
+  --c-skeleton-b: #e2e8f1;
+  color-scheme: light;
 }
 
 html,
@@ -25,7 +69,6 @@ body {
   background: var(--color-background);
   color: var(--color-text);
   font-family: var(--font-sans);
-  color-scheme: dark;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -83,11 +126,11 @@ body {
 }
 .lift:hover {
   transform: translateY(-2px);
-  box-shadow: 0 10px 24px rgb(0 0 0 / 0.3);
+  box-shadow: 0 10px 24px rgb(15 23 42 / 0.12);
 }
 .skeleton {
   border-radius: 12px;
-  background: linear-gradient(90deg, #2b2c2c 25%, #353636 37%, #2b2c2c 63%);
+  background: linear-gradient(90deg, var(--c-skeleton-a) 25%, var(--c-skeleton-b) 37%, var(--c-skeleton-a) 63%);
   background-size: 400% 100%;
   animation: shimmer 1.4s ease infinite;
 }

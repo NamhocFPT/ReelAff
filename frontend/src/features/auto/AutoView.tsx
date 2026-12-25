@@ -261,13 +261,13 @@ function StartForm({ productId, onStarted }: { productId?: number; onStarted: (r
               <span className="text-xs text-muted">Kiểm tra nội dung chi tiết từ tiêu đề trước khi dựng video.</span>
             </div>
             {preview && (
-              <div className="space-y-2 rounded-2xl border border-surface-2 bg-surface-2/50 p-3 text-sm">
+              <div className="space-y-2 rounded-2xl border border-border bg-surface-2/50 p-3 text-sm">
                 <AiSourceBanner source={preview.source} error={preview.ai_error} />
                 {preview.variants[0] && (
                   <>
                     <p className="whitespace-pre-line leading-relaxed">{preview.variants[0].script}</p>
                     {preview.variants[0].caption && (
-                      <p className="border-t border-surface-2 pt-2 text-xs text-muted">
+                      <p className="border-t border-border pt-2 text-xs text-muted">
                         Caption: {preview.variants[0].caption} {preview.variants[0].hashtags.join(" ")}
                       </p>
                     )}

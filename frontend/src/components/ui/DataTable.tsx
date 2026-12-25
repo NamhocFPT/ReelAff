@@ -23,7 +23,7 @@ export function DataTable<T>({
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-surface-2 text-left text-xs text-muted">
+          <tr className="border-b border-border text-left text-xs text-muted">
             {columns.map((c) => (
               <th key={c.key} className={`px-3 py-3 font-medium ${c.align === "right" ? "text-right" : ""}`}>
                 {c.header}
@@ -33,7 +33,7 @@ export function DataTable<T>({
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={rowKey(row)} className="border-b border-surface-2/80 transition-colors last:border-0 hover:bg-surface-2/45">
+            <tr key={rowKey(row)} className="border-b border-border transition-colors last:border-0 hover:bg-surface-2/45">
               {columns.map((c) => (
                 <td key={c.key} className={`px-3 py-3.5 ${c.align === "right" ? "text-right tabular-nums" : ""}`}>
                   {c.render(row)}

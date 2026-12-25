@@ -89,7 +89,7 @@ export function ProductsView() {
             ))}
           </select>
           <label className="flex cursor-pointer items-center gap-2 rounded-full bg-surface-2 px-4 py-3 text-sm">
-            <input type="checkbox" name="top" defaultChecked={query.top} className="accent-[#fad85d]" />
+            <input type="checkbox" name="top" defaultChecked={query.top} className="accent-[var(--c-primary)]" />
             <Flame size={16} className="text-amber" /> Top bán chạy
           </label>
           <button
