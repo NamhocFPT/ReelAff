@@ -43,7 +43,16 @@
 `2026-12-25-ui-{dark,light}-{videos,queue,auto,settings}-1366.png`, `2026-12-25-ui-light-login-1366.png`,
 `2026-12-25-ui-before-videos-1366.png`. Không tràn ngang ở cả 4 cỡ.
 
+## Bổ sung cùng ngày
+
+- Tên linh vật: prompt ghi rõ tên linh vật / người dẫn (từ hồ sơ kênh hoặc nhân vật của chuỗi) và tên Fanpage;
+  `fix_names` sửa sau khi AI viết (vd. "Vẹt Vàng" → "Vẹt", "Theo dõi Vẹt Vàng" → "Theo dõi Vẹt Biết Hết") cho mở đầu,
+  ý chính, ví dụ, mẹo, lời đọc theo cảnh và caption. Test: `test_fix_names_*`, `test_ai_main_prompt_names_host_*`.
+- Rà giao diện sáng: quét tương phản tự động 13 trang (trình chỉnh sửa, phân cảnh, tổng quan, hàng đợi, tự động, cài đặt,
+  nhân vật, sản phẩm, báo cáo, ý tưởng, video tự do, thư viện, hướng dẫn) ở cả 2 giao diện. Làm đậm màu chữ nhấn ở giao
+  diện sáng, đổi thẻ hoa hồng ở Báo cáo sang kiểu thẻ chung, sửa chữ phụ mục cài đặt đang chọn. Kết quả: 0 chỗ dưới 4.5:1.
+- Backend 228 passed.
+
 ## Vấn đề còn mở
 
-- Caption của Gemini có lúc tự đặt tên linh vật khác ("Vẹt Vàng") — nên ép tên linh vật trong bước hậu kiểm.
-- Trình chỉnh sửa video chưa rà kỹ ở giao diện sáng.
+- Hộp thoại ít dùng chưa quét tương phản tự động.

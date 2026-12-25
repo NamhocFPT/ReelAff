@@ -18,15 +18,18 @@ import { useApi } from "@/lib/useApi";
 
 function TierCard({ title, hint, totals, tone }: { title: string; hint: string; totals: Totals; tone: string }) {
   return (
-    <div className={`lift rounded-[24px] p-6 text-on-accent ${tone}`}>
-      <p className="text-sm font-medium">{title}</p>
+    <div className="lift rounded-[24px] border border-border bg-surface p-6 shadow-[var(--shadow-card)]">
+      <p className="flex items-center gap-2 text-sm font-medium text-muted">
+        <span aria-hidden className={`size-2.5 rounded-full ${tone}`} />
+        {title}
+      </p>
       <p className="mt-3 text-3xl font-bold tabular-nums">
         <CountUp value={totals.commission} format={formatVnd} />
       </p>
-      <p className="mt-1 text-xs opacity-75">
+      <p className="mt-1 text-xs text-muted">
         {formatNumber(totals.orders)} đơn · doanh số {formatVnd(totals.amount)}
       </p>
-      <p className="mt-3 text-xs opacity-75">{hint}</p>
+      <p className="mt-3 text-xs text-muted">{hint}</p>
     </div>
   );
 }

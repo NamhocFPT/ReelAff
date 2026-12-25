@@ -32,16 +32,16 @@ export const palette = {
     surface: "#FFFFFF",
     surface2: "#EEF2F8",
     border: "#E3E9F1",
-    primary: "#1677D6", // chữ trắng trên nền này đạt 4.5:1
+    primary: "#0F63B5", // chữ trắng ≥ 4.5:1; chữ màu trên nền nhạt /15 ≥ 4.5:1
     text: "#111C2D",
     textMuted: "#5E6E82",
     onAccent: "#FFFFFF",
-    mint: "#0E8F82",
-    lilac: "#B545C4",
-    violet: "#6A4FE8",
-    amber: "#B7791F",
-    green: "#0B8A5F",
-    danger: "#D93B5E",
+    mint: "#08665C",
+    lilac: "#9230A6",
+    violet: "#5638D4",
+    amber: "#7A4F00",
+    green: "#06724D",
+    danger: "#B92849",
   },
 } as const;
 

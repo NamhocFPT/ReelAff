@@ -475,7 +475,7 @@ function SettingsBody() {
               >
                 <span>
                   {t.label}
-                  <span className={`hidden text-xs font-normal md:block ${tab === t.key ? "text-on-accent/70" : "text-muted"}`}>{t.hint}</span>
+                  <span className={`hidden text-xs font-normal md:block ${tab === t.key ? "text-on-accent/90" : "text-muted"}`}>{t.hint}</span>
                 </span>
                 {dirtyTabs.has(t.key) && (
                   <span className="size-2 shrink-0 rounded-full bg-amber" title="Có thay đổi chưa lưu">

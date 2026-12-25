@@ -23,7 +23,7 @@ function ConnectBanner({ connections }: { connections: DashboardData["connection
   ].filter(Boolean) as { icon: typeof Store; text: string }[];
   if (!missing.length) return null;
   return (
-    <div className="animate-fade-up flex flex-wrap items-center justify-between gap-4 rounded-[24px] border border-primary/30 bg-primary/8 p-5">
+    <div className="animate-fade-up flex flex-wrap items-center justify-between gap-4 rounded-[24px] border border-primary/30 bg-primary/5 p-5">
       <div className="space-y-1 text-sm">
         <p className="font-semibold text-primary">Chưa kết nối đủ tài khoản</p>
         {missing.map(({ icon: Icon, text }) => (

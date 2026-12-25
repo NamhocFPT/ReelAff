@@ -33,17 +33,17 @@ Hai nơi phải khớp. Component không được hard-code màu mới (trừ l�
 | surface | #172036 | #FFFFFF | thẻ, thanh bên |
 | surface-2 | #212C45 | #EEF2F8 | ô nhập, nút phụ, hàng nhấn |
 | border | #26324D | #E3E9F1 | viền thẻ, bảng |
-| primary | #4DB5FF | #1677D6 | nút chính, mục menu đang chọn, đường biểu đồ chính |
+| primary | #4DB5FF | #0F63B5 | nút chính, mục menu đang chọn, đường biểu đồ chính |
 | on-accent | #06121F | #FFFFFF | chữ trên nền primary (≥ 4.5:1) |
 | text | #E8EEF7 | #111C2D | chữ |
 | muted | #96A3BA | #5E6E82 | chữ phụ (≥ 4.5:1 trên surface) |
-| violet | #9B8AFB | #6A4FE8 | đường biểu đồ phụ, "Đang dựng" |
-| mint | #2DD4BF | #0E8F82 | "Đã duyệt", KPI hoa hồng |
-| amber | #F7B84B | #B7791F | "Chờ duyệt" |
-| green | #4ADE80 | #0B8A5F | "Đã đăng", xu hướng tăng |
-| danger | #FF6B81 | #D93B5E | lỗi, xu hướng giảm |
+| violet | #9B8AFB | #5638D4 | đường biểu đồ phụ, "Đang dựng" |
+| mint | #2DD4BF | #08665C | "Đã duyệt", KPI hoa hồng |
+| amber | #F7B84B | #7A4F00 | "Chờ duyệt" |
+| green | #4ADE80 | #06724D | "Đã đăng", xu hướng tăng |
+| danger | #FF6B81 | #B92849 | lỗi, xu hướng giảm |
 
-Ô icon và viên trạng thái dùng màu nhạt `bg-<màu>/15` + chữ cùng màu.
+Ô icon và viên trạng thái dùng màu nhạt `bg-<màu>/15` + chữ cùng màu. Màu chữ ở giao diện sáng được làm đậm để chữ trên nền nhạt /15 vẫn ≥ 4.5:1 (đã quét tự động 13 trang, cả 2 giao diện, 2026-12-25).
 
 ## Chữ
 
@@ -65,5 +65,5 @@ tiêu đề thẻ 18px (600), số KPI 28px (700), chữ thường 14px, chữ p
 
 ## Còn cần kiểm lại
 
-- Trình chỉnh sửa video và các hộp thoại ít dùng mới rà bằng mắt ở giao diện tối; nên rà thêm ở giao diện sáng.
+- Hộp thoại ít dùng (xác nhận xoá, chọn cảnh nền) chưa quét tương phản tự động.
 - Icon dùng lucide-react.
