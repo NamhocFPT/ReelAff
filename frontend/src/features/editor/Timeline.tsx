@@ -69,7 +69,7 @@ export function Timeline({
         </span>
         <span>Kéo thả để đổi thứ tự cảnh</span>
       </div>
-      <div className="overflow-x-auto pb-2">
+      <div data-allow-hscroll className="overflow-x-auto pb-2">
         <div className="relative" style={{ width: Math.max(total * PX, 320) }}>
           <div role="slider" aria-label="Tua video" aria-valuemin={0} aria-valuemax={Math.round(total)} aria-valuenow={Math.round(t)} tabIndex={-1} onClick={seek} className="relative h-5 cursor-pointer border-b border-border">
             {Array.from({ length: Math.floor(total) + 1 }, (_, s) => (

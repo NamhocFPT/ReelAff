@@ -20,7 +20,7 @@ export function DataTable<T>({
 }) {
   if (rows.length === 0) return <p className="py-8 text-center text-sm text-muted">{empty}</p>;
   return (
-    <div className="overflow-x-auto">
+    <div data-allow-hscroll className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-border text-left text-xs text-muted">

@@ -79,7 +79,7 @@ export function Stepper({ steps, sticky = true }: { steps: WorkflowStep[]; stick
   return (
     <nav
       aria-label="Tiến trình video"
-      className={`${sticky ? "z-10 md:sticky md:top-[76px]" : ""} rounded-[24px] border border-border bg-surface/95 p-4 shadow-lg shadow-black/10 backdrop-blur`}
+      className={`@container ${sticky ? "z-10 md:sticky md:top-[76px]" : ""} rounded-[24px] border border-border bg-surface/95 p-4 shadow-lg shadow-black/10 backdrop-blur`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3">
         <p className="whitespace-nowrap text-sm font-semibold">
@@ -94,11 +94,11 @@ export function Stepper({ steps, sticky = true }: { steps: WorkflowStep[]; stick
           </Link>
         )}
       </div>
-      <ol ref={listRef} className="flex gap-1 overflow-x-auto pb-1 [scrollbar-width:thin]">
+      <ol ref={listRef} data-allow-hscroll className="flex gap-0.5 overflow-x-auto pb-1 [scrollbar-width:thin] @2xl:overflow-visible">
         {steps.map((s, i) => {
           const isSel = s.key === selected?.key;
           return (
-            <li key={s.key} className="min-w-[96px] flex-1">
+            <li key={s.key} className="min-w-[84px] flex-1 @2xl:min-w-0">
               <button
                 type="button"
                 onClick={() => setOpenKey(s.key)}
@@ -116,8 +116,8 @@ export function Stepper({ steps, sticky = true }: { steps: WorkflowStep[]; stick
                   </span>
                   <span className={`h-0.5 flex-1 ${i === steps.length - 1 ? "opacity-0" : s.state === "done" ? "bg-green" : "bg-surface-2"}`} />
                 </span>
-                <span className={`text-xs font-medium leading-tight ${s.state === "locked" ? "text-muted" : ""}`}>{s.label}</span>
-                <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${WHO[s.who].cls}`}>{WHO[s.who].label}</span>
+                <span className={`text-[11px] font-medium leading-tight @4xl:text-xs ${s.state === "locked" ? "text-muted" : ""}`}>{s.label}</span>
+                <span className={`hidden rounded-full px-2 py-0.5 text-[10px] font-semibold leading-tight @4xl:inline-block ${WHO[s.who].cls}`}>{WHO[s.who].label}</span>
               </button>
             </li>
           );

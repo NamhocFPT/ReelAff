@@ -19,8 +19,8 @@ const shared = {
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  // Nút dev của Next để góc phải, không đè lên thanh bên.
-  devIndicators: { position: "bottom-right" },
+  // Tắt bong bóng "N" của Next khi chạy dev: nó đè lên nút/nội dung góc phải dưới.
+  devIndicators: false,
   outputFileTracingRoot: ROOT,
   turbopack: { root: ROOT, resolveAlias: shared },
   async rewrites() {

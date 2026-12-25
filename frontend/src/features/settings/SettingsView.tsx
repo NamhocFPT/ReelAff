@@ -459,7 +459,7 @@ function SettingsBody() {
       <div className="grid gap-6 md:grid-cols-[220px_1fr]">
         <aside className="min-w-0 space-y-3 md:sticky md:top-[88px] md:self-start">
           <SettingsSearch onPick={pickSection} />
-          <div role="tablist" aria-label="Nhóm cài đặt" aria-orientation="vertical" className="flex gap-1 overflow-x-auto pb-1 md:flex-col md:overflow-visible">
+          <div role="tablist" aria-label="Nhóm cài đặt" aria-orientation="vertical" data-allow-hscroll className="flex gap-1 overflow-x-auto pb-1 md:flex-col md:overflow-visible">
             {TABS.map((t) => (
               <button
                 key={t.key}

@@ -376,7 +376,7 @@ export function CharacterStudio() {
 
   return (
     <div className="space-y-6">
-      <section aria-label="Danh sách nhân vật" className="flex gap-3 overflow-x-auto pb-2">
+      <section aria-label="Danh sách nhân vật" className="flex flex-wrap gap-3 pb-2">
         {data.characters.map((c) => (
           <button
             key={c.id}

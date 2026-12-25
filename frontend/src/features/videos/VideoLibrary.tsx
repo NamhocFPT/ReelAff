@@ -210,7 +210,7 @@ export function VideoLibrary({ load = api.videos, initialTab = "all" }: { load?:
         </div>
       </div>
 
-      <div role="tablist" aria-label="Lọc theo trạng thái" className="flex gap-1 overflow-x-auto rounded-full bg-surface p-1">
+      <div role="tablist" aria-label="Lọc theo trạng thái" className="flex flex-wrap gap-1 rounded-[22px] bg-surface p-1">
         {TABS.map((t) => (
           <button
             key={t.key}

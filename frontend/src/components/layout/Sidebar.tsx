@@ -2,6 +2,7 @@
 
 import {
   BarChart3,
+  BookOpenCheck,
   CalendarClock,
   ChevronsLeft,
   ChevronsRight,
@@ -46,6 +47,7 @@ export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
       { href: "/auto", label: "Tự động tạo video", icon: Wand2 },
       { href: "/videos/free", label: "Video tự do", icon: Sparkles },
       { href: "/ideas", label: "Ý tưởng", icon: Lightbulb },
+      { href: "/references", label: "Học từ video mẫu", icon: BookOpenCheck },
     ],
   },
   {
@@ -139,7 +141,7 @@ function NavLink({ item, expanded, worst, onNavigate }: { item: NavItem; expande
       title={expanded ? undefined : item.label}
       aria-current={active ? "page" : undefined}
       onClick={onNavigate}
-      className={`group relative flex h-10 shrink-0 items-center rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 ${
+      className={`group relative flex h-9 shrink-0 items-center [@media(max-height:760px)]:h-8 [@media(min-height:860px)]:h-10 rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 ${
         expanded ? "w-full gap-3 px-4" : "w-11 justify-center"
       } ${active ? "bg-primary/12 font-semibold text-primary" : "text-muted hover:bg-surface-2 hover:text-text"}`}
     >
@@ -178,14 +180,14 @@ function NavList({ expanded, onNavigate }: { expanded: boolean; onNavigate?: () 
           {expanded && <span className="whitespace-nowrap">Tạo video mới</span>}
         </Link>
       </div>
-      <nav aria-label="Điều hướng chính" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden px-3 pb-2 [scrollbar-width:thin]">
+      <nav aria-label="Điều hướng chính" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden px-3 pb-2 [scrollbar-width:thin]">
         {NAV_GROUPS.map((g) => (
-          <div key={g.label ?? "main"} role="group" aria-label={g.label ?? "Chung"} className={`flex flex-col gap-1 ${expanded ? "" : "items-center"}`}>
+          <div key={g.label ?? "main"} role="group" aria-label={g.label ?? "Chung"} className={`flex flex-col gap-0.5 ${expanded ? "" : "items-center"}`}>
             {g.label &&
               (expanded ? (
-                <p className="whitespace-nowrap px-4 pb-1 pt-4 text-[13px] font-semibold text-text">{g.label}</p>
+                <p className="whitespace-nowrap px-4 pb-0.5 pt-2.5 text-[13px] font-semibold text-text [@media(max-height:760px)]:pt-1.5 [@media(max-height:760px)]:text-xs [@media(min-height:860px)]:pb-1 [@media(min-height:860px)]:pt-4">{g.label}</p>
               ) : (
-                <span aria-hidden className="mx-auto my-2 h-px w-8 bg-border" />
+                <span aria-hidden className="mx-auto my-1.5 h-px w-8 bg-border [@media(max-height:760px)]:my-1" />
               ))}
             {g.items.map((item) => (
               <NavLink key={item.href} item={item} expanded={expanded} onNavigate={onNavigate} />
@@ -193,7 +195,7 @@ function NavList({ expanded, onNavigate }: { expanded: boolean; onNavigate?: () 
           </div>
         ))}
       </nav>
-      <div className={`flex shrink-0 flex-col gap-1 border-t border-border px-3 pt-3 ${expanded ? "" : "items-center"}`}>
+      <div className={`flex shrink-0 flex-col gap-0.5 border-t border-border px-3 pt-2 ${expanded ? "" : "items-center"}`}>
         <NavLink item={GUIDE_ITEM} expanded={expanded} onNavigate={onNavigate} />
         <NavLink item={SETTINGS_ITEM} expanded={expanded} worst={worst} onNavigate={onNavigate} />
       </div>
@@ -203,7 +205,7 @@ function NavList({ expanded, onNavigate }: { expanded: boolean; onNavigate?: () 
 
 function Logo({ expanded, onNavigate }: { expanded: boolean; onNavigate?: () => void }) {
   return (
-    <Link href="/" aria-label="ReelAff" onClick={onNavigate} className={`flex shrink-0 items-center gap-3 ${expanded ? "" : "justify-center"}`}>
+    <Link href="/" aria-label="ReelAff" onClick={onNavigate} className={`flex shrink-0 items-center gap-3 ${expanded ? "w-fit" : "mx-auto w-fit"}`}>
       <BrandMark size={40} />
       {expanded && (
         <span className="leading-tight">
@@ -224,7 +226,7 @@ export function Sidebar() {
   return (
     <aside
       data-expanded={expanded}
-      className={`sticky top-0 z-30 hidden h-screen shrink-0 flex-col gap-5 border-r border-border bg-surface py-5 shadow-[var(--shadow-card)] transition-[width] duration-300 md:flex ${
+      className={`sticky top-0 z-30 hidden h-screen shrink-0 flex-col gap-3 border-r border-border bg-surface py-4 [@media(max-height:760px)]:gap-2 [@media(max-height:760px)]:py-3 shadow-[var(--shadow-card)] transition-[width] duration-300 md:flex [@media(min-height:860px)]:gap-5 [@media(min-height:860px)]:py-5 ${
         expanded ? "w-[264px]" : "w-[88px]"
       }`}
     >
@@ -232,20 +234,16 @@ export function Sidebar() {
         <Logo expanded={expanded} />
       </div>
       <NavList expanded={expanded} />
-      <div className={`shrink-0 px-3 ${expanded ? "" : "flex justify-center"}`}>
-        <button
-          type="button"
-          onClick={() => setSidebarExpanded(!expanded)}
-          aria-label={expanded ? "Thu gọn menu" : "Mở rộng menu"}
-          title={expanded ? "Thu gọn menu" : "Mở rộng menu"}
-          className={`flex h-9 cursor-pointer items-center rounded-full text-muted transition hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 ${
-            expanded ? "w-full gap-3 whitespace-nowrap px-3 text-sm" : "w-11 justify-center"
-          }`}
-        >
-          {expanded ? <ChevronsLeft size={18} /> : <ChevronsRight size={18} />}
-          {expanded && "Thu gọn"}
-        </button>
-      </div>
+      {/* Nút thu gọn/mở rộng nằm trên mép thanh bên: không chiếm chỗ của menu. */}
+      <button
+        type="button"
+        onClick={() => setSidebarExpanded(!expanded)}
+        aria-label={expanded ? "Thu gọn menu" : "Mở rộng menu"}
+        title={expanded ? "Thu gọn menu" : "Mở rộng menu"}
+        className="absolute -right-3.5 top-[30px] flex size-7 cursor-pointer items-center justify-center rounded-full border border-border bg-surface text-muted shadow-sm transition hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
+      >
+        {expanded ? <ChevronsLeft size={15} /> : <ChevronsRight size={15} />}
+      </button>
     </aside>
   );
 }
