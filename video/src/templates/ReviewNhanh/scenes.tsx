@@ -89,7 +89,7 @@ export const Background: React.FC<{ scene: TimedScene; accent: string; color?: s
         <Loop durationInFrames={clipFrames}>
           {/* Html5Video (không dùng OffthreadVideo): không cần máy chủ proxy localhost của Remotion,
               vốn lỗi ECONNREFUSED trên Windows có IPv6; chạy được với data URL. */}
-          <Html5Video src={resolveSrc(bg.src)} muted style={{ width: "100%", height: "100%", objectFit: "cover", filter: "blur(12px) saturate(1.1)", transform: "scale(1.12)" }} />
+          <Html5Video src={resolveSrc(bg.src)} muted style={{ width: "100%", height: "100%", objectFit: "cover", filter: bg.blurred ? "saturate(1.1)" : "blur(12px) saturate(1.1)", transform: "scale(1.12)" }} />
         </Loop>
         {veil}
       </AbsoluteFill>

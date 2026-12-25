@@ -550,3 +550,83 @@ def test_remotion_retries_on_another_port_when_page_not_responding(tmp_path, mon
     with pytest.raises(pipeline.RemotionError, match="sau 2 lần thử"):
         cli.render({"scenes": []}, tmp_path / "out.mp4", tmp_path)
     assert len(calls) == 2
+
+
+def test_prepare_backgrounds_shrinks_and_trims(tmp_path, monkeypatch):
+    from reelaff.storyboard import pipeline
+
+    (tmp_path / "bg.mp4").write_bytes(b"x")
+    seen = {}
+
+    def fake(exe, src, out, seconds):
+        seen.update(src=src.name, seconds=seconds)
+        out.write_bytes(b"small")
+        return True
+
+    monkeypatch.setattr(pipeline, "_ffmpeg", lambda: "ffmpeg")
+    monkeypatch.setattr(pipeline, "_transcode_bg", fake)
+    props = {
+        "scenes": [
+            {"duration": 4, "background": {"src": "bg.mp4", "kind": "video", "duration": 59}},
+            {"duration": 3},
+        ]
+    }
+    out = pipeline.RemotionCli.prepare_backgrounds(props, tmp_path)["scenes"]
+    bg = out[0]["background"]
+    assert bg["src"].startswith("bgp-") and bg["blurred"] is True and bg["duration"] == 4.5
+    assert seen == {"src": "bg.mp4", "seconds": 4.5}
+    assert out[1] == {"duration": 3}
+
+    # Không có ffmpeg: giữ nguyên
+    monkeypatch.setattr(pipeline, "_ffmpeg", lambda: None)
+    assert pipeline.RemotionCli.prepare_backgrounds(props, tmp_path) == props
+
+
+def test_transcode_bg_real_ffmpeg(tmp_path):
+    import shutil
+    import subprocess
+
+    import pytest
+
+    from reelaff.storyboard.pipeline import _ffmpeg, _transcode_bg
+
+    exe = _ffmpeg()
+    if not exe or not shutil.which("ffprobe"):
+        pytest.skip("không có ffmpeg")
+    src = tmp_path / "src.mp4"
+    subprocess.run(
+        [
+            exe,
+            "-y",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=1280x720:rate=25",
+            "-t",
+            "3",
+            str(src),
+        ],
+        check=True,
+    )
+    out = tmp_path / "out.mp4"
+    assert _transcode_bg(exe, src, out, 1.5)
+    info = subprocess.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=width,height",
+            "-of",
+            "csv=p=0",
+            str(out),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    assert info == "854,480"

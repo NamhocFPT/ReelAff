@@ -115,6 +115,34 @@ def free_port() -> int:
         return sock.getsockname()[1]
 
 
+def _ffmpeg() -> str | None:
+    from reelaff.references.analysis import _bin
+
+    return _bin("ffmpeg")
+
+
+def _transcode_bg(exe: str, src: Path, out: Path, seconds: float) -> bool:
+    if not src.is_file():
+        return False
+    tmp = out.with_suffix(".part.mp4")
+    cmd = [
+        exe, "-y", "-v", "error", "-i", str(src), "-t", f"{seconds:.2f}", "-an",
+        "-vf", "scale='if(gt(iw,ih),-2,480)':'if(gt(iw,ih),480,-2)',boxblur=10:1,fps=30",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "30", "-g", "12",
+        "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(tmp),
+    ]  # fmt: skip
+    try:
+        res = subprocess.run(cmd, capture_output=True, timeout=180, check=False)  # noqa: S603
+    except (OSError, subprocess.TimeoutExpired):
+        tmp.unlink(missing_ok=True)
+        return False
+    if res.returncode != 0 or not tmp.exists() or tmp.stat().st_size == 0:
+        tmp.unlink(missing_ok=True)
+        return False
+    tmp.replace(out)
+    return True
+
+
 class RemotionCli:
     """Gọi Remotion CLI trong thư mục `video/` (đã `npm install`)."""
 
@@ -211,6 +239,34 @@ class RemotionCli:
         return {**props, "scenes": scenes}
 
     @staticmethod
+    def prepare_backgrounds(props: dict, public_dir: Path) -> dict:
+        """Thu nhỏ + làm mờ sẵn + cắt đúng độ dài video nền (ffmpeg, lưu sẵn để dùng lại).
+
+        Nền chỉ hiện mờ phía sau, nên 480p là đủ. Trình dựng phải tua video nền cho từng khung
+        hình: file nhỏ, khung khoá dày (-g 12) và không còn bộ lọc blur CSS làm việc dựng nhanh
+        hơn nhiều. Không có ffmpeg hoặc lỗi -> giữ file gốc.
+        """
+        exe = _ffmpeg()
+        if not exe:
+            return props
+        scenes = []
+        for sc in props.get("scenes", []):
+            bg = sc.get("background") or {}
+            src = bg.get("src") or ""
+            if bg.get("kind") == "video" and src and not src.startswith(("data:", "http")):
+                clip = float(bg.get("duration") or sc.get("duration") or 6)
+                length = round(min(clip, float(sc.get("duration") or clip) + 0.5), 2)
+                name = f"bgp-{Path(src).stem[-24:]}-{int(length * 100)}.mp4"
+                target = public_dir / name
+                if target.exists() or _transcode_bg(exe, public_dir / src, target, length):
+                    sc = {
+                        **sc,
+                        "background": {**bg, "src": name, "duration": length, "blurred": True},
+                    }
+            scenes.append(sc)
+        return {**props, "scenes": scenes}
+
+    @staticmethod
     def inline_audio(props: dict, public_dir: Path) -> dict:
         """Nhúng giọng đọc dạng data URL.
 
@@ -240,7 +296,7 @@ class RemotionCli:
         # Ảnh tĩnh không cần âm thanh
         props = {**props, "scenes": [{**sc, "audio": None} for sc in props.get("scenes", [])]}
         public_dir.mkdir(parents=True, exist_ok=True)
-        props = self.externalize_media(props, public_dir)
+        props = self.prepare_backgrounds(self.externalize_media(props, public_dir), public_dir)
         self._run(
             [
                 "still",
@@ -265,7 +321,9 @@ class RemotionCli:
                 str(out_path),
                 f"--public-dir={public_dir}",
             ],
-            self.externalize_media(self.inline_audio(props, public_dir), public_dir),
+            self.prepare_backgrounds(
+                self.externalize_media(self.inline_audio(props, public_dir), public_dir), public_dir
+            ),
         )
         return out_path
 

@@ -458,3 +458,21 @@ def test_worker_skips_without_session_background(session):
 
     assert background_props(None, Scene(video_id=1, narration="x", background_id=3), None) is None
     assert process_next  # import dùng trong drain
+
+
+def test_pexels_item_reports_downloaded_file_size_not_original():
+    from reelaff.stock.providers import PexelsClient
+
+    item = PexelsClient("k", httpx.Client())._video(
+        {
+            **PEXELS_VIDEO,
+            "width": 2160,
+            "height": 3840,
+            "video_files": [
+                *PEXELS_VIDEO["video_files"],
+                {"width": 2160, "height": 3840, "link": "https://videos.pexels.com/777-4k.mp4"},
+            ],
+        }
+    )
+    assert min(item.width, item.height) <= 1280
+    assert not item.download_url.endswith("4k.mp4")

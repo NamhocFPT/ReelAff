@@ -71,6 +71,8 @@ export const backgroundSchema = z.object({
   kind: z.enum(["video", "image"]),
   /** Thời lượng clip (giây) để lặp lại nếu ngắn hơn cảnh. */
   duration: z.number().positive().nullish(),
+  /** Máy chủ đã thu nhỏ + làm mờ sẵn (ffmpeg): bỏ bộ lọc blur CSS để dựng nhanh. */
+  blurred: z.boolean().nullish(),
 });
 
 export const mascotSchema = z.object({

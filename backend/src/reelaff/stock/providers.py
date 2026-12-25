@@ -122,8 +122,9 @@ class PexelsClient:
             str(v["id"]),
             "video",
             v.get("image") or "",
-            int(v.get("width") or 0),
-            int(v.get("height") or 0),
+            # kích thước của đúng file sẽ tải (≤720p), không phải bản gốc 4K
+            int(f.get("width") or v.get("width") or 0),
+            int(f.get("height") or v.get("height") or 0),
             float(v["duration"]) if v.get("duration") else None,
             user.get("name") or "",
             user.get("url") or "",

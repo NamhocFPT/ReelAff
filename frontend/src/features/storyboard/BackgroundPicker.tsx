@@ -166,6 +166,9 @@ export function BackgroundPicker({
                     <img src={it.thumb} alt="" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-105" />
                     {it.duration ? <span className="absolute right-1 top-1 rounded bg-black/60 px-1 text-[10px] text-white">{Math.round(it.duration)}s</span> : null}
                     {!it.portrait && <span className="absolute left-1 top-1 rounded bg-black/60 px-1 text-[10px] text-white">ngang</span>}
+                    {it.kind === "video" && Math.min(it.width, it.height) > 0 ? (
+                      <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1 text-[10px] text-white">{Math.min(it.width, it.height)}p</span>
+                    ) : null}
                     <span className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-1 py-0.5 text-[10px] text-white">{it.author || NAME[it.provider]}</span>
                     {busy === it.id && (
                       <span className="absolute inset-0 grid place-items-center bg-black/50">
