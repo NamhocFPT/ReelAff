@@ -122,7 +122,9 @@ def summary(
         "daily": _daily(prov, _tz(c), min(days, 31)),
         "by_sub_id": by_sub_id(prov),
         "by_status": by_status(prov),
-        "video_status": video_status_counts(session, user_videos(session, user)),
+        "video_status": video_status_counts(
+            session, user_videos(session, user, include_deleted=True)
+        ),
     }
 
 
@@ -150,7 +152,7 @@ def dashboard(
     since30 = datetime.now(UTC) - timedelta(days=30)
     prov30 = [r for r in prov_all if r.purchase_time and aware(r.purchase_time) >= since30]
     valid = conversions(session, user.id, ConversionKind.VALIDATED)
-    videos = user_videos(session, user)
+    videos = user_videos(session, user, include_deleted=True)
     t30 = totals(prov30)
     since60 = since30 - timedelta(days=30)
     prev30 = [

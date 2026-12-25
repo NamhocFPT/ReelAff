@@ -7,6 +7,7 @@ import {
   Clapperboard,
   Copy,
   Download,
+  CheckSquare,
   ListChecks,
   Play,
   Scissors,
@@ -35,21 +36,29 @@ import { applyFilter, EMPTY_FILTER, formatDuration, tabCounts, TABS, type Librar
 const pill = "inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs font-medium transition hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 disabled:opacity-50";
 const field = "rounded-full border border-border bg-surface-2 px-3.5 py-2 text-sm outline-none transition focus-visible:border-primary/70 focus-visible:ring-2 focus-visible:ring-primary/20";
 
+const isPublished = (v: Video) => v.status === "published" || !!v.published_at;
+
 function VideoCard({
   v,
   onPlay,
   onAction,
+  selecting = false,
+  selected = false,
+  onToggle,
 }: {
   v: Video;
   onPlay: () => void;
   onAction: (kind: "duplicate" | "archive" | "unarchive" | "delete") => void;
+  selecting?: boolean;
+  selected?: boolean;
+  onToggle?: () => void;
 }) {
-  const published = v.status === "published" || !!v.published_at;
+  const published = isPublished(v);
   const p = v.progress;
   const pct = p ? Math.round((p.done / p.total) * 100) : 0;
   const kind = v.kind ?? (v.product_id ? "product" : "free");
   return (
-    <li className="flex flex-col overflow-hidden rounded-[24px] border border-border bg-surface shadow-[var(--shadow-card)] transition-colors hover:border-primary/40" data-testid={`video-${v.id}`}>
+    <li className={`flex flex-col overflow-hidden rounded-[24px] border bg-surface shadow-[var(--shadow-card)] transition-colors hover:border-primary/40 ${selected ? "border-primary ring-2 ring-primary/40" : "border-border"}`} data-testid={`video-${v.id}`}>
       <div className="relative aspect-[16/10] bg-surface-2">
         {v.thumb_url ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -68,6 +77,11 @@ function VideoCard({
           >
             <Play size={36} fill="currentColor" />
           </button>
+        )}
+        {selecting && (
+          <label className="absolute inset-0 z-10 flex cursor-pointer items-start justify-end bg-black/10 p-2">
+            <input type="checkbox" checked={selected} onChange={onToggle} aria-label={`Chọn ${v.title}`} className="size-5 accent-[var(--color-primary)]" />
+          </label>
         )}
         <span className="absolute bottom-2 right-2 rounded-full bg-black/75 px-2.5 py-0.5 text-xs tabular-nums text-white">{formatDuration(v.duration)}</span>
         <span className={`absolute left-2 top-2 rounded-full px-2.5 py-0.5 text-xs font-semibold ${kind === "product" ? "bg-primary text-on-accent" : "bg-lilac text-background"}`}>
@@ -135,11 +149,15 @@ function VideoCard({
                   <Archive size={14} />
                 </button>
               )}
-              {!published && (
-                <button type="button" className={`${cardIconBtn} text-danger`} onClick={() => onAction("delete")} aria-label={`Xoá ${v.title}`} title="Xoá hẳn">
-                  <Trash2 size={14} />
-                </button>
-              )}
+              <button
+                type="button"
+                className={`${cardIconBtn} text-danger`}
+                onClick={() => onAction("delete")}
+                aria-label={`Xoá ${v.title}`}
+                title={published ? "Xoá khỏi ReelAff (bài trên Facebook vẫn còn)" : "Xoá hẳn"}
+              >
+                <Trash2 size={14} />
+              </button>
             </>
           }
         />
@@ -156,6 +174,9 @@ export function VideoLibrary({ load = api.videos, initialTab = "all" }: { load?:
   const [playing, setPlaying] = useState<Video | null>(null);
   const [deleting, setDeleting] = useState<Video | null>(null);
   const [busy, setBusy] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [bulkOpen, setBulkOpen] = useState(false);
 
   const videos = useMemo(() => data ?? [], [data]);
   const counts = useMemo(() => tabCounts(videos), [videos]);
@@ -202,6 +223,46 @@ export function VideoLibrary({ load = api.videos, initialTab = "all" }: { load?:
     }
   }
 
+  const pickedVideos = videos.filter((v) => picked.has(v.id));
+  const pickedPublished = pickedVideos.filter(isPublished).length;
+  const toggle = (id: number) =>
+    setPicked((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const stopSelecting = () => {
+    setSelecting(false);
+    setPicked(new Set());
+  };
+
+  async function confirmBulk() {
+    setBusy(true);
+    try {
+      const res = await api.bulkDeleteVideos([...picked]);
+      const gone = new Set(res.deleted);
+      setData((list) => (list ?? []).filter((x) => !gone.has(x.id)));
+      if (res.failed.length === 0) {
+        toast({ kind: "success", title: `Đã xoá ${res.deleted.length} video` });
+        stopSelecting();
+      } else {
+        const names = new Map(videos.map((v) => [v.id, v.title]));
+        toast({
+          kind: "error",
+          title: `Đã xoá ${res.deleted.length}, còn ${res.failed.length} video không xoá được`,
+          body: res.failed.map((f) => `${names.get(f.id) ?? `#${f.id}`}: ${f.reason}`).join("\n"),
+        });
+        setPicked(new Set(res.failed.map((f) => f.id)));
+      }
+      setBulkOpen(false);
+    } catch (e) {
+      toast({ kind: "error", title: e instanceof ApiError ? e.message : "Không xoá được" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -209,6 +270,11 @@ export function VideoLibrary({ load = api.videos, initialTab = "all" }: { load?:
           <CalendarClock size={16} /> Hàng đợi đăng
         </Link>
         <div className="flex flex-wrap gap-2">
+          {videos.length > 0 && !selecting && (
+            <button type="button" onClick={() => setSelecting(true)} className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-surface-2 px-4 py-2 text-sm hover:brightness-125">
+              <CheckSquare size={16} /> Chọn nhiều
+            </button>
+          )}
           <Link href="/create" className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-primary px-4 py-2 text-sm font-semibold text-on-accent hover:brightness-95">
             <Plus size={16} /> Tạo video
           </Link>
@@ -279,6 +345,28 @@ export function VideoLibrary({ load = api.videos, initialTab = "all" }: { load?:
         )}
       </div>
 
+      {selecting && (
+        <div role="toolbar" aria-label="Chọn nhiều video" className="sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-[22px] border border-primary/40 bg-surface p-2 pl-4 shadow-[var(--shadow-card)]">
+          <span className="text-sm font-medium whitespace-nowrap">Đã chọn {picked.size}</span>
+          <button type="button" onClick={() => setPicked(new Set(shown.map((v) => v.id)))} className="text-sm whitespace-nowrap text-primary underline">
+            Chọn tất cả đang hiện ({shown.length})
+          </button>
+          {picked.size > 0 && (
+            <button type="button" onClick={() => setPicked(new Set())} className="text-sm whitespace-nowrap text-muted underline">
+              Bỏ chọn
+            </button>
+          )}
+          <div className="ml-auto flex gap-2">
+            <button type="button" disabled={picked.size === 0} onClick={() => setBulkOpen(true)} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-danger px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+              <Trash2 size={15} /> Xoá {picked.size || ""} video
+            </button>
+            <button type="button" onClick={stopSelecting} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-surface-2 px-4 py-2 text-sm">
+              <X size={15} /> Xong
+            </button>
+          </div>
+        </div>
+      )}
+
       {playing?.render_url && (
         <Card className="animate-pop">
           <div className="flex flex-wrap items-start gap-4">
@@ -316,14 +404,41 @@ export function VideoLibrary({ load = api.videos, initialTab = "all" }: { load?:
       ) : (
         <CardGrid label="Danh sách video">
           {shown.map((v) => (
-            <VideoCard key={v.id} v={v} onPlay={() => setPlaying(v)} onAction={(k) => void act(v, k)} />
+            <VideoCard key={v.id} v={v} onPlay={() => setPlaying(v)} onAction={(k) => void act(v, k)} selecting={selecting} selected={picked.has(v.id)} onToggle={() => toggle(v.id)} />
           ))}
         </CardGrid>
       )}
 
-      <ConfirmDialog open={!!deleting} title={`Xoá “${deleting?.title ?? ""}”?`} confirmLabel="Xoá hẳn" danger busy={busy} onConfirm={() => void confirmDelete()} onCancel={() => setDeleting(null)}>
-        <p>Video, các cảnh và file đã tạo sẽ bị xoá khỏi máy, không khôi phục được.</p>
-        <p>Muốn giữ lại để xem sau? Chọn Lưu trữ thay vì xoá.</p>
+      <ConfirmDialog
+        open={!!deleting}
+        title={`Xoá “${deleting?.title ?? ""}”?`}
+        confirmLabel={deleting && isPublished(deleting) ? "Xoá khỏi ReelAff" : "Xoá hẳn"}
+        danger
+        busy={busy}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setDeleting(null)}
+      >
+        {deleting && isPublished(deleting) ? (
+          <>
+            <p>Video này đã đăng lên Fanpage. Xoá ở đây chỉ gỡ khỏi ReelAff (các cảnh và file trên máy), <b>bài đăng trên Facebook vẫn còn</b>.</p>
+            <p>Muốn gỡ bài trên Facebook, hãy xoá trực tiếp trên Fanpage. Số liệu báo cáo của bài vẫn được giữ.</p>
+          </>
+        ) : (
+          <>
+            <p>Video, các cảnh và file đã tạo sẽ bị xoá khỏi máy, không khôi phục được.</p>
+            <p>Muốn giữ lại để xem sau? Chọn Lưu trữ thay vì xoá.</p>
+          </>
+        )}
+      </ConfirmDialog>
+
+      <ConfirmDialog open={bulkOpen} title={`Xoá ${picked.size} video?`} confirmLabel={`Xoá ${picked.size} video`} danger busy={busy} onConfirm={() => void confirmBulk()} onCancel={() => setBulkOpen(false)}>
+        <p>Các cảnh và file đã tạo của những video này sẽ bị xoá khỏi máy, không khôi phục được.</p>
+        {pickedPublished > 0 && (
+          <p>
+            Có {pickedPublished} video đã đăng: chỉ gỡ khỏi ReelAff, <b>bài trên Facebook vẫn còn</b>.
+          </p>
+        )}
+        <p>Video đang dựng hoặc đang tạo cảnh sẽ được bỏ qua và báo lý do.</p>
       </ConfirmDialog>
     </div>
   );

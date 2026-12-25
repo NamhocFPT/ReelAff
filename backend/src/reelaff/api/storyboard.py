@@ -193,7 +193,7 @@ def owned_video(session: Session, user: User, video_id: int) -> tuple[Video, Pro
     video = session.get(Video, video_id)
     product = session.get(Product, video.product_id) if video and video.product_id else None
     owner = product.user_id if product else (video.user_id if video else None)
-    if video is None or owner != user.id:
+    if video is None or owner != user.id or video.deleted_at is not None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy video")
     return video, product
 

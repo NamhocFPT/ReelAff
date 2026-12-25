@@ -21,13 +21,16 @@ def _product_names(session: Session, user: User) -> dict[int, str]:
     return {p.id: p.name for p in rows}
 
 
-def user_videos(session: Session, user: User) -> list[Video]:
+def user_videos(session: Session, user: User, include_deleted: bool = False) -> list[Video]:
+    """Video của tài khoản. Video đã xoá (chỉ còn bản ghi cho báo cáo) bị ẩn, trừ khi hỏi rõ."""
     stmt = (
         select(Video)
         .outerjoin(Product, Product.id == Video.product_id)
         .where(or_(Video.user_id == user.id, Product.user_id == user.id))
         .order_by(Video.id.desc())
     )
+    if not include_deleted:
+        stmt = stmt.where(Video.deleted_at == None)  # noqa: E711
     return list(session.exec(stmt).all())
 
 

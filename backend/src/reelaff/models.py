@@ -158,6 +158,8 @@ class Video(SQLModel, table=True):
     # Hàng đợi đăng + kho video
     approved_at: datetime | None = None
     archived: bool = Field(default=False, index=True)  # ẩn khỏi kho (không xoá bản ghi đã đăng)
+    # Đã xoá khỏi ReelAff nhưng từng đăng: giữ bản ghi cho báo cáo, ẩn ở mọi nơi khác
+    deleted_at: datetime | None = Field(default=None, index=True)
     parent_id: int | None = None  # nhân bản từ video nào
     publish_attempts: int = 0
     next_attempt_at: datetime | None = None

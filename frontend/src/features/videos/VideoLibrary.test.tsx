@@ -62,20 +62,45 @@ describe("VideoLibrary", () => {
     expect(screen.getByText("Không có video khớp")).toBeInTheDocument();
   });
 
-  it("video đã đăng không có nút xoá; xoá video khác phải xác nhận", async () => {
-    const f = routeFetch({ "DELETE /api/videos/1": { __status: 204, body: null } });
+  it("xoá video đã đăng: báo rõ chỉ gỡ khỏi ReelAff, bài Facebook vẫn còn", async () => {
+    const f = routeFetch({ "DELETE /api/videos/4": { __status: 204, body: null } });
     view();
     const published = within(await screen.findByTestId("video-4"));
-    expect(published.queryByRole("button", { name: /Xoá/ })).not.toBeInTheDocument();
-    expect(published.getByRole("button", { name: "Lưu trữ Đèn ngủ" })).toBeInTheDocument();
+    await userEvent.click(published.getByRole("button", { name: "Xoá Đèn ngủ" }));
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog).toHaveTextContent("bài đăng trên Facebook vẫn còn");
+    expect(f).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Xoá khỏi ReelAff" }));
+    await vi.waitFor(() => expect(screen.queryByTestId("video-4")).not.toBeInTheDocument());
+  });
 
-    await userEvent.click(screen.getByRole("button", { name: "Xoá Quạt mini cầm tay" }));
+  it("xoá video chưa đăng phải xác nhận", async () => {
+    const f = routeFetch({ "DELETE /api/videos/1": { __status: 204, body: null } });
+    view();
+    await userEvent.click(await screen.findByRole("button", { name: "Xoá Quạt mini cầm tay" }));
     const dialog = screen.getByRole("alertdialog");
     expect(dialog).toHaveTextContent("không khôi phục được");
     expect(f).not.toHaveBeenCalled();
     await userEvent.click(within(dialog).getByRole("button", { name: "Xoá hẳn" }));
     await vi.waitFor(() => expect(screen.queryByTestId("video-1")).not.toBeInTheDocument());
     expect(f.mock.calls[0][1]?.method).toBe("DELETE");
+  });
+
+  it("chọn nhiều rồi xoá, báo video nào không xoá được", async () => {
+    routeFetch({
+      "POST /api/videos/bulk-delete": { deleted: [1], failed: [{ id: 2, reason: "Video đang dựng. Đợi dựng xong (hoặc lỗi) rồi xoá." }] },
+    });
+    view();
+    await userEvent.click(await screen.findByRole("button", { name: "Chọn nhiều" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Chọn Quạt mini cầm tay" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Chọn Bình giữ nhiệt" }));
+    expect(screen.getByText("Đã chọn 2")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Xoá 2 video/ }));
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Xoá 2 video" }));
+    await vi.waitFor(() => expect(screen.queryByTestId("video-1")).not.toBeInTheDocument());
+    expect(screen.getByTestId("video-2")).toBeInTheDocument();
+    expect(await screen.findByText(/còn 1 video không xoá được/)).toBeInTheDocument();
+    expect(screen.getByText("Đã chọn 1")).toBeInTheDocument();
   });
 
   it("nhân bản và lưu trữ", async () => {

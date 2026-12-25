@@ -4,13 +4,16 @@ Luật cứng: chỉ đăng video NGƯỜI đã duyệt; tối đa 2–3 Reel/ng
 đầu tiên (caption không được chứa link); chưa kết nối Fanpage thì không đăng gì cả.
 """
 
+import json
 import re
 import shutil
 from datetime import datetime
+from pathlib import Path
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from reelaff.api.brand import get_kit
@@ -20,10 +23,13 @@ from reelaff.api.ideas import compose_post
 from reelaff.api.storyboard import owned_video
 from reelaff.freeform import has_affiliate
 from reelaff.models import (
+    AutoRun,
     BrandKit,
     Integration,
     IntegrationProvider,
     Job,
+    JobStatus,
+    Reference,
     Scene,
     SceneStatus,
     User,
@@ -78,7 +84,7 @@ def _policy(kit: BrandKit) -> SchedulePolicy:
 
 def _taken(session: Session, user: User, exclude: int | None = None) -> list[datetime]:
     out = []
-    for v in user_videos(session, user):
+    for v in user_videos(session, user, include_deleted=True):  # bài đã đăng vẫn tính giới hạn/ngày
         if v.id == exclude or v.status not in TAKEN:
             continue
         t = v.published_at if v.status == VideoStatus.PUBLISHED else v.scheduled_at
@@ -291,6 +297,63 @@ def unarchive(
     return _set_archived(session, user, video_id, False)
 
 
+def remove_video(session: Session, video: Video, media_root: Path | None) -> str:
+    """Xoá video khỏi ReelAff trong một giao dịch. Trả "deleted" hoặc "hidden".
+
+    - Đang dựng / đang tạo cảnh: từ chối (lỗi rõ ràng) để không cắt ngang tác vụ.
+    - Đang chờ đăng theo lịch: huỷ lịch rồi xoá.
+    - Đã đăng lên Fanpage: KHÔNG xoá bài trên Facebook; xoá cảnh + file trên máy, giữ bản ghi
+      (ẩn khỏi mọi danh sách) để báo cáo và giới hạn bài/ngày vẫn đúng.
+    - Còn lại: xoá hẳn bản ghi.
+    """
+    if video.status == VideoStatus.RENDERING:
+        raise _bad("Video đang dựng. Đợi dựng xong (hoặc lỗi) rồi xoá.")
+    scenes = ordered_scenes(session, video.id)
+    if any(
+        s.status not in (SceneStatus.DRAFT, SceneStatus.DONE, SceneStatus.FAILED) for s in scenes
+    ):
+        raise _bad("Có cảnh đang được tạo giọng / ảnh. Đợi xong rồi xoá.")
+    scene_ids = {s.id for s in scenes}
+    for j in session.exec(select(Job)).all():
+        try:
+            payload = json.loads(j.payload_json or "{}")
+        except ValueError:
+            payload = {}
+        if payload.get("video_id") == video.id or payload.get("scene_id") in scene_ids:
+            if j.status == JobStatus.RUNNING:
+                raise _bad("Video đang có tác vụ chạy. Đợi xong rồi xoá.")
+            session.delete(j)
+    for s in scenes:
+        session.delete(s)
+    # Bản ghi khác trỏ tới video: giữ bản ghi, bỏ liên kết
+    for run in session.exec(select(AutoRun).where(AutoRun.video_id == video.id)).all():
+        run.video_id = None
+        session.add(run)
+    for ref in session.exec(select(Reference).where(Reference.video_id == video.id)).all():
+        ref.video_id = None
+        session.add(ref)
+    for child in session.exec(select(Video).where(Video.parent_id == video.id)).all():
+        child.parent_id = None
+        session.add(child)
+    published = video.status == VideoStatus.PUBLISHED or bool(
+        video.published_at or video.fb_video_id
+    )
+    if published:
+        video.deleted_at = utcnow()
+        video.archived = True
+        video.render_path = None
+        video.scheduled_at = None if video.status != VideoStatus.PUBLISHED else video.scheduled_at
+        session.add(video)
+        result = "hidden"
+    else:
+        session.delete(video)
+        result = "deleted"
+    session.flush()
+    if media_root is not None:
+        shutil.rmtree(media_root / "videos" / str(video.id), ignore_errors=True)
+    return result
+
+
 @router.delete("/videos/{video_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_video(
     video_id: int,
@@ -298,28 +361,43 @@ def delete_video(
     session: Session = Depends(get_session),
     c: AppContext = Depends(ctx),
 ) -> None:
-    """Xoá hẳn video chưa từng đăng (và file của nó). Video đã đăng chỉ được lưu trữ."""
+    """Xoá video khỏi ReelAff (video đã đăng: bài trên Facebook vẫn còn)."""
     video, _ = owned_video(session, user, video_id)
-    if video.status == VideoStatus.PUBLISHED or video.published_at or video.fb_video_id:
-        raise _bad("Video đã đăng lên Fanpage: chỉ lưu trữ được, không xoá (giữ lịch sử báo cáo).")
-    if video.status in (VideoStatus.RENDERING, VideoStatus.SCHEDULED):
-        raise _bad("Bỏ lịch đăng / đợi dựng xong trước khi xoá.")
-    scenes = ordered_scenes(session, video.id)
-    if any(
-        s.status not in (SceneStatus.DRAFT, SceneStatus.DONE, SceneStatus.FAILED) for s in scenes
-    ):
-        raise _bad("Có cảnh đang được tạo, đợi xong rồi xoá.")
-    for s in scenes:
-        session.delete(s)
-    for j in session.exec(select(Job)).all():
-        if f'"video_id": {video.id}}}' in (j.payload_json or "") or any(
-            f'"scene_id": {s.id}}}' in (j.payload_json or "") for s in scenes
-        ):
-            session.delete(j)
-    session.delete(video)
+    try:
+        remove_video(session, video, c.pipeline.media_root if c.pipeline else None)
+        session.commit()
+    except IntegrityError as e:
+        session.rollback()
+        raise _bad(
+            "Không xoá được vì video còn liên kết với dữ liệu khác. Thử lưu trữ thay vì xoá."
+        ) from e
+
+
+class BulkDeleteIn(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=200)
+
+
+@router.post("/videos/bulk-delete")
+def bulk_delete(
+    body: BulkDeleteIn,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+    c: AppContext = Depends(ctx),
+) -> dict:
+    """Xoá nhiều video; video nào không xoá được thì báo lý do riêng, các video khác vẫn xoá."""
+    done, failed = [], []
+    for vid in dict.fromkeys(body.ids):
+        try:
+            video, _ = owned_video(session, user, vid)
+            with session.begin_nested():
+                remove_video(session, video, c.pipeline.media_root if c.pipeline else None)
+            done.append(vid)
+        except HTTPException as e:
+            failed.append({"id": vid, "reason": str(e.detail)})
+        except IntegrityError:
+            failed.append({"id": vid, "reason": "Còn liên kết với dữ liệu khác"})
     session.commit()
-    if c.pipeline is not None:
-        shutil.rmtree(c.pipeline.media_root / "videos" / str(video_id), ignore_errors=True)
+    return {"deleted": done, "failed": failed}
 
 
 # ---------------- Hàng đợi đăng ----------------

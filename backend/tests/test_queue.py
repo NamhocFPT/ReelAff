@@ -248,8 +248,51 @@ def test_library_duplicate_archive_delete(auth_client):
         v.status, v.published_at, v.fb_video_id = "published", utcnow(), "fb1"
         s.add(v)
         s.commit()
-    res = auth_client.delete(f"/api/videos/{vid}")
-    assert res.status_code == 409 and "lưu trữ" in res.json()["detail"]
+    # Video đã đăng: xoá khỏi ReelAff (ẩn), giữ bản ghi cho báo cáo; bài Facebook không bị đụng tới
+    assert auth_client.delete(f"/api/videos/{vid}").status_code == 204
+    assert all(x["id"] != vid for x in auth_client.get("/api/videos").json())
+    assert auth_client.get(f"/api/videos/{vid}/storyboard").status_code == 404
+    with Session(auth_client.app.state.engine) as s:
+        v = s.get(Video, vid)
+        assert v is not None and v.deleted_at is not None and v.fb_video_id == "fb1"
+        assert s.exec(select(Scene).where(Scene.video_id == vid)).all() == []
+    report = auth_client.get("/api/reports/summary")
+    assert report.status_code == 200, report.text
+    assert "published" in str(report.json()["video_status"])
+
+
+def test_delete_video_linked_to_auto_run_and_reference(auth_client):
+    """Lỗi thật: video tạo bằng "Tự động" / "Áp dụng mẫu" -> FOREIGN KEY constraint failed."""
+    from reelaff.models import AutoRun, Reference
+
+    vid = _new_free(auth_client)
+    user_id = auth_client.get("/api/auth/me").json()["id"]
+    with Session(auth_client.app.state.engine) as s:
+        run = AutoRun(user_id=user_id, video_id=vid)
+        ref = Reference(user_id=user_id, title="Mẫu", video_id=vid)
+        s.add(run)
+        s.add(ref)
+        s.commit()
+        run_id, ref_id = run.id, ref.id
+    assert auth_client.delete(f"/api/videos/{vid}").status_code == 204
+    with Session(auth_client.app.state.engine) as s:
+        assert s.get(Video, vid) is None
+        assert s.get(AutoRun, run_id).video_id is None and s.get(Reference, ref_id).video_id is None
+
+
+def test_bulk_delete_reports_each_video(auth_client):
+    a, b = _new_free(auth_client), _new_free(auth_client)
+    with Session(auth_client.app.state.engine) as s:
+        v = s.get(Video, b)
+        v.status = VideoStatus.RENDERING
+        s.add(v)
+        s.commit()
+    out = auth_client.post("/api/videos/bulk-delete", json={"ids": [a, b, 99999]}).json()
+    assert out["deleted"] == [a]
+    reasons = {f["id"]: f["reason"] for f in out["failed"]}
+    assert "đang dựng" in reasons[b] and "Không tìm thấy" in reasons[99999]
+    with Session(auth_client.app.state.engine) as s:
+        assert s.get(Video, a) is None and s.get(Video, b) is not None
 
 
 def test_onboarding_checklist(auth_client):

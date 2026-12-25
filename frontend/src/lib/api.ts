@@ -213,6 +213,8 @@ export const api = {
   archiveVideo: (id: number) => request<Video>("POST", `/api/videos/${id}/archive`),
   unarchiveVideo: (id: number) => request<Video>("POST", `/api/videos/${id}/unarchive`),
   deleteVideo: (id: number) => request<void>("DELETE", `/api/videos/${id}`),
+  bulkDeleteVideos: (ids: number[]) =>
+    request<{ deleted: number[]; failed: { id: number; reason: string }[] }>("POST", "/api/videos/bulk-delete", { ids }),
   queue: () => request<QueueData>("GET", "/api/queue"),
   queueSettings: (b: { paused?: boolean; posts_per_day?: number; min_gap_hours?: number }) =>
     request<{ paused: boolean; posts_per_day: number; min_gap_hours: number }>("PUT", "/api/queue/settings", b),
