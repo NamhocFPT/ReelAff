@@ -76,4 +76,5 @@
 - [x] GĐ3 (2026-12-24, trang /videos/{id}/edit; chưa có: chỉnh phụ đề theo từng từ, cắt giữa clip): trình chỉnh sửa video trong trình duyệt (dòng thời gian cảnh, cắt/đổi thứ tự/tách, chữ, phụ đề, tư thế, nhạc, xem trước, dựng lại phần đổi)
 - [x] GĐ4 (2026-12-24: trang chủ 3 việc chính, menu gọn, nút Tạo video mới, phím tắt, rà trang trên máy tính/điện thoại): cải tổ giao diện (trang chủ 3 nút lớn, điều hướng gọn, phím tắt, trạng thái trống, điện thoại)
 - [x] Viết nội dung chính (2026-12-24): AI viết đủ mở đầu, 3–5 ý chính có chi tiết, ví dụ, mẹo, kêu gọi, lời đọc theo cảnh, caption + bình luận đầu tiên; chọn độ dài, sửa/viết lại từng phần; tự động & hàng loạt dùng chung; mẫu dự phòng điền từ dữ liệu sản phẩm
+- [x] Giao diện kiểu analytics (2026-12-25): token màu mới, giao diện sáng/tối (mặc định tối), thanh bên chia nhóm mở rộng, thanh trên gọn, thẻ có bóng, viên trạng thái; Tổng quan có sản lượng video 14 ngày, KPI có xu hướng thật, sản phẩm nổi bật, lịch sắp đăng
 - [ ] `uv lock` để cập nhật uv.lock cho google-genai (máy này chưa có lệnh uv)

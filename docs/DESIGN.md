@@ -2,53 +2,68 @@
 
 ## Nguồn
 
-Figma community **"Sales Dashboard (Community)"** (khung 1600×1200, giao diện tối):
-https://www.figma.com/design/yqaCffT8x9LDvcNLJuNpR0/Sales-Dashboard--Community-?node-id=0-1
+**2026-12-25 — phong cách "analytics dashboard"**: lấy cảm hứng bố cục từ bản demo công khai
+https://materialm-nuxt-main.netlify.app/dashboards/analytics (mẫu admin của WrapPixel) theo yêu cầu người dùng.
+Chỉ tham khảo **phong cách** (lưới, thẻ bo góc, đổ bóng nhẹ, menu chia nhóm, viên trạng thái, biểu đồ vùng);
+toàn bộ được **tự dựng lại** bằng Next.js + Tailwind của dự án. Không chép mã nguồn, hình minh hoạ 3D, logo,
+ảnh đại diện hay tên thương hiệu của mẫu đó.
 
-Ngày 2026-12-16 đã đối chiếu theo khung "Typo" (bảng màu chính thức) và ảnh chụp bố cục.
-Ảnh dashboard hiện tại: `docs/screenshots/dashboard.jpg`.
+Trước đó (2026-12-16) giao diện theo Figma community "Sales Dashboard" (tối, vàng). Ảnh cũ: `docs/screenshots/dashboard.jpg`,
+`docs/screenshots/2026-12-25-ui-before-*.png`.
 
 ## Nơi đặt token
 
-- `frontend/src/styles/tokens.ts` — nguồn chuẩn (dùng trong TS, ví dụ màu biểu đồ).
-- `frontend/src/app/globals.css` khối `@theme` — biến Tailwind (`bg-surface`, `text-muted`, `bg-primary`...).
+- `frontend/src/app/globals.css`: biến màu `--c-*` (`:root` = **tối, mặc định**; `[data-theme="light"]` = sáng)
+  và khối `@theme inline` ánh xạ sang lớp Tailwind (`bg-surface`, `text-muted`, `bg-primary/15`...).
+- `frontend/src/styles/tokens.ts`: `palette` (giá trị hex của 2 giao diện) + `tokens.color` (trỏ tới biến CSS, dùng cho biểu đồ).
 
-Hai nơi phải khớp. Component không được hard-code màu mới.
+Hai nơi phải khớp. Component không được hard-code màu mới (trừ lớp phủ ảnh/video `bg-black/60 text-white`).
+
+## Giao diện sáng / tối
+
+- Mặc định **tối**. Nút mặt trời / mặt trăng trên thanh trên đổi giao diện, nhớ trong `localStorage["reelaff.theme"]`.
+- Một đoạn script nhỏ trong `<head>` đặt `data-theme` trước khi vẽ trang → không nháy màu khi tải.
+- Code: `frontend/src/components/layout/theme.ts`.
 
 ## Bảng màu
 
-| Token | Giá trị | Nguồn | Dùng cho |
-|-------|---------|-------|----------|
-| background | #161717 | FIGMA (Chinese Black) | nền trang, sidebar |
-| surface | #242424 | FIGMA (Raisin Black) | nền card |
-| surface2 / border | #2B2C2C | FIGMA (Charleston Green) | ô nhập, nút phụ, viền bảng |
-| primary | #FAD85D | FIGMA (Naples Yellow) | nút chính, tuần đang chọn trên lịch, thanh tiến độ, cột biểu đồ |
-| text | #FFFFFF | FIGMA (White) | chữ |
-| textMuted | #8A8A8A | ước lượng | chữ phụ |
-| mint | #1CE8C4 | ước lượng | thẻ KPI 1, đường "Lượt xem" nét đứt |
-| lilac | #F3A6F7 | ước lượng | thẻ KPI 3 |
-| violet | #7B6CF6 | ước lượng | đường "Doanh số", trạng thái "Đã lên lịch" (≈ Paid) |
-| amber | #F7B84B | ước lượng | trạng thái "Chờ duyệt" (≈ Shipped) |
-| green | #4ADE80 | ước lượng | trạng thái "Đã đăng" (≈ Delivered) |
-| onAccent | #161717 | — | chữ trên thẻ màu / nút vàng |
+| Token | Tối | Sáng | Dùng cho |
+|-------|-----|------|----------|
+| background | #0E1525 | #F4F7FB | nền trang |
+| surface | #172036 | #FFFFFF | thẻ, thanh bên |
+| surface-2 | #212C45 | #EEF2F8 | ô nhập, nút phụ, hàng nhấn |
+| border | #26324D | #E3E9F1 | viền thẻ, bảng |
+| primary | #4DB5FF | #1677D6 | nút chính, mục menu đang chọn, đường biểu đồ chính |
+| on-accent | #06121F | #FFFFFF | chữ trên nền primary (≥ 4.5:1) |
+| text | #E8EEF7 | #111C2D | chữ |
+| muted | #96A3BA | #5E6E82 | chữ phụ (≥ 4.5:1 trên surface) |
+| violet | #9B8AFB | #6A4FE8 | đường biểu đồ phụ, "Đang dựng" |
+| mint | #2DD4BF | #0E8F82 | "Đã duyệt", KPI hoa hồng |
+| amber | #F7B84B | #B7791F | "Chờ duyệt" |
+| green | #4ADE80 | #0B8A5F | "Đã đăng", xu hướng tăng |
+| danger | #FF6B81 | #D93B5E | lỗi, xu hướng giảm |
+
+Ô icon và viên trạng thái dùng màu nhạt `bg-<màu>/15` + chữ cùng màu.
 
 ## Chữ
 
-Figma dùng **Poppins**. Poppins trên Google Fonts không có bộ ký tự tiếng Việt (thiếu ệ, ữ, ở...), nên dùng
-**Be Vietnam Pro** (`next/font/google`, subset `vietnamese`) — cùng phong cách hình học, đủ dấu. Poppins để làm fallback.
+**Be Vietnam Pro** (`next/font/google`, subset `vietnamese`) — đủ dấu tiếng Việt. Cỡ: tiêu đề trang 20px (600),
+tiêu đề thẻ 18px (600), số KPI 28px (700), chữ thường 14px, chữ phụ 12–14px.
 
 ## Bố cục (đã dựng)
 
-- Sidebar hẹp 100px chỉ icon (lucide), logo trên cùng, mục đang chọn là khối `surface` + icon vàng.
-- Topbar: ô tìm kiếm dạng pill bên trái, tiêu đề trang ở giữa, tên/email + avatar + mũi tên bên phải.
-- Tổng quan: lời chào lớn → 3 thẻ KPI màu (Hoa hồng tuần, Reel chờ duyệt, Đơn mới) có link "Xem danh sách"
-  → biểu đồ đường Doanh số/Lượt xem (chọn năm + nút Tải xuống) + Lịch đăng (tuần hiện tại tô vàng)
-  → biểu đồ cột "Reel theo ngày" + bảng "Chi tiết bài đăng" (Lọc, Tải xuống)
-  → cột phải: biểu đồ tròn nguồn click, chọn khoảng thời gian, danh sách chỉ số, 2 thanh tiến độ.
-- Card bo góc 24px, đệm 24px.
-- Không dùng hình 3D minh hoạ và ảnh/tên tác giả trong file Figma; thay bằng icon đơn giản.
+- **Thanh bên** 264px, nền surface, mặc định mở rộng: logo, nút "Tạo video mới" dạng viên thuốc, menu chia nhóm
+  (Tạo video / Kho & đăng / Tài nguyên) với tiêu đề nhóm đậm; mục đang chọn = nền primary nhạt + chữ primary.
+  Thu gọn còn 88px (chỉ icon, tên ở tooltip), lựa chọn được nhớ. Điện thoại: ngăn kéo.
+- **Thanh trên** 72px, dính, mờ nền: tiêu đề trang (trái), ô tìm sản phẩm, nút sáng/tối, tài khoản.
+- **Thẻ** bo 24px, viền `border`, đổ bóng `--shadow-card` (sáng: `0 1px 4px rgb(133 146 173 / .2)`), đệm 20–24px.
+- **Tổng quan**: thẻ chào (3 số nhỏ: chờ duyệt, đã lên lịch, đã đăng tuần này) + biểu đồ vùng "Sản lượng video"
+  14 ngày → 3 việc chính → checklist / nhắc kết nối → 4 KPI (icon nhạt, % xu hướng so với 30 ngày trước, chỉ
+  hiện khi kỳ trước có số liệu) → Sản phẩm nổi bật (ảnh thật) + Lịch đăng sắp tới (dòng thời gian + lịch tháng)
+  → Hoa hồng & đơn hàng + thống kê nhanh → Reels tuần này + Video gần đây.
+- Không có số liệu giả: thiếu dữ liệu thì hiện trạng thái trống có nút dẫn tới việc cần làm.
 
-## Còn cần kiểm lại khi có Dev Mode
+## Còn cần kiểm lại
 
-- Các màu "ước lượng" ở bảng trên, cỡ chữ, khoảng cách chính xác, bán kính bo góc.
-- Bộ icon gốc của Figma (đang dùng lucide-react).
+- Trình chỉnh sửa video và các hộp thoại ít dùng mới rà bằng mắt ở giao diện tối; nên rà thêm ở giao diện sáng.
+- Icon dùng lucide-react.
