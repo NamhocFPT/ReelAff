@@ -399,9 +399,9 @@ export function CharacterStudio() {
           type="button"
           onClick={() => setSelected("new")}
           aria-pressed={selected === "new"}
-          className={`flex w-32 shrink-0 flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed p-3 text-sm ${selected === "new" ? "border-primary text-text" : "border-border text-muted hover:text-text"}`}
+          className={`flex w-32 shrink-0 flex-col items-center justify-center gap-2 whitespace-nowrap rounded-3xl border-2 border-dashed p-3 text-xs font-semibold ${selected === "new" ? "border-primary text-text" : "border-border text-muted hover:text-text"}`}
         >
-          <Plus aria-hidden /> Thêm nhân vật
+          <Plus aria-hidden /> <span>Thêm nhân vật</span>
         </button>
       </section>
 

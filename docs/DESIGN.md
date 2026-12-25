@@ -63,6 +63,16 @@ tiêu đề thẻ 18px (600), số KPI 28px (700), chữ thường 14px, chữ p
   → Hoa hồng & đơn hàng + thống kê nhanh → Reels tuần này + Video gần đây.
 - Không có số liệu giả: thiếu dữ liệu thì hiện trạng thái trống có nút dẫn tới việc cần làm.
 
+## Thẻ và nút (quy tắc)
+
+- **Chữ trong nút không bao giờ xuống dòng** (`whitespace-nowrap`). Thiếu chỗ thì rút gọn nhãn ("Tiến trình"),
+  đổi sang nút biểu tượng có `aria-label` + `title`, hoặc chuyển nút phụ vào menu "⋯".
+- Danh sách thẻ dùng `CardGrid` (`components/ui/CardActions.tsx`): `repeat(auto-fill, minmax(260px, 1fr))`, thẻ cao bằng nhau.
+- Chân thẻ dùng `CardActions`: hàng 1 tối đa 2 nút chính chia đều (`grid-cols-2`, cao 36px), hàng 2 các nút biểu tượng
+  chia đều một hàng (cao 32px). Chân thẻ luôn sát đáy (`mt-auto`).
+- Tiêu đề thẻ tối đa 2 dòng, dòng phụ 1 dòng (`truncate`), hàng trạng thái + ngày không xuống dòng.
+- Máy quét bố cục báo `WRAP` khi chữ một nút chiếm hơn 1 dòng; mọi trang phải sạch ở 1920 → 390, sáng và tối.
+
 ## Còn cần kiểm lại
 
 - Hộp thoại ít dùng (xác nhận xoá, chọn cảnh nền) chưa quét tương phản tự động.

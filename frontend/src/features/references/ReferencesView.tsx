@@ -97,7 +97,7 @@ function AddReference({ onAdded }: { onAdded: (r: Reference) => void }) {
   return (
     <Card title="Thêm video mẫu" subtitle="Chỉ dùng để học cấu trúc — không tải lại hình hay tiếng của video gốc.">
       <form onSubmit={submit} className="space-y-4">
-        <div role="tablist" aria-label="Nguồn video mẫu" className="grid grid-cols-2 gap-1 rounded-2xl bg-surface-2 p-1 sm:grid-cols-4 xl:grid-cols-2">
+        <div role="tablist" aria-label="Nguồn video mẫu" className="grid grid-cols-2 gap-1 rounded-2xl bg-surface-2 p-1">
           {TABS.map((t) => (
             <button
               key={t.key}
@@ -109,7 +109,7 @@ function AddReference({ onAdded }: { onAdded: (r: Reference) => void }) {
                 setError(null);
                 setNeeds(null);
               }}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition ${
+              className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 py-2 text-xs font-semibold transition ${
                 tab === t.key ? "bg-surface text-primary shadow-sm" : "text-muted hover:text-text"
               }`}
             >

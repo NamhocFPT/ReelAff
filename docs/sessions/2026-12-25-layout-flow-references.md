@@ -41,3 +41,14 @@ cho phép đọc dữ liệu từ video mẫu để học hỏi cải thiện n�
 ## Còn mở
 - Trang Tạo video sản phẩm (`CreateVideoForm`) vẫn 1 cột rộng 768px — nên làm 2 cột như Video tự do.
 - Chưa tìm được Short cụ thể để thử; đường dẫn Shorts được chuẩn hoá về `watch?v=` nên dùng cùng đường gọi Gemini.
+
+## Bổ sung: chia lưới thẻ (yêu cầu "cải thiện ngay UI, chia Grid tránh để bị chèn lấn lên nhau")
+- Ảnh của bạn: thẻ Kho video có "Mở tiến trình" / "Chỉnh sửa" xuống 2 dòng, 4 nút biểu tượng dồn thành ô 2×2.
+- `components/ui/CardActions.tsx`: `CardGrid` (`repeat(auto-fill, minmax(min(260px,100%),1fr))`) + `CardActions`
+  (hàng 1: 2 nút chính `grid-cols-2`, cao 36px, chữ 1 dòng — nhãn rút gọn "Tiến trình"; hàng 2: nút biểu tượng chia đều
+  một hàng, cao 32px, có `title` + `aria-label`). Áp dụng cho Kho video.
+- Máy quét thêm luật `WRAP`: một đoạn chữ trong nút bị bẻ sang dòng 2. Đã sửa: "Thêm nhân vật", nút chọn nguồn ở Tự động
+  ("Từ sản phẩm · affiliate" / "Từ chủ đề · không bán hàng", 1 dòng), hàng nút Sản phẩm (lưới 3 cột ở ≥1280px, nút xuống hàng
+  riêng khi hẹp), tab Học từ video mẫu (2×2), ô "Gắn sản phẩm" ở Phân cảnh làm tràn ngang màn 390px khi tên sản phẩm dài.
+- Quét lại 15 trang × 1920/1440/1366/1024/768/390 × sáng/tối + menu thu gọn, có dữ liệu thử (sản phẩm, mẫu tham khảo, 3 video): 0 lỗi.
+- Quy tắc ghi trong `docs/DESIGN.md` → "Thẻ và nút". Ảnh: `docs/screenshots/2026-12-25-grid-*.png`.

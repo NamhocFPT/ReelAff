@@ -135,7 +135,7 @@ export function SavedProducts({ resource, voices }: { resource: Resource<Product
         <ul className="stagger divide-y divide-border">
           {data.map((p, i) => (
             <li key={p.id} className="py-4" style={{ "--i": i } as React.CSSProperties}>
-              <div className="flex flex-wrap items-center gap-4">
+              <div className="grid grid-cols-[48px_minmax(0,1fr)] items-center gap-x-4 gap-y-3 xl:grid-cols-[48px_minmax(0,1fr)_auto]">
                 <div className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-surface-2">
                   {p.image_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -167,7 +167,7 @@ export function SavedProducts({ resource, voices }: { resource: Resource<Product
                     </p>
                   )}
                 </div>
-                <div className="flex gap-2">
+                <div className="col-span-2 flex flex-wrap gap-2 xl:col-span-1 xl:justify-end [&>*]:whitespace-nowrap">
                   {p.aff_link && (
                     <Button onClick={() => void copy(p)}>
                       <Copy size={16} /> {copied === p.id ? "Đã chép!" : "Chép link"}

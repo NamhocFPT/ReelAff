@@ -7,7 +7,9 @@ import {
   Clapperboard,
   Copy,
   Download,
+  ListChecks,
   Play,
+  Scissors,
   Plus,
   Search,
   Sparkles,
@@ -18,6 +20,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { Card } from "@/components/ui/Card";
+import { CardActions, CardGrid, cardBtn, cardBtnPrimary, cardIconBtn } from "@/components/ui/CardActions";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/Feedback";
 import { LoadError, PageSkeleton } from "@/components/ui/PageState";
@@ -76,13 +79,13 @@ function VideoCard({
         <Link href={`/videos/${v.id}`} className="line-clamp-2 font-semibold hover:text-primary hover:underline">
           {v.title}
         </Link>
-        <p className="truncate text-xs text-muted">
+        <p className="truncate text-xs text-muted" title={v.product_name || v.topic || ""}>
           {v.product_name || (v.topic && v.topic !== v.title ? v.topic : "Nội dung tự do")}
           {v.pillar ? ` · ${v.pillar}` : ""}
         </p>
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2">
           <StatusBadge status={v.status} />
-          <span className="text-xs text-muted">Tạo {formatDateTime(v.created_at)}</span>
+          <span className="truncate whitespace-nowrap text-xs text-muted">Tạo {formatDateTime(v.created_at)}</span>
         </div>
         {v.scheduled_at && v.status === "scheduled" && (
           <p className="flex items-center gap-1.5 text-xs text-violet">
@@ -103,38 +106,44 @@ function VideoCard({
             </div>
           </div>
         )}
-        <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3">
-          <Link href={`/videos/${v.id}`} className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary hover:text-on-accent">
-            Mở tiến trình
-          </Link>
-          <Link href={`/videos/${v.id}/edit`} className={pill} aria-label={`Chỉnh sửa ${v.title}`}>
-            Chỉnh sửa
-          </Link>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {v.download_url && (
-              <a href={v.download_url} download className={pill} aria-label={`Tải ${v.title}`}>
-                <Download size={13} />
-              </a>
-            )}
-            <button type="button" className={pill} onClick={() => onAction("duplicate")} aria-label={`Tạo bản mới từ ${v.title}`} title="Tạo bản mới (giữ kịch bản và phân cảnh)">
-              <Copy size={13} />
-            </button>
-            {v.archived ? (
-              <button type="button" className={pill} onClick={() => onAction("unarchive")} aria-label={`Bỏ lưu trữ ${v.title}`} title="Bỏ lưu trữ">
-                <ArchiveRestore size={13} />
+        <CardActions
+          primary={
+            <>
+              <Link href={`/videos/${v.id}`} className={cardBtnPrimary} aria-label={`Mở tiến trình ${v.title}`}>
+                <ListChecks size={14} aria-hidden /> Tiến trình
+              </Link>
+              <Link href={`/videos/${v.id}/edit`} className={cardBtn} aria-label={`Chỉnh sửa ${v.title}`}>
+                <Scissors size={14} aria-hidden /> Chỉnh sửa
+              </Link>
+            </>
+          }
+          icons={
+            <>
+              {v.download_url && (
+                <a href={v.download_url} download className={cardIconBtn} aria-label={`Tải ${v.title}`} title="Tải xuống">
+                  <Download size={14} />
+                </a>
+              )}
+              <button type="button" className={cardIconBtn} onClick={() => onAction("duplicate")} aria-label={`Tạo bản mới từ ${v.title}`} title="Tạo bản mới (giữ kịch bản và phân cảnh)">
+                <Copy size={14} />
               </button>
-            ) : (
-              <button type="button" className={pill} onClick={() => onAction("archive")} aria-label={`Lưu trữ ${v.title}`} title="Lưu trữ (ẩn khỏi danh sách)">
-                <Archive size={13} />
-              </button>
-            )}
-            {!published && (
-              <button type="button" className={`${pill} text-danger`} onClick={() => onAction("delete")} aria-label={`Xoá ${v.title}`} title="Xoá hẳn">
-                <Trash2 size={13} />
-              </button>
-            )}
-          </div>
-        </div>
+              {v.archived ? (
+                <button type="button" className={cardIconBtn} onClick={() => onAction("unarchive")} aria-label={`Bỏ lưu trữ ${v.title}`} title="Bỏ lưu trữ">
+                  <ArchiveRestore size={14} />
+                </button>
+              ) : (
+                <button type="button" className={cardIconBtn} onClick={() => onAction("archive")} aria-label={`Lưu trữ ${v.title}`} title="Lưu trữ (ẩn khỏi danh sách)">
+                  <Archive size={14} />
+                </button>
+              )}
+              {!published && (
+                <button type="button" className={`${cardIconBtn} text-danger`} onClick={() => onAction("delete")} aria-label={`Xoá ${v.title}`} title="Xoá hẳn">
+                  <Trash2 size={14} />
+                </button>
+              )}
+            </>
+          }
+        />
       </div>
     </li>
   );
@@ -309,11 +318,11 @@ export function VideoLibrary({ load = api.videos, initialTab = "all" }: { load?:
           )}
         </Card>
       ) : (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-4" aria-label="Danh sách video">
+        <CardGrid label="Danh sách video">
           {shown.map((v) => (
             <VideoCard key={v.id} v={v} onPlay={() => setPlaying(v)} onAction={(k) => void act(v, k)} />
           ))}
-        </ul>
+        </CardGrid>
       )}
 
       <ConfirmDialog open={!!deleting} title={`Xoá “${deleting?.title ?? ""}”?`} confirmLabel="Xoá hẳn" danger busy={busy} onConfirm={() => void confirmDelete()} onCancel={() => setDeleting(null)}>

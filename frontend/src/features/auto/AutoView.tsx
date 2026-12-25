@@ -207,9 +207,11 @@ function StartForm({ productId, onStarted }: { productId?: number; onStarted: (r
               role="radio"
               aria-checked={mode === m}
               onClick={() => setMode(m)}
-              className={`rounded-2xl px-4 py-3 text-sm font-semibold ${mode === m ? "bg-primary text-on-accent" : "bg-surface-2"}`}
+              title={m === "product" ? "Từ sản phẩm (affiliate)" : "Từ chủ đề (không bán hàng)"}
+              className={`truncate whitespace-nowrap rounded-2xl px-4 py-3 text-sm font-semibold ${mode === m ? "bg-primary text-on-accent" : "bg-surface-2"}`}
             >
-              {m === "product" ? "Từ sản phẩm (affiliate)" : "Từ chủ đề (không bán hàng)"}
+              {m === "product" ? "Từ sản phẩm" : "Từ chủ đề"}
+              <span className="font-normal opacity-80">{m === "product" ? " · affiliate" : " · không bán hàng"}</span>
             </button>
           ))}
         </div>

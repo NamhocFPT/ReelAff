@@ -92,18 +92,18 @@ export function FreeVideoSettings({
           <button
             type="button"
             disabled={locked}
-            className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 text-muted hover:text-text disabled:opacity-60"
+            className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 text-muted hover:text-text disabled:opacity-60"
             onClick={() => void run(() => api.updateVideo(video.id, { detach_product: true }), "Đã bỏ sản phẩm: thành video nội dung tự do")}
           >
-            <Unlink size={14} /> Bỏ sản phẩm ({video.product_name})
+            <Unlink size={14} className="shrink-0" /> <span className="truncate">Bỏ sản phẩm ({video.product_name})</span>
           </button>
         ) : (
           (products.data?.length ?? 0) > 0 && (
-            <label className="inline-flex items-center gap-2">
+            <label className="flex min-w-0 max-w-full items-center gap-2">
               <Link2 size={14} className="text-muted" aria-hidden />
               <select
                 aria-label="Gắn sản phẩm"
-                className="rounded-xl bg-surface px-3 py-1.5 text-sm outline-none"
+                className="w-full min-w-0 max-w-xs truncate rounded-xl bg-surface px-3 py-1.5 text-sm outline-none"
                 disabled={locked}
                 value=""
                 onChange={(e) =>
