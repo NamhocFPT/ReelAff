@@ -1,0 +1,522 @@
+"""Học từ video mẫu: phân tích link YouTube / file / lời thoại / video của mình thành
+"Mẫu tham khảo", rồi áp dụng cấu trúc hoặc xoay mới nội dung theo giọng kênh."""
+
+import json
+import logging
+import secrets
+import shutil
+from pathlib import Path
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from pydantic import BaseModel, Field, model_validator
+from sqlmodel import Session, select
+
+from reelaff.ai.llm import AIError, AIRateLimitedError
+from reelaff.api.deps import (
+    AppContext,
+    ai_client,
+    ctx,
+    current_user,
+    get_session,
+    load_credentials,
+    make_llm,
+)
+from reelaff.api.ideas import _persona, owned_product
+from reelaff.api.storyboard import owned_video
+from reelaff.ideas.main_content import ai_main, rules_main
+from reelaff.models import IntegrationProvider, Reference, Scene, User
+from reelaff.references.analysis import (
+    LINK_BLOCKED,
+    MAX_RUN,
+    PLATFORM_NAME,
+    AnalysisOut,
+    Originality,
+    ai_analysis_media,
+    ai_analysis_text,
+    classify_link,
+    detect_cuts,
+    drop_copied,
+    length_for,
+    longest_common_run,
+    oembed_meta,
+    own_video_transcript,
+    pacing,
+    probe_duration,
+    rules_analysis,
+    structure_brief,
+    transcribe_local,
+    youtube_url,
+)
+
+log = logging.getLogger(__name__)
+router = APIRouter(prefix="/api/references", tags=["references"])
+
+MAX_UPLOAD = 200 * 1024 * 1024
+VIDEO_EXT = {".mp4": "mp4", ".mov": "mov", ".webm": "webm", ".m4v": "mp4"}
+GEMINI_NOTE = (
+    "Video / lời thoại được gửi tới Google Gemini để phân tích. Với gói miễn phí, Google có thể "
+    "dùng nội dung để cải thiện sản phẩm — không gửi video có thông tin cá nhân."
+)
+
+
+def _gemini(session: Session, c: AppContext, user: User):
+    """Gemini của người dùng (cần cho "xem" video). None khi chưa có khoá."""
+    creds = load_credentials(session, c, user, IntegrationProvider.GEMINI)
+    llm = make_llm(c, "gemini", creds.secret) if creds else None
+    return llm if llm is not None and hasattr(llm, "parse_media") else None
+
+
+def _err(e: Exception) -> str:
+    if isinstance(e, AIRateLimitedError):
+        return f"Đã chạm giới hạn miễn phí của Gemini, thử lại sau {e.seconds} giây."
+    return (str(e) if isinstance(e, AIError) else "không gọi được AI")[:240]
+
+
+def ref_out(r: Reference) -> dict:
+    a = json.loads(r.analysis_json or "{}")
+    return {
+        "id": r.id,
+        "title": r.title,
+        "source_kind": r.source_kind,
+        "source_url": r.source_url,
+        "attribution": r.attribution,
+        "transcript": r.transcript,
+        "duration_s": r.duration_s,
+        "cuts": r.cuts,
+        "pacing": pacing(r.transcript, r.duration_s, r.cuts),
+        "analysis": a,
+        "provider": r.provider,
+        "note": r.note,
+        "video_id": r.video_id,
+        "created_at": r.created_at.isoformat(),
+    }
+
+
+def _save(
+    session: Session,
+    user: User,
+    a: AnalysisOut,
+    *,
+    kind: str,
+    provider: str,
+    url: str = "",
+    attribution: str = "",
+    transcript: str = "",
+    duration: float | None = None,
+    cuts: int | None = None,
+    note: str = "",
+    video_id: int | None = None,
+) -> Reference:
+    text = (transcript or a.transcript or "").strip()
+    data = a.model_dump()
+    data.pop("transcript", None)
+    r = Reference(
+        user_id=user.id,
+        title=(a.title or "Video mẫu")[:160],
+        source_kind=kind,
+        source_url=url[:500],
+        attribution=attribution[:200],
+        transcript=text[:20000],
+        duration_s=duration or a.duration_estimate,
+        cuts=cuts if cuts is not None else a.cuts_estimate,
+        analysis_json=json.dumps(data, ensure_ascii=False),
+        provider=provider,
+        note=note[:400],
+        video_id=video_id,
+    )
+    session.add(r)
+    session.commit()
+    session.refresh(r)
+    return r
+
+
+def _analyze_text(session, c, user, transcript: str, meta: dict, duration=None, cuts=None):
+    """-> (analysis, provider, note) — AI nếu có khoá, không thì phân tích bằng luật."""
+    llm = ai_client(session, c, user)
+    if llm is not None:
+        try:
+            return ai_analysis_text(llm, transcript, meta), llm.provider, ""
+        except Exception as e:  # noqa: BLE001
+            log.warning("AI lỗi khi phân tích video mẫu: %s", e)
+            note = f"AI lỗi: {_err(e)} — đang phân tích bằng luật."
+    else:
+        note = "Chưa có khoá AI — phân tích bằng luật. Thêm khoá Gemini để AI nhận xét chi tiết."
+    return rules_analysis(transcript, meta.get("title", ""), duration, cuts), "rules", note
+
+
+@router.get("")
+def list_refs(
+    user: User = Depends(current_user), session: Session = Depends(get_session)
+) -> list[dict]:
+    rows = session.exec(
+        select(Reference).where(Reference.user_id == user.id).order_by(Reference.id.desc())
+    ).all()
+    return [ref_out(r) for r in rows]
+
+
+def owned_ref(session: Session, user: User, ref_id: int) -> Reference:
+    r = session.get(Reference, ref_id)
+    if r is None or r.user_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy mẫu tham khảo")
+    return r
+
+
+@router.get("/{ref_id}")
+def get_ref(
+    ref_id: int, user: User = Depends(current_user), session: Session = Depends(get_session)
+) -> dict:
+    return ref_out(owned_ref(session, user, ref_id))
+
+
+@router.delete("/{ref_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_ref(
+    ref_id: int, user: User = Depends(current_user), session: Session = Depends(get_session)
+) -> None:
+    session.delete(owned_ref(session, user, ref_id))
+    session.commit()
+
+
+class LinkIn(BaseModel):
+    url: str = Field(min_length=8, max_length=500)
+    transcript: str = Field(default="", max_length=20000)
+
+
+@router.post("/link")
+def from_link(
+    body: LinkIn,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+    c: AppContext = Depends(ctx),
+) -> dict:
+    kind = classify_link(body.url)
+    if kind == "invalid":
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Link không hợp lệ")
+    http = c.http_factory()
+    if kind == "youtube":
+        url = youtube_url(body.url)
+        if not url:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "Không nhận ra ID video YouTube trong link"
+            )
+        meta = oembed_meta(http, "youtube", url)
+        attribution = " · ".join(x for x in (meta.get("author"), "YouTube") if x)
+        gem = _gemini(session, c, user)
+        if gem is not None:
+            try:
+                a = ai_analysis_media(gem, meta, youtube=url, transcript=body.transcript)
+                return {
+                    **ref_out(
+                        _save(
+                            session,
+                            user,
+                            a,
+                            kind="youtube",
+                            provider="gemini",
+                            url=url,
+                            attribution=attribution,
+                            transcript=body.transcript,
+                            note=GEMINI_NOTE,
+                        )
+                    ),
+                    "needs_transcript": False,
+                }
+            except Exception as e:  # noqa: BLE001
+                log.warning("Gemini không xem được video YouTube: %s", e)
+                why = f"Gemini không xem được video này ({_err(e)})."
+        else:
+            why = "Đọc video YouTube cần khoá Gemini (Cài đặt → Kết nối)."
+        if not body.transcript.strip():
+            return {
+                "needs_transcript": True,
+                "kind": kind,
+                "meta": meta,
+                "message": f"{why} Hãy dán lời thoại / phụ đề của video.",
+            }
+        a, provider, note = _analyze_text(session, c, user, body.transcript, meta)
+        return {
+            **ref_out(
+                _save(
+                    session,
+                    user,
+                    a,
+                    kind="youtube",
+                    provider=provider,
+                    url=url,
+                    attribution=attribution,
+                    transcript=body.transcript,
+                    note=note or why,
+                )
+            ),
+            "needs_transcript": False,
+        }
+    # Facebook / TikTok / Instagram / Shopee / trang khác: không tải hay cào video
+    meta = oembed_meta(http, kind, body.url) if kind == "tiktok" else {}
+    name = PLATFORM_NAME.get(kind, "Trang này")
+    if not body.transcript.strip():
+        return {
+            "needs_transcript": True,
+            "kind": kind,
+            "meta": meta,
+            "message": LINK_BLOCKED.format(name=name),
+        }
+    a, provider, note = _analyze_text(session, c, user, body.transcript, meta)
+    attribution = " · ".join(x for x in (meta.get("author"), PLATFORM_NAME.get(kind, "")) if x)
+    return {
+        **ref_out(
+            _save(
+                session,
+                user,
+                a,
+                kind=kind,
+                provider=provider,
+                url=body.url,
+                attribution=attribution,
+                transcript=body.transcript,
+                note=note,
+            )
+        ),
+        "needs_transcript": False,
+    }
+
+
+class TranscriptIn(BaseModel):
+    transcript: str = Field(min_length=20, max_length=20000)
+    title: str = Field(default="", max_length=160)
+    source_url: str = Field(default="", max_length=500)
+
+
+@router.post("/transcript")
+def from_transcript(
+    body: TranscriptIn,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+    c: AppContext = Depends(ctx),
+) -> dict:
+    a, provider, note = _analyze_text(session, c, user, body.transcript, {"title": body.title})
+    if body.title:
+        a.title = body.title
+    return ref_out(
+        _save(
+            session,
+            user,
+            a,
+            kind="transcript",
+            provider=provider,
+            url=body.source_url,
+            transcript=body.transcript,
+            note=note,
+        )
+    )
+
+
+@router.post("/upload")
+async def from_upload(
+    file: Annotated[UploadFile, File(description="MP4 / MOV / WEBM, tối đa 200 MB")],
+    transcript: Annotated[str, Form(max_length=20000)] = "",
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+    c: AppContext = Depends(ctx),
+) -> dict:
+    ext = Path(file.filename or "").suffix.lower()
+    if ext not in VIDEO_EXT:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Chỉ nhận file video MP4, MOV hoặc WEBM"
+        )
+    folder = Path(c.settings.data_dir) / "media" / "references"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"tmp-{secrets.token_hex(6)}{ext}"
+    size = 0
+    try:
+        with path.open("wb") as out:
+            while chunk := await file.read(1024 * 1024):
+                size += len(chunk)
+                if size > MAX_UPLOAD:
+                    raise HTTPException(
+                        status.HTTP_422_UNPROCESSABLE_CONTENT, "Video quá lớn (tối đa 200 MB)"
+                    )
+                out.write(chunk)
+        duration, cuts = probe_duration(path), detect_cuts(path)
+        if duration is None:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "Không đọc được file video này"
+            )
+        name = (file.filename or "video")[:120]
+        gem = _gemini(session, c, user)
+        if gem is not None:
+            try:
+                a = ai_analysis_media(
+                    gem, {"title": name}, file_path=str(path), transcript=transcript
+                )
+                return ref_out(
+                    _save(
+                        session,
+                        user,
+                        a,
+                        kind="upload",
+                        provider="gemini",
+                        attribution=name,
+                        transcript=transcript,
+                        duration=duration,
+                        cuts=cuts,
+                        note=GEMINI_NOTE,
+                    )
+                )
+            except Exception as e:  # noqa: BLE001
+                log.warning("Gemini không xem được file video: %s", e)
+                why = f"Gemini không xem được file ({_err(e)})."
+        else:
+            why = ""
+        text = transcript.strip() or (transcribe_local(path) or "")
+        if not text:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                f"{why} Chưa có cách chuyển giọng nói thành chữ trên máy — thêm khoá Gemini, "
+                "hoặc dán lời thoại cùng file.".strip(),
+            )
+        a, provider, note = _analyze_text(session, c, user, text, {"title": name}, duration, cuts)
+        return ref_out(
+            _save(
+                session,
+                user,
+                a,
+                kind="upload",
+                provider=provider,
+                attribution=name,
+                transcript=text,
+                duration=duration,
+                cuts=cuts,
+                note=" ".join(x for x in (why, note) if x),
+            )
+        )
+    finally:
+        path.unlink(missing_ok=True)  # không giữ video gốc: chỉ học cấu trúc
+
+
+@router.post("/own/{video_id}")
+def from_own_video(
+    video_id: int,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+    c: AppContext = Depends(ctx),
+) -> dict:
+    video, _ = owned_video(session, user, video_id)
+    scenes = session.exec(
+        select(Scene).where(Scene.video_id == video.id).order_by(Scene.position)
+    ).all()
+    text, duration, cuts = own_video_transcript(scenes)
+    if len(text) < 20:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Video chưa có lời đọc để phân tích"
+        )
+    a, provider, note = _analyze_text(
+        session, c, user, text, {"title": video.title or ""}, duration, cuts
+    )
+    return ref_out(
+        _save(
+            session,
+            user,
+            a,
+            kind="own_video",
+            provider=provider,
+            attribution="Video của bạn",
+            transcript=text,
+            duration=duration,
+            cuts=cuts,
+            note=note,
+            video_id=video.id,
+        )
+    )
+
+
+class ApplyIn(BaseModel):
+    mode: Literal["structure", "remix"] = "structure"
+    product_id: int | None = None
+    topic: str = Field(default="", max_length=160)
+
+    @model_validator(mode="after")
+    def _need(self):
+        if self.mode == "structure" and not self.product_id and not self.topic.strip():
+            raise ValueError("Chọn sản phẩm hoặc nhập chủ đề để áp dụng cấu trúc")
+        return self
+
+
+@router.post("/{ref_id}/apply")
+def apply_ref(
+    ref_id: int,
+    body: ApplyIn,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+    c: AppContext = Depends(ctx),
+) -> dict:
+    """Viết nội dung MỚI theo giọng kênh: dùng cấu trúc / kỹ thuật của mẫu, không chép lời gốc.
+    Chế độ tự động (không xưng đã dùng, không bịa thông tin), có dòng công khai nếu là sản phẩm."""
+    r = owned_ref(session, user, ref_id)
+    a = json.loads(r.analysis_json or "{}")
+    product = owned_product(session, user, body.product_id) if body.product_id else None
+    topic = body.topic.strip() or (a.get("topic") or r.title)
+    notes, angle = structure_brief(a, body.mode)
+    length = length_for(r.duration_s)
+    persona = _persona(session, user)
+    llm = ai_client(session, c, user)
+    orig = Originality()
+    ai_error = ""
+    content = None
+    if llm is not None:
+        for attempt in range(2):
+            try:
+                extra = ""
+                if attempt and orig.phrase:
+                    extra = (
+                        f"\nLần trước bị trùng lời gốc ở đoạn “{orig.phrase}”. "
+                        "Viết lại hoàn toàn bằng lời khác."
+                    )
+                content = ai_main(
+                    llm, persona, product, topic, notes + extra, length, "auto", angle
+                )
+            except Exception as e:  # noqa: BLE001
+                ai_error = f"AI lỗi: {_err(e)} — đang dùng mẫu dự phòng."
+                content = None
+                break
+            run, phrase = longest_common_run(
+                "\n".join(content.narration) + "\n" + content.caption, r.transcript
+            )
+            orig.max_run, orig.phrase = run, phrase
+            if run < MAX_RUN:
+                break
+            orig.rewrites += 1
+    if content is None:
+        # Mẫu dự phòng chỉ dựng khung chung từ chủ đề / sản phẩm: ghi chú cấu trúc là chỉ dẫn
+        # cho AI, không được đọc thành lời.
+        content = rules_main(persona, product, topic, "", length, "auto", "")
+        content.note = (
+            "Mẫu dự phòng – khung chung, chưa áp dụng đúng cấu trúc mẫu. "
+            "Thêm khoá Gemini để AI viết theo cấu trúc"
+        )
+    # Lần cuối: bỏ câu nào vẫn trùng >= 8 từ với lời gốc
+    content.narration, orig.dropped = drop_copied(content.narration, r.transcript)
+    run, phrase = longest_common_run("\n".join(content.narration), r.transcript)
+    orig.max_run, orig.phrase = run, phrase
+    out = content.out()
+    return {
+        **out,
+        "ai_error": ai_error,
+        "has_key": llm is not None,
+        "mode": body.mode,
+        "topic": topic,
+        "product_id": product.id if product else None,
+        "originality": orig.out(),
+        "reference": {
+            "id": r.id,
+            "title": r.title,
+            "attribution": r.attribution,
+            "source_url": r.source_url,
+        },
+    }
+
+
+def cleanup_tmp(data_dir: str) -> None:
+    """Xoá file tạm còn sót (vd. server tắt giữa chừng)."""
+    folder = Path(data_dir) / "media" / "references"
+    if folder.exists():
+        shutil.rmtree(folder, ignore_errors=True)

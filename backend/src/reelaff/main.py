@@ -24,6 +24,7 @@ from reelaff.api import (
     ideas,
     integrations,
     queue,
+    references,
     reports,
     shopee,
     stock,
@@ -259,6 +260,7 @@ def create_app(
         auto,
         editor,
         writer,
+        references,
     ):
         app.include_router(module.router)
     return app

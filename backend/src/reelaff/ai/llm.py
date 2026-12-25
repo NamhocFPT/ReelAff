@@ -123,7 +123,7 @@ class GeminiLLM:
         self.json_retries = json_retries
         self.sleep = sleep
 
-    def _call(self, model: str, system: str, prompt: str, schema: type[BaseModel]) -> str:
+    def _call(self, model: str, system: str, prompt, schema: type[BaseModel]) -> str:
         from google.genai import types
 
         response = self.client.models.generate_content(
@@ -144,7 +144,49 @@ class GeminiLLM:
             raise ValueError("Gemini trả về rỗng")
         return text
 
-    def parse(self, system: str, prompt: str, schema: type[T], effort: str = "medium") -> T:
+    def parse_media(
+        self,
+        system: str,
+        prompt: str,
+        schema: type[T],
+        youtube_url: str | None = None,
+        file_path: str | None = None,
+        poll: float = 2.0,
+        timeout: float = 300.0,
+    ) -> T:
+        """Gemini "xem" video: link YouTube công khai (truyền thẳng URL, không tải về) hoặc file
+        người dùng tải lên (Files API; xoá file trên Google sau khi phân tích)."""
+        from google.genai import types
+
+        uploaded = None
+        try:
+            if youtube_url:
+                media = types.Part(file_data=types.FileData(file_uri=youtube_url))
+            elif file_path:
+                uploaded = self.client.files.upload(file=file_path)
+                waited = 0.0
+                while (
+                    str(getattr(getattr(uploaded, "state", None), "name", "ACTIVE")) == "PROCESSING"
+                ):
+                    if waited >= timeout:
+                        raise AIError("Gemini xử lý video quá lâu, thử lại với video ngắn hơn.")
+                    self.sleep(poll)
+                    waited += poll
+                    uploaded = self.client.files.get(name=uploaded.name)
+                if str(getattr(getattr(uploaded, "state", None), "name", "ACTIVE")) == "FAILED":
+                    raise AIError("Gemini không đọc được file video này.")
+                media = uploaded
+            else:
+                raise ValueError("Cần link YouTube hoặc file video")
+            return self.parse(system, [media, prompt], schema)
+        finally:
+            if uploaded is not None:
+                try:
+                    self.client.files.delete(name=uploaded.name)
+                except Exception:  # noqa: BLE001 — file tự hết hạn sau 48 giờ
+                    pass
+
+    def parse(self, system: str, prompt, schema: type[T], effort: str = "medium") -> T:
         model = self.model
         waited = 0.0
         last: Exception | None = None

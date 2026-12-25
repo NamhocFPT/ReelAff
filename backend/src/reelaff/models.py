@@ -420,3 +420,24 @@ class AutoRun(SQLModel, table=True):
     length: str = "medium"  # độ dài nội dung chính: short | medium | long
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
+
+
+class Reference(SQLModel, table=True):
+    """ "Mẫu tham khảo": cấu trúc học được từ một video mẫu (link YouTube, file tải lên, lời thoại
+    dán vào, hoặc video của chính mình). Chỉ lưu phân tích + lời thoại để học cấu trúc;
+    không lưu / không dùng lại hình ảnh, âm thanh của video gốc."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    title: str = ""
+    source_kind: str = "transcript"  # youtube | upload | transcript | own_video | tiktok | ...
+    source_url: str = ""
+    attribution: str = ""  # tác giả / tên kênh / tên file gốc
+    transcript: str = ""
+    duration_s: float | None = None
+    cuts: int | None = None
+    analysis_json: str = "{}"
+    provider: str = "rules"  # gemini | claude | rules
+    note: str = ""  # vì sao chỉ phân tích bằng luật / AI lỗi gì
+    video_id: int | None = Field(default=None, foreign_key="video.id")
+    created_at: datetime = Field(default_factory=utcnow)
