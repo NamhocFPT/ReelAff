@@ -31,6 +31,37 @@ Mỗi video có thanh tiến trình ở đầu trang, luôn có nút **Bước t
 | 7 | Lên lịch đăng | Bạn làm | Chọn giờ (giờ VN) hoặc khung gợi ý | Gợi ý giờ trống, chặn vượt giới hạn | — |
 | 8 | Đã đăng / Báo cáo | Tự động | Không cần; có thể tạm dừng / Đăng ngay | Đăng Reel, bình luận link, thử lại khi lỗi | — |
 
+### Luồng nhanh (Video tự do)
+
+1. Nhập tiêu đề / chủ đề → bấm **Viết kịch bản bằng AI** (nút chính). Muốn xem ý tưởng trước thì bấm
+   **hoặc xem ý tưởng trước** rồi chọn **Viết kịch bản** trên thẻ ý tưởng.
+2. Viết xong, trang **tự cuộn xuống mục 2** (kịch bản). Lúc này nút chính là **Chia cảnh**; nút AI đổi thành
+   **Viết lại bằng AI**.
+3. Cột phải: chọn **Bối cảnh**, xem **Tóm tắt** (số câu, thời lượng, chỗ cần điền).
+4. **Nháp tự lưu** trên trình duyệt: tải lại trang hay quay lại sau vẫn còn. **Bỏ nháp, làm lại từ đầu** để xoá.
+
+### Học từ video mẫu (`/references`)
+
+Rút ra cấu trúc của một video hay rồi viết nội dung **mới** theo giọng Vẹt:
+
+| Nguồn | Cách đọc |
+|-------|----------|
+| Link YouTube / Shorts công khai | Gemini xem thẳng link (không tải video về). Cần khoá Gemini; không có khoá thì dán lời thoại. |
+| Link Facebook / TikTok / Instagram / Shopee | Không tải hay cào video (điều khoản nền tảng). Dán lời thoại / caption, hoặc tải file bạn có quyền dùng. TikTok lấy thêm tên + tác giả qua oEmbed công khai. |
+| Tải video (MP4 / MOV / WEBM ≤ 200 MB) | Máy đo thời lượng + số lần chuyển cảnh (ffmpeg); Gemini nghe lời thoại. File gốc xoá ngay sau khi phân tích. |
+| Dán lời thoại | Phân tích chữ (AI hoặc luật). |
+| Video của tôi | Phân tích lời đọc + nhịp các cảnh của video trong Kho để chỉ ra điểm cần cải thiện. |
+
+Kết quả lưu thành **Mẫu tham khảo** (kèm nguồn): kiểu mở đầu, 3 giây đầu, các nhịp và thời lượng, chuyển cảnh / 10 giây,
+tốc độ nói, chữ trên màn hình, kêu gọi, kỹ thuật giữ chân, vì sao hiệu quả, điểm yếu.
+
+- **Áp dụng cấu trúc**: chọn sản phẩm (ảnh thật, có dòng công khai) hoặc chủ đề → kịch bản mới theo nhịp của mẫu.
+- **Xoay mới nội dung**: cùng chủ đề, góc nhìn và lời nói mới.
+- **Chống trùng lời gốc**: lời mới không được trùng chuỗi từ 8 từ liên tiếp trở lên với lời gốc (AI viết lại; còn trùng thì bỏ câu đó).
+  Không bao giờ dùng hình / tiếng của video gốc. Chỉ dùng lại nội dung gốc khi bạn sở hữu hoặc được phép.
+- Viết xong: **Dùng trong Video tự do** (mở sẵn bản nháp) hoặc **Tạo video với sản phẩm này** (sang Phân cảnh).
+- Gemini gói miễn phí: Google có thể dùng nội dung gửi lên để cải thiện sản phẩm — không gửi video có thông tin cá nhân.
+
 ## 3. Kho video (`/videos`)
 
 - Tab: Tất cả · Bản nháp · Đang dựng · Chờ duyệt · Đã lên lịch · Đã đăng · Lỗi · Lưu trữ (kèm số lượng).
