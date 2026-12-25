@@ -26,6 +26,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Bỏ qua API, file tĩnh, ảnh tối ưu và favicon.
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|svg|ico)$).*)"],
+  // Bỏ qua API, file tĩnh, ảnh tối ưu, favicon và manifest (logo cần tải được trước khi đăng nhập).
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|manifest.webmanifest|.*\\.(?:png|jpg|svg|ico)$).*)"],
 };

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="ReelAff">
+  <title>ReelAff</title>
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3BA3F5"/><stop offset="1" stop-color="#0F63B5"/></linearGradient></defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <circle cx="256" cy="268" r="196" fill="rgba(255,255,255,0.16)"/>
+  <g transform="translate(256 286) scale(2.9) translate(-100 -82)">
+    <path d="M 92 42 C 84 18 96 8 102 4 C 100 18 104 30 104 42 Z" fill="#2BB673" stroke="#1B1B1F" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M 104 44 C 108 22 122 16 130 16 C 122 26 118 36 114 48 Z" fill="#2BB673" stroke="#1B1B1F" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="100" cy="82" r="44" fill="#FAD85D" stroke="#1B1B1F" stroke-width="3"/>
+    <circle cx="70" cy="98" r="8" fill="#FF8FA3" opacity="0.75"/>
+    <circle cx="130" cy="98" r="8" fill="#FF8FA3" opacity="0.75"/>
+    <circle cx="80" cy="76" r="15" fill="#fff" stroke="#1B1B1F" stroke-width="2.5"/>
+    <circle cx="120" cy="76" r="15" fill="#fff" stroke="#1B1B1F" stroke-width="2.5"/>
+    <circle cx="81" cy="77" r="6.6" fill="#1B1B1F"/>
+    <circle cx="121" cy="77" r="6.6" fill="#1B1B1F"/>
+    <circle cx="83.5" cy="74" r="2.4" fill="#fff"/>
+    <circle cx="123.5" cy="74" r="2.4" fill="#fff"/>
+    <path d="M 84 96 C 86 84 114 84 116 96 C 114 108 104 116 100 120 C 96 114 86 106 84 96 Z" fill="#FF9F1C" stroke="#1B1B1F" stroke-width="3" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(396 400)">
+    <circle r="66" fill="#FAD85D" stroke="#1F7FD9" stroke-width="14"/>
+    <path d="M -18 -30 L 32 0 L -18 30 Z" fill="#1B1B1F" stroke="#1B1B1F" stroke-width="10" stroke-linejoin="round"/>
+  </g>
+</svg>

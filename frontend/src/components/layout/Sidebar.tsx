@@ -24,6 +24,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
+import { BrandMark } from "@/components/ui/BrandMark";
 import { useConnections, type Health } from "@/features/connections/ConnectionsProvider";
 
 const DOT: Partial<Record<Health, string>> = {
@@ -203,7 +204,7 @@ function NavList({ expanded, onNavigate }: { expanded: boolean; onNavigate?: () 
 function Logo({ expanded, onNavigate }: { expanded: boolean; onNavigate?: () => void }) {
   return (
     <Link href="/" aria-label="ReelAff" onClick={onNavigate} className={`flex shrink-0 items-center gap-3 ${expanded ? "" : "justify-center"}`}>
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-violet text-lg font-bold text-white shadow-md shadow-primary/25">R</span>
+      <BrandMark size={40} />
       {expanded && (
         <span className="leading-tight">
           <span className="block whitespace-nowrap text-lg font-bold tracking-tight">ReelAff</span>
