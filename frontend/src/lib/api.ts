@@ -8,6 +8,9 @@ import type {
   ContentLength,
   ContentSection,
   MainContent,
+  Reference,
+  ReferenceApply,
+  ReferenceLinkResult,
   AiSettings,
   AutoBatch,
   AutoInput,
@@ -227,6 +230,20 @@ export const api = {
     request<ScriptsResult>("POST", "/api/topics/script-suggestions", { topic, pillar, use_friend: useFriend }),
   suggestScripts: (productId: number, pillar: string) =>
     request<ScriptsResult>("POST", `/api/products/${productId}/script-suggestions`, { pillar }),
+  references: () => request<Reference[]>("GET", "/api/references"),
+  deleteReference: (id: number) => request<void>("DELETE", `/api/references/${id}`),
+  referenceFromLink: (url: string, transcript = "") => request<ReferenceLinkResult>("POST", "/api/references/link", { url, transcript }),
+  referenceFromTranscript: (transcript: string, title = "", source_url = "") =>
+    request<Reference>("POST", "/api/references/transcript", { transcript, title, source_url }),
+  referenceFromUpload: (file: File, transcript = "") => {
+    const form = new FormData();
+    form.append("file", file);
+    if (transcript.trim()) form.append("transcript", transcript);
+    return requestForm<Reference>("/api/references/upload", form);
+  },
+  referenceFromVideo: (videoId: number) => request<Reference>("POST", `/api/references/own/${videoId}`),
+  applyReference: (id: number, b: { mode: "structure" | "remix"; product_id?: number; topic?: string }) =>
+    request<ReferenceApply>("POST", `/api/references/${id}/apply`, b),
   writeMain: (b: { product_id?: number; topic?: string; idea_id?: number; notes?: string; length: ContentLength }) =>
     request<MainContent>("POST", "/api/writer/main", b),
   rewriteMain: (b: {

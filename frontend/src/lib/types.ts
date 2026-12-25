@@ -719,3 +719,48 @@ export interface MainContent {
   ai_error: string;
   has_key?: boolean;
 }
+
+// ---- Học từ video mẫu ----
+export interface ReferenceBeat {
+  name: string;
+  purpose: string;
+  seconds: number | null;
+}
+export interface ReferenceAnalysis {
+  title: string;
+  topic: string;
+  hook_type: string;
+  hook_text: string;
+  beats: ReferenceBeat[];
+  on_screen_text: string;
+  cta: string;
+  techniques: string[];
+  why_it_works: string[];
+  weak_points: string[];
+  tone: string;
+}
+export interface Reference {
+  id: number;
+  title: string;
+  source_kind: "youtube" | "upload" | "transcript" | "own_video" | "tiktok" | "facebook" | "instagram" | "shopee" | "other";
+  source_url: string;
+  attribution: string;
+  transcript: string;
+  duration_s: number | null;
+  cuts: number | null;
+  pacing: { words: number; duration_s: number | null; words_per_sec?: number | null; cuts?: number; cuts_per_10s?: number };
+  analysis: ReferenceAnalysis;
+  provider: "gemini" | "claude" | "rules";
+  note: string;
+  video_id: number | null;
+  created_at: string;
+}
+export type ReferenceLinkResult =
+  | (Reference & { needs_transcript: false })
+  | { needs_transcript: true; kind: string; message: string; meta: { title?: string; author?: string } };
+export interface ReferenceApply extends MainContent {
+  topic: string;
+  product_id: number | null;
+  originality: { max_run: number; phrase: string; dropped: string[]; rewrites: number; ok: boolean; limit: number };
+  reference: { id: number; title: string; attribution: string; source_url: string };
+}
