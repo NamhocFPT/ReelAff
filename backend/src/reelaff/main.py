@@ -38,6 +38,7 @@ from reelaff.api import (
 from reelaff.api import autopilot as autopilot_api
 from reelaff.api import images as images_api
 from reelaff.api import mcp as mcp_api
+from reelaff.api import research as research_api
 from reelaff.api import studio as studio_api
 from reelaff.api import tiktok as tiktok_api
 from reelaff.api import trends as trends_api
@@ -314,6 +315,7 @@ def create_app(
         trends_api,
         images_api,
         tiktok_api,
+        research_api,
     ):
         app.include_router(module.router)
     return app

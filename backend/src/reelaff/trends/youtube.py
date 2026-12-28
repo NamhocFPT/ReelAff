@@ -215,3 +215,201 @@ class YouTubeClient:
         )
         vids = self._videos(data, now)
         return [v for v in vids if v.is_short] if shorts else vids
+
+
+# ---------------------------------------------------------------- nghiên cứu (kênh, bình luận)
+
+UNITS.update({"channels": 1, "playlistItems": 1, "commentThreads": 1})
+
+_HANDLE = re.compile(r"(?:youtube\.com/)?(@[\w.\-]{3,30})")
+_CHANNEL_ID = re.compile(r"(UC[\w-]{22})")
+
+
+@dataclass
+class ChannelInfo:
+    channel_id: str
+    title: str
+    handle: str
+    subscribers: int
+    hidden_subs: bool
+    views: int
+    videos: int
+    country: str
+    created_at: str
+    thumb_url: str
+    uploads: str
+    url: str
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def parse_channel_ref(text: str) -> tuple[str, str] | None:
+    """Link / @handle / ID kênh → ("id", UC…) | ("handle", @…)."""
+    text = text.strip()
+    if m := _CHANNEL_ID.search(text):
+        return "id", m.group(1)
+    if m := _HANDLE.search(text):
+        return "handle", m.group(1)
+    return None
+
+
+def _channel(it: dict) -> ChannelInfo:
+    sn, st = it.get("snippet", {}), it.get("statistics", {})
+    thumbs = sn.get("thumbnails", {})
+    handle = sn.get("customUrl", "") or ""
+    return ChannelInfo(
+        channel_id=it.get("id", ""),
+        title=sn.get("title", ""),
+        handle=handle,
+        subscribers=int(st.get("subscriberCount", 0) or 0),
+        hidden_subs=bool(st.get("hiddenSubscriberCount", False)),
+        views=int(st.get("viewCount", 0) or 0),
+        videos=int(st.get("videoCount", 0) or 0),
+        country=sn.get("country", "") or "",
+        created_at=sn.get("publishedAt", ""),
+        thumb_url=next((thumbs[k]["url"] for k in ("medium", "default") if k in thumbs), ""),
+        uploads=it.get("contentDetails", {}).get("relatedPlaylists", {}).get("uploads", ""),
+        url=f"https://www.youtube.com/{handle}"
+        if handle.startswith("@")
+        else f"https://www.youtube.com/channel/{it.get('id', '')}",
+    )
+
+
+class ResearchClient(YouTubeClient):
+    """Thêm các lệnh đọc kênh, video đã đăng, bình luận (đều 1 đơn vị) và search thô."""
+
+    def channels(self, ids: list[str]) -> list[ChannelInfo]:
+        out: list[ChannelInfo] = []
+        for i in range(0, len(ids), 50):
+            chunk = ids[i : i + 50]
+            data = self._get(
+                "channels",
+                {
+                    "part": "snippet,statistics,contentDetails",
+                    "id": ",".join(chunk),
+                    "maxResults": 50,
+                },
+            )
+            out.extend(_channel(it) for it in data.get("items", []))
+        return out
+
+    def channel_by_ref(self, ref: str) -> ChannelInfo:
+        parsed = parse_channel_ref(ref)
+        if not parsed:
+            raise YouTubeError(
+                "Không nhận ra kênh. Dán link kênh, @tên hoặc ID (UC…).", "not_found"
+            )
+        kind, value = parsed
+        params = {"part": "snippet,statistics,contentDetails"}
+        params["id" if kind == "id" else "forHandle"] = value
+        items = self._get("channels", params).get("items", [])
+        if not items:
+            raise YouTubeError(f"Không tìm thấy kênh {value}.", "not_found")
+        return _channel(items[0])
+
+    def recent_uploads(
+        self, uploads: str, limit: int = 50, now: datetime | None = None
+    ) -> list[TrendVideo]:
+        data = self._get(
+            "playlistItems",
+            {"part": "contentDetails", "playlistId": uploads, "maxResults": max(1, min(limit, 50))},
+        )
+        ids = [it["contentDetails"]["videoId"] for it in data.get("items", [])]
+        if not ids:
+            return []
+        vids = self._get(
+            "videos", {"part": "snippet,statistics,contentDetails", "id": ",".join(ids)}
+        )
+        return self._videos(vids, now or datetime.now(UTC))
+
+    def video_details(self, video_id: str) -> tuple[TrendVideo, dict]:
+        """Video + phần snippet thô (tag, mô tả, kênh)."""
+        data = self._get("videos", {"part": "snippet,statistics,contentDetails", "id": video_id})
+        items = data.get("items", [])
+        if not items:
+            raise YouTubeError("Không tìm thấy video (đã xoá hoặc riêng tư).", "not_found")
+        v = self._videos(data, datetime.now(UTC))[0]
+        sn = items[0].get("snippet", {})
+        thumbs = sn.get("thumbnails", {})
+        raw = {
+            "tags": sn.get("tags", []) or [],
+            "description": (sn.get("description", "") or "")[:2000],
+            "channel_id": sn.get("channelId", ""),
+            "thumb_hd": next(
+                (thumbs[k]["url"] for k in ("maxres", "high", "medium", "default") if k in thumbs),
+                "",
+            ),
+            "language": sn.get("defaultAudioLanguage") or sn.get("defaultLanguage") or "",
+        }
+        return v, raw
+
+    def comments(self, video_id: str, limit: int = 50) -> list[dict]:
+        try:
+            data = self._get(
+                "commentThreads",
+                {
+                    "part": "snippet",
+                    "videoId": video_id,
+                    "order": "relevance",
+                    "maxResults": max(1, min(limit, 100)),
+                    "textFormat": "plainText",
+                },
+            )
+        except YouTubeError as e:
+            if "commentsDisabled" in e.raw:
+                return []
+            raise
+        out = []
+        for it in data.get("items", []):
+            top = it.get("snippet", {}).get("topLevelComment", {}).get("snippet", {})
+            out.append(
+                {
+                    "text": (top.get("textDisplay", "") or "")[:500],
+                    "likes": int(top.get("likeCount", 0) or 0),
+                    "replies": int(it.get("snippet", {}).get("totalReplyCount", 0) or 0),
+                }
+            )
+        return out
+
+    def search_ids(
+        self,
+        q: str,
+        days: int = 30,
+        shorts: bool = True,
+        limit: int = 50,
+        order: str = "viewCount",
+        now: datetime | None = None,
+    ) -> tuple[list[str], int]:
+        """search.list thô (100 đơn vị) → (id video, tổng số kết quả ước tính của YouTube)."""
+        now = now or datetime.now(UTC)
+        params = {
+            "part": "id",
+            "type": "video",
+            "q": q,
+            "order": order,
+            "publishedAfter": (now - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "regionCode": "VN",
+            "relevanceLanguage": "vi",
+            "maxResults": max(1, min(limit, 50)),
+        }
+        if shorts:
+            params["videoDuration"] = "short"
+        data = self._get("search", params)
+        ids = [
+            it["id"]["videoId"] for it in data.get("items", []) if it.get("id", {}).get("videoId")
+        ]
+        return ids, int(data.get("pageInfo", {}).get("totalResults", 0) or 0)
+
+    def videos_by_ids(self, ids: list[str], now: datetime | None = None):
+        out: list[TrendVideo] = []
+        raw_channels: dict[str, str] = {}
+        for i in range(0, len(ids), 50):
+            data = self._get(
+                "videos",
+                {"part": "snippet,statistics,contentDetails", "id": ",".join(ids[i : i + 50])},
+            )
+            for it in data.get("items", []):
+                raw_channels[it.get("id", "")] = it.get("snippet", {}).get("channelId", "")
+            out.extend(self._videos(data, now or datetime.now(UTC)))
+        return out, raw_channels

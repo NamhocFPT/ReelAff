@@ -513,6 +513,8 @@ class AutopilotConfig(SQLModel, table=True):
     stock_mode: str = "auto"
     series_id: int | None = Field(default=None, foreign_key="series.id")
     auto_schedule: bool = True  # video đã DUYỆT thì tự xếp vào giờ đã lên kế hoạch
+    # Tự chấm kịch bản (AI) khi tạo tự động: câu mở < ngưỡng thì viết lại câu mở (0 = tắt)
+    min_hook_score: int = 0
     last_run_on: str = ""  # YYYY-MM-DD (giờ VN) của lần chạy hằng ngày gần nhất
     last_run_at: datetime | None = None
     last_note: str = ""
@@ -561,6 +563,20 @@ class TrendCache(SQLModel, table=True):
     payload_json: str = "[]"
     units: int = 0
     fetched_at: datetime = Field(default_factory=utcnow, index=True)
+
+
+class ResearchItem(SQLModel, table=True):
+    """Lịch sử "Nghiên cứu": mỗi lần quét ngách / phân tích kênh / từ khoá / video / chấm điểm."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    kind: str = Field(index=True)  # videos | niche | channel | compare | keyword | video | score
+    title: str = ""
+    query: str = ""
+    summary: str = ""
+    payload_json: str = "{}"
+    units: int = 0
+    created_at: datetime = Field(default_factory=utcnow, index=True)
 
 
 class AiUsage(SQLModel, table=True):

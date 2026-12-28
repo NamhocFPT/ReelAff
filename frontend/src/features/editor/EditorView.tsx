@@ -13,6 +13,7 @@ import { LoadError, PageSkeleton } from "@/components/ui/PageState";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useToast } from "@/components/ui/Toast";
 import { BackgroundPicker } from "@/features/storyboard/BackgroundPicker";
+import { ScriptScore } from "@/features/research/ScriptScore";
 import { isBusy } from "@/features/storyboard/labels";
 import { api, ApiError } from "@/lib/api";
 import type { SceneEdit, Storyboard, VideoVersionItem } from "@/lib/types";
@@ -339,6 +340,10 @@ export function EditorView({ videoId, pollMs = 3000 }: { videoId: number; pollMs
       )}
 
       <AiCommandBar videoId={video.id} disabled={locked} onApplied={runLogged} />
+      <details className="rounded-2xl border border-border bg-surface px-4 py-3">
+        <summary className="cursor-pointer text-sm font-semibold">Chấm điểm kịch bản bằng AI</summary>
+        <ScriptScore className="mt-3" script={scenes.map((s) => s.narration).join("\n")} title={video.title ?? ""} />
+      </details>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(260px,380px)_1fr]">
         <div className="space-y-2 lg:sticky lg:top-4 lg:self-start">

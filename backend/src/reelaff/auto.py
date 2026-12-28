@@ -369,6 +369,9 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
         lines = [x for x in content.narration if x]
         if len(lines) < 2:
             raise AutoError("Kịch bản tự động quá ngắn sau khi bỏ các chỗ cần trải nghiệm thật")
+        lines, score_note = _check_hook(session, run, llm, lines, idea.hook)
+        if score_note:
+            note = f"{note} · {score_note}".strip(" ·") if note else score_note
         caption = content.caption
         if content.hashtags:
             caption = f"{caption}\n{' '.join(content.hashtags)}"
@@ -671,3 +674,28 @@ def recover_runs(session: Session) -> None:
         run.status = "queued"
         _save(session, run)
         JobQueue(session).enqueue(AUTO_JOB, {"run_id": run.id}, max_attempts=1)
+
+
+def _check_hook(session: Session, run, llm, lines: list[str], title: str) -> tuple[list[str], str]:
+    """Lái tự động bật "tự chấm kịch bản": AI chấm, câu mở dưới ngưỡng thì thay bằng câu mở tốt hơn.
+    Lỗi AI không làm hỏng video (giữ nguyên kịch bản)."""
+    from reelaff.models import AutopilotConfig
+
+    cfg = session.exec(
+        select(AutopilotConfig).where(AutopilotConfig.user_id == run.user_id)
+    ).first()
+    if llm is None or cfg is None or cfg.min_hook_score <= 0:
+        return lines, ""
+    from reelaff.research.ai import overall, score_script
+
+    try:
+        sc = score_script(llm, "\n".join(lines), title)
+    except Exception as e:  # noqa: BLE001
+        log.warning("Chấm kịch bản tự động lỗi: %s", e)
+        return lines, ""
+    set_state(run, script_score={"overall": overall(sc), "hook": sc.hook.score})
+    if sc.hook.score < cfg.min_hook_score and sc.better_hook.strip():
+        return [sc.better_hook.strip(), *lines[1:]], (
+            f"câu mở {sc.hook.score}/10 < {cfg.min_hook_score}: đã viết lại"
+        )
+    return lines, f"điểm kịch bản {overall(sc)}/10"

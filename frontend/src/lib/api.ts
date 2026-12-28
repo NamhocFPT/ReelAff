@@ -6,7 +6,7 @@ import type { ReviewNhanhProps } from "@video/templates/ReviewNhanh/schema";
 
 import { ApiError } from "./api-error";
 import { startTask } from "./tasks";
-import type { ImageGenOptions, ImageGenResult, ImageKind, TikTokPack, TrendOptions, TrendQuery, TrendResult, StudioAction, StudioBoard, StudioBulkResult, McpState, AssetLibraryData, AiUsage, Acting, BrandDna, BrandDnaState, DnaAnalysis, AiCommandResult, EditOp, EditorPresets, TimedWord, VariationResult, VideoVersionItem, AutopilotConfig, AutopilotData, AutopilotDigest, PlanItem, ActingCatalog, AiChoice, AiSettings, Aspect, AutoBatch, AutoInput, AutoRun, BatchInput, BrandKit, ChannelProfile, Character, CharacterInput, CharacterLibrary, CheckResponse, CheckResult, ContentLength, ContentSection, DashboardData, FreeformOptions, Idea, IdeasResult, IdeaStatus, Integration, MainContent, ManualProductInput, Offer, OfferPage, OfferSort, Onboarding, PostDraft, Product, Provider, QueueData, QueueItem, Reference, ReferenceApply, ReferenceLinkResult, ReportSummary, SaveResult, SceneEdit, ScriptsResult, Series, SeriesInput, SettingId, StockItem, StockProvider, Storyboard, User, Video, Workflow } from "./types";
+import type { ChannelReport, KeywordReport, NicheChannel, OutlierVideo, ResearchHistoryItem, ResearchMeta, ResearchOptions, ResearchVideo, ScriptScoreResult, VideoInsight, ImageGenOptions, ImageGenResult, ImageKind, TikTokPack, TrendOptions, TrendQuery, TrendResult, StudioAction, StudioBoard, StudioBulkResult, McpState, AssetLibraryData, AiUsage, Acting, BrandDna, BrandDnaState, DnaAnalysis, AiCommandResult, EditOp, EditorPresets, TimedWord, VariationResult, VideoVersionItem, AutopilotConfig, AutopilotData, AutopilotDigest, PlanItem, ActingCatalog, AiChoice, AiSettings, Aspect, AutoBatch, AutoInput, AutoRun, BatchInput, BrandKit, ChannelProfile, Character, CharacterInput, CharacterLibrary, CheckResponse, CheckResult, ContentLength, ContentSection, DashboardData, FreeformOptions, Idea, IdeasResult, IdeaStatus, Integration, MainContent, ManualProductInput, Offer, OfferPage, OfferSort, Onboarding, PostDraft, Product, Provider, QueueData, QueueItem, Reference, ReferenceApply, ReferenceLinkResult, ReportSummary, SaveResult, SceneEdit, ScriptsResult, Series, SeriesInput, SettingId, StockItem, StockProvider, Storyboard, User, Video, Workflow } from "./types";
 
 export { ApiError } from "./api-error";
 
@@ -369,6 +369,20 @@ export const api = {
     const p = new URLSearchParams({ mode: t.mode, q: t.q ?? "", category: t.category ?? "", days: String(t.days ?? 7), shorts: String(t.shorts ?? true), refresh: String(!!t.refresh) });
     return request<TrendResult>("GET", `/api/trends/youtube?${p}`);
   },
+  researchOptions: () => request<ResearchOptions>("GET", "/api/research/options"),
+  researchVideos: (q: string, days: number, shorts: boolean, sort: string, refresh = false) =>
+    request<{ items: ResearchVideo[]; total_results: number } & ResearchMeta>("GET", `/api/research/videos${qs({ q, days, shorts, sort, refresh })}`),
+  researchNiche: (q: string, days: number, shorts: boolean, min_subs: number, max_subs: number, refresh = false) =>
+    request<{ keyword: string; videos: OutlierVideo[]; channels: NicheChannel[] } & ResearchMeta>("GET", `/api/research/niche${qs({ q, days, shorts, min_subs, max_subs, refresh })}`),
+  researchChannel: (ref: string, refresh = false) => request<ChannelReport & ResearchMeta>("GET", `/api/research/channel${qs({ ref, refresh })}`),
+  researchCompare: (refs: string[], refresh = false) => request<{ channels: ChannelReport[] } & ResearchMeta>("GET", `/api/research/compare${qs({ refs: refs.join(","), refresh })}`),
+  researchKeyword: (q: string, days: number, shorts: boolean, refresh = false) => request<KeywordReport & ResearchMeta>("GET", `/api/research/keyword${qs({ q, days, shorts, refresh })}`),
+  researchVideo: (ref: string, refresh = false) => request<VideoInsight & ResearchMeta>("GET", `/api/research/video${qs({ ref, refresh })}`),
+  scoreScript: (b: { script?: string; title?: string; reference_id?: number }) => request<ScriptScoreResult>("POST", "/api/research/score", b),
+  researchIdeas: (topics: string[], source = "") => request<{ added: string[]; skipped: number }>("POST", "/api/research/ideas", { topics, source }),
+  researchHistory: (kind = "") => request<ResearchHistoryItem[]>("GET", `/api/research/history${qs({ kind })}`),
+  researchItem: (id: number) => request<ResearchHistoryItem>("GET", `/api/research/history/${id}`),
+  deleteResearchItem: (id: number) => request<void>("DELETE", `/api/research/history/${id}`),
   studio: () => request<StudioBoard>("GET", "/api/studio"),
   studioBulk: (action: StudioAction, ids: number[], note?: string) => request<StudioBulkResult>("POST", "/api/studio/bulk", { action, ids, note }),
   mcpState: () => request<McpState>("GET", "/api/claude-desktop"),

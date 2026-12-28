@@ -1,5 +1,6 @@
 "use client";
 
+import { ScriptScore } from "@/features/research/ScriptScore";
 import { RefreshCw, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -210,6 +211,12 @@ export function MainContentWriter({
             {content.slots.length > 0 && (
               <span className="block text-xs text-amber">Còn {content.slots.length} chỗ [trong ngoặc vuông]: điền trải nghiệm thật hoặc bỏ đi trước khi chia cảnh.</span>
             )}
+            <ScriptScore
+              className="pt-2"
+              script={content.narration.filter((l) => l.trim()).join("\n")}
+              title={content.hook}
+              onUseHook={(h) => patch({ hook: h, narration: [h, ...content.narration.slice(1)] })}
+            />
           </Part>
 
           <Part label="Caption Facebook" action={again("caption")}>

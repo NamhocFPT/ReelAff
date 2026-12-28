@@ -106,3 +106,10 @@
 - [x] MCP cục bộ cho Claude Desktop, mã truy cập, chỉ tới bước Duyệt (9928ec4)
 - [ ] Sau này: Claude Desktop xem ảnh khung hình / bản xem trước video (MCP resources)
 - [ ] Sau này: Lái tự động học từ số liệu Reels thật khi đã có đủ dữ liệu đăng
+
+## Nghiên cứu YouTube (2026-12-28)
+
+- [x] Trang Nghiên cứu: video nhiều view, quét ngách, phân tích + so sánh kênh, từ khoá, bình luận/tag/ảnh thu nhỏ, chấm kịch bản, lịch sử (YouTube Data API v3 + AI).
+- [x] Lái tự động: tuỳ chọn tự chấm kịch bản, câu mở dưới ngưỡng thì viết lại.
+- [ ] Không làm (chưa có đường chính thức): TikTok Research API chỉ dành cho nhà nghiên cứu học thuật được duyệt; Creative Center không có API công khai; API TikTok Shop affiliate cần là đối tác TikTok Shop. Douyin/Bilibili: không có API dùng được cho việc này, phim ngắn có bản quyền — không lấy, không đăng lại. Vẫn dán lời thoại / tải file ở Video mẫu.
+- [ ] Nhân khẩu học thật cho kênh của chính mình: YouTube Analytics API (OAuth) — làm khi có kênh YouTube riêng.

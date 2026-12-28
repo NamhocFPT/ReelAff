@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpenCheck, ExternalLink, Flame, Loader2, RefreshCw, Repeat2, Search, ShoppingBag, TrendingUp, Wand2 } from "lucide-react";
+import { BookOpenCheck, ExternalLink, Flame, Loader2, Microscope, RefreshCw, Repeat2, Search, ShoppingBag, TrendingUp, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
@@ -144,7 +144,7 @@ export function TrendsView() {
         </div>
       </Card>
 
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         <div className="rounded-2xl border border-border bg-surface-2/50 p-4 text-sm">
           Bấm <b>Phân tích</b>: Gemini xem video và lưu cấu trúc vào <Link href="/references" className="underline">Video mẫu</Link>. Từ đó <b>Xoay mới cho Vẹt</b> hoặc <b>Áp dụng cho sản phẩm</b> — lời luôn viết mới, không chép. Lái tự động cũng lấy các mẫu đã phân tích làm chủ đề.
         </div>
@@ -153,6 +153,13 @@ export function TrendsView() {
           <span className="min-w-0">
             <span className="block text-sm font-semibold">Sản phẩm Shopee đang bán chạy</span>
             <span className="block text-xs text-muted">Shopee Affiliate Open API, xếp theo lượt bán (cần tài khoản đã duyệt).</span>
+          </span>
+        </Link>
+        <Link href="/research" className="flex min-w-0 items-center gap-3 rounded-2xl border border-border bg-surface p-4 hover:border-primary/60">
+          <Microscope size={20} className="shrink-0 text-primary" aria-hidden />
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold">Nghiên cứu sâu</span>
+            <span className="block text-xs text-muted">Quét ngách, phân tích và so sánh kênh, từ khoá, bình luận, chấm kịch bản.</span>
           </span>
         </Link>
       </div>

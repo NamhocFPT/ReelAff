@@ -112,6 +112,7 @@ Bộ hẹn giờ chạy cùng backend, kiểm tra mỗi 30 giây:
   **S** duyệt & xếp vào giờ vàng trống, **A** chỉ duyệt, **R** trả lại (ghi lý do), **E** mở trình chỉnh sửa,
   ←/→ chuyển video, Esc đóng.
 - **Xu hướng** (`/trends`): thêm khoá YouTube Data API (Cài đặt → Kết nối → YouTube, miễn phí 10.000 đơn vị/ngày).
+- **Nghiên cứu** (`/research`, cùng khoá YouTube): video nhiều view theo từ khoá (xếp theo lượt xem / xem mỗi giờ / tương tác), **Quét ngách** (kênh ít sub mà view cao), **Phân tích kênh** (giờ và ngày hay đăng theo giờ VN, nhịp đăng, độ dài Shorts), **So sánh** 2–4 kênh, **Từ khoá** (nhu cầu và cạnh tranh — ước tính), **Bình luận, tag, ảnh** (AI tóm tắt bình luận thành ý tưởng, đọc ảnh thu nhỏ) và **Chấm kịch bản**. Giá đơn vị ghi trên mỗi nút; kết quả giữ 6–12 giờ và lưu ở tab Lịch sử. "Khán giả" chỉ là ước tính — số liệu nhân khẩu học thật chỉ có cho kênh của chính bạn (YouTube Studio). Nút **Chấm điểm kịch bản** cũng có ở bước Nội dung và trong trình chỉnh sửa; Lái tự động có tuỳ chọn tự chấm và viết lại câu mở yếu.
   Xem video thịnh hành ở VN hoặc tìm theo từ khoá, bấm **Phân tích** rồi **Xoay mới cho Vẹt** / **Cho sản phẩm**.
   Mẫu đã phân tích được Lái tự động dùng làm chủ đề. Kết quả giữ 6 giờ để đỡ tốn hạn mức.
 - **Tạo ảnh AI** (Kho tài nguyên): Gemini vẽ cảnh nền, nhân vật hoặc ảnh bìa theo màu kênh, khoảng 1.750đ/ảnh,

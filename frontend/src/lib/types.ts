@@ -993,6 +993,7 @@ export interface AutopilotConfig {
   stock_mode: "off" | "auto" | "pixabay" | "pexels";
   series_id: number | null;
   auto_schedule: boolean;
+  min_hook_score?: number;
   last_run_at?: string | null;
   last_note?: string;
 }
@@ -1099,4 +1100,134 @@ export interface DnaAnalysis {
   stats: { posts: number; sentences: number; avg_words_per_sentence: number; emoji_per_post: number; top_hashtags: string[] };
   source: string;
   estimate: AiEstimate | null;
+}
+
+// ---------- Nghiên cứu YouTube ----------
+
+export interface ResearchMeta {
+  cached: boolean;
+  units_used: number;
+  units_today: number;
+  daily_quota: number;
+  history_id: number | null;
+}
+
+export interface ResearchOptions {
+  connected: boolean;
+  ai: boolean;
+  gemini: boolean;
+  cost: { videos: number; niche: number; keyword: number; channel: number; compare_each: number; video: number };
+  units_today: number;
+  daily_quota: number;
+}
+
+export interface ResearchVideo extends TrendVideo {
+  engagement: number;
+}
+
+export interface ChannelInfo {
+  channel_id: string;
+  title: string;
+  handle: string;
+  subscribers: number;
+  hidden_subs: boolean;
+  views: number;
+  videos: number;
+  country: string;
+  created_at: string;
+  thumb_url: string;
+  uploads: string;
+  url: string;
+}
+
+export interface NicheChannel extends ChannelInfo {
+  hits: number;
+  best_ratio: number;
+  best_views: number;
+  median_ratio: number;
+}
+
+export interface OutlierVideo extends ResearchVideo {
+  channel_id: string;
+  channel_url: string;
+  subscribers: number;
+  ratio: number;
+}
+
+export interface ChannelReport {
+  channel: ChannelInfo;
+  sample: number;
+  avg_views: number;
+  median_views: number;
+  avg_engagement: number;
+  uploads_per_week: number;
+  shorts_share: number;
+  avg_short_seconds: number;
+  views_per_sub: number | null;
+  hours_vn: number[];
+  weekdays_vn: number[];
+  weekday_labels: string[];
+  best_hours_vn: number[];
+  best_weekday: string;
+  top_videos: ResearchVideo[];
+  audience_estimate: { label: string; hints: string[]; note: string };
+}
+
+export interface KeywordReport {
+  keyword: string;
+  days: number;
+  sample: number;
+  label: string;
+  total_results: number;
+  demand_views_per_day_median: number;
+  demand_views_per_day_sum: number;
+  competition: number;
+  competition_level: "thấp" | "vừa" | "cao";
+  median_subs_top: number;
+  big_channels_in_top: number;
+  median_age_days: number;
+  opportunity: number;
+  top_videos: ResearchVideo[];
+}
+
+export interface VideoInsight {
+  video: ResearchVideo;
+  tags: string[];
+  description: string;
+  comments: { text: string; likes: number; replies: number }[];
+  comment_insight: { liked: string[]; questions: string[]; complaints: string[]; ideas: string[]; tone: string } | null;
+  thumbnail: { text_on_image: string; has_face: boolean; emotion: string; colors: string[]; contrast: string; why_clicks: string; tips_for_us: string[] } | null;
+  ai_note: string;
+}
+
+export interface ScoreCriterion {
+  score: number;
+  comment: string;
+  fixes: string[];
+}
+
+export interface ScriptScoreResult {
+  hook: ScoreCriterion;
+  pacing: ScoreCriterion;
+  structure: ScoreCriterion;
+  ending: ScoreCriterion;
+  retention_risks: string[];
+  better_hook: string;
+  summary: string;
+  overall: number;
+  provider: string;
+  history_id: number | null;
+}
+
+export type ResearchKind = "videos" | "niche" | "channel" | "compare" | "keyword" | "video" | "score";
+
+export interface ResearchHistoryItem {
+  id: number;
+  kind: ResearchKind;
+  title: string;
+  query: string;
+  summary: string;
+  units: number;
+  created_at: string;
+  data?: unknown;
 }

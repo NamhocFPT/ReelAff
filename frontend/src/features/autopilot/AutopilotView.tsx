@@ -61,6 +61,7 @@ function SettingsCard({ data, onSaved }: { data: AutopilotData; onSaved: () => v
       stock_mode: c.stock_mode,
       series_id: c.series_id,
       auto_schedule: c.auto_schedule,
+      min_hook_score: c.min_hook_score ?? 0,
     };
   });
   const [busy, setBusy] = useState(false);
@@ -149,6 +150,30 @@ function SettingsCard({ data, onSaved }: { data: AutopilotData; onSaved: () => v
         <span>
           Video bạn đã duyệt thì tự xếp vào giờ đăng đã lên kế hoạch
           <span className="block text-xs text-muted">Vẫn theo giới hạn Reel/ngày và khoảng cách tối thiểu của Hàng đợi.</span>
+        </span>
+      </label>
+      <label className="mt-3 flex items-start gap-3 text-sm">
+        <input
+          type="checkbox"
+          className="mt-0.5 size-4 accent-[var(--color-primary)]"
+          checked={(form.min_hook_score ?? 0) > 0}
+          onChange={(e) => set("min_hook_score", e.target.checked ? 6 : 0)}
+        />
+        <span className="min-w-0">
+          AI tự chấm kịch bản, câu mở yếu thì viết lại
+          <span className="block text-xs text-muted">Câu mở dưới ngưỡng sẽ được thay bằng câu mở AI đề xuất (tốn thêm một lượt AI mỗi video).</span>
+          {(form.min_hook_score ?? 0) > 0 && (
+            <span className="mt-1 flex items-center gap-2 text-xs">
+              Ngưỡng câu mở
+              <select aria-label="Ngưỡng câu mở" value={form.min_hook_score} onChange={(e) => set("min_hook_score", Number(e.target.value))} className="rounded-full bg-surface-2 px-2 py-1 text-xs">
+                {[5, 6, 7, 8].map((n) => (
+                  <option key={n} value={n}>
+                    {n}/10
+                  </option>
+                ))}
+              </select>
+            </span>
+          )}
         </span>
       </label>
       <div className="mt-5 flex flex-wrap gap-2">
