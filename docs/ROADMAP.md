@@ -84,3 +84,15 @@
 - [ ] `uv lock` để cập nhật uv.lock cho google-genai (máy này chưa có lệnh uv)
 - [x] 2026-12-25 Hoạt cảnh: nhân vật diễn theo lời nói (26 hành động, 15 bối cảnh, 20 đạo cụ tự vẽ, hiệu ứng, máy quay); AI + luật từ khoá chọn khi chia cảnh, chống lặp; chọn ở Phân cảnh / trình chỉnh sửa / Thư viện cảnh.
 - [ ] Sau này: ảnh nền minh hoạ do AI vẽ cho từng cảnh (chưa làm).
+
+## Studio tự động (yêu cầu 2026-12-28, học từ OpenCreative — ADR 0002)
+
+- [x] Lái tự động: kế hoạch tuần, tự tạo video tới Chờ duyệt, xếp lịch sau khi duyệt, thẻ "Hôm nay cần duyệt" (c60b746)
+- [x] Trình chỉnh sửa: lệnh AI, phương án, preset, chuyển cảnh, kiểu phụ đề, thời gian từng từ, cắt giữa cảnh, hoàn tác, phiên bản (7198034)
+- [x] Brand DNA Fanpage: form + phân tích bài của mình, phiên bản, chèn vào prompt (0af06c8)
+- [x] Xưởng nhân vật: 6 loài mới, trang phục, tạo từ mô tả, xoay vòng khách mời (47cfd40)
+- [x] Sổ chi phí AI + ngân sách tháng + idempotency (589dfec)
+- [x] Kho tài nguyên chung (066cb85)
+- [x] MCP cục bộ cho Claude Desktop, mã truy cập, chỉ tới bước Duyệt (9928ec4)
+- [ ] Sau này: Claude Desktop xem ảnh khung hình / bản xem trước video (MCP resources)
+- [ ] Sau này: Lái tự động học từ số liệu Reels thật khi đã có đủ dữ liệu đăng

@@ -105,7 +105,30 @@ Bộ hẹn giờ chạy cùng backend, kiểm tra mỗi 30 giây:
 - Lỗi mạng: thử lại sau 5 rồi 10 phút; sau 3 lần chuyển sang “Lỗi”. Token hết hạn / thiếu quyền: báo ngay.
 - Chưa kết nối Fanpage: video giữ nguyên với ghi chú “Chờ kết nối Fanpage”, **không đăng gì**.
 
-## 5. Luật luôn áp dụng
+## 5. Studio tự động (2026-12-28)
+
+- **Lái tự động** (`/autopilot`): đặt số video/ngày, tỉ lệ sản phẩm / nội dung tự do, giờ chạy.
+  Bấm **Lập kế hoạch tuần** rồi **Chạy**. Mỗi ngày nó tự tạo video tới bước Chờ duyệt. Ở Tổng quan có thẻ
+  **Hôm nay cần duyệt N video**. Duyệt xong video mới được xếp vào giờ đăng. Có **Tạm dừng**; hết ngân sách
+  AI thì tự dừng.
+- **Trình chỉnh sửa** (`/videos/{id}/edit`): gõ lệnh như "làm câu mở mạnh hơn", "rút gọn còn 30 giây"
+  → xem trước rồi Áp dụng / Hoàn tác (Ctrl+Z, Ctrl+Shift+Z). Mỗi cảnh có **Tạo phương án**, chuyển cảnh, kiểu
+  chữ, sửa thời gian từng từ phụ đề, cắt một đoạn giữa cảnh. Lịch sử phiên bản ở thanh bên, khôi phục được.
+- **Brand DNA** (Cài đặt › Thương hiệu): điền giọng văn, từ nên/không dùng, câu mở, kêu gọi, emoji, màu;
+  hoặc dán vài bài cũ của bạn để AI phân tích. Mỗi lần lưu là một phiên bản; AI viết mọi nội dung theo đó.
+- **Nhân vật & chuỗi** (`/characters`): 13 loài, phụ kiện, trang phục và màu. Ô **Tạo từ mô tả** (vd "bạn
+  cáo tên Bông, mặc áo hoodie, tính lém lỉnh") điền sẵn form, bạn xem rồi Lưu. Trong chuỗi có thể đặt danh
+  sách khách mời xoay vòng theo tập.
+- **Chi phí AI** (Cài đặt › Kết nối): tiền ước tính tháng này theo nhà cung cấp / tính năng / ngày, ngân
+  sách tháng, mức cảnh báo, **dừng khi vượt**. Số là ước tính; số thật xem trang thanh toán của Google/Anthropic.
+- **Kho tài nguyên** (`/assets`): mọi video, ảnh sản phẩm, video nền, nhạc, nhân vật, mẫu ở một chỗ; gắn
+  nhãn, đánh sao, tìm không dấu; **Dùng lại** video nền cho một cảnh hoặc nhạc cho video khác.
+- **Claude Desktop** (Cài đặt › Kết nối › Claude Desktop): bấm **Tạo mã cho Claude Desktop**, chép đoạn
+  cấu hình vào Claude Desktop (Settings › Developer › Edit Config), mở lại Claude Desktop. Sau đó có thể nói
+  "tạo 3 video từ 3 sản phẩm mới nhất" hay "video nào đang chờ duyệt?". Claude chỉ xem và tạo video tới bước
+  Duyệt; không duyệt, không lên lịch, không đăng, không xoá. ReelAff phải đang chạy. Lộ mã thì bấm **Thu hồi**.
+
+## 6. Luật luôn áp dụng
 
 - Chỉ đăng Fanpage qua Facebook Graph API chính thức.
 - Link tiếp thị chỉ ở bình luận đầu tiên, không trong caption hay lời đọc (caption chứa link bị chặn).
