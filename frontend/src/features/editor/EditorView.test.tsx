@@ -21,6 +21,7 @@ vi.mock("@remotion/player", () => ({
 afterEach(() => {
   vi.unstubAllGlobals();
   played.length = 0;
+  localStorage.clear();
 });
 
 const props = (n = 2) => ({
@@ -42,6 +43,34 @@ const bodyOf = (f: ReturnType<typeof routeFetch>, method: string, url: string) =
   f.mock.calls.filter(([u, i]) => String(u) === url && (i?.method ?? "GET") === method).map(([, i]) => JSON.parse(String(i?.body ?? "null")));
 
 describe("EditorView", () => {
+  it("hướng dẫn nhanh: tự mở lần đầu, bỏ qua thì không mở lại, nút ? mở lại; Nâng cao gấp được", async () => {
+    const sb = storyboard([scene(1, { status: "done" }), scene(2, { status: "done" })], {}, { status: "pending_review", render_url: "/x.mp4" });
+    routeFetch({ "GET /api/videos/7/storyboard": sb, "GET /api/videos/7/editor-props": props() });
+    const v = view();
+    const tour = await screen.findByRole("dialog", { name: /Hướng dẫn nhanh/ });
+    expect(tour).toHaveTextContent("Bước 1/6");
+    await userEvent.click(screen.getByRole("button", { name: "Tiếp" }));
+    expect(tour).toHaveTextContent("Bước 2/6");
+    await userEvent.click(screen.getByRole("button", { name: "Bỏ qua" }));
+    expect(screen.queryByRole("dialog", { name: /Hướng dẫn nhanh/ })).toBeNull();
+    v.unmount();
+    view();
+    await screen.findByRole("button", { name: /Cảnh 1:/ });
+    expect(screen.queryByRole("dialog", { name: /Hướng dẫn nhanh/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Hướng dẫn nhanh" }));
+    expect(await screen.findByRole("dialog", { name: /Hướng dẫn nhanh/ })).toHaveTextContent("Bước 1/6");
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: /Hướng dẫn nhanh/ })).toBeNull();
+    // Công cụ ít dùng ẩn trong "Nâng cao" cho tới khi mở
+    expect(screen.queryByLabelText("Cỡ chữ phụ đề")).toBeNull();
+    const adv = screen.getByRole("button", { name: /Nâng cao/ });
+    expect(adv).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(adv);
+    expect(screen.getByLabelText("Cỡ chữ phụ đề")).toBeInTheDocument();
+    expect(localStorage.getItem("reelaff.editor.advanced")).toBe("1");
+  });
+
+
   it("sửa chữ hiện ngay trên xem trước, chỉ lưu khi rời ô", async () => {
     const sb = storyboard([scene(1, { status: "done" }), scene(2, { status: "done" })], {}, { status: "pending_review", render_url: "/x.mp4" });
     const f = routeFetch({ "GET /api/videos/7/storyboard": sb, "GET /api/videos/7/editor-props": props(), "PATCH /api/scenes/1": sb });

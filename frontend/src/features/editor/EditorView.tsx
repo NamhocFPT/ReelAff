@@ -3,7 +3,7 @@
 import { Player, type PlayerRef } from "@remotion/player";
 import { ReviewNhanh } from "@video/templates/ReviewNhanh/ReviewNhanh";
 import { dimensions, durationInFrames, FPS, sceneTimeline } from "@video/templates/ReviewNhanh/schema";
-import { ArrowLeft, Download, Film, Keyboard, Pause, Play } from "lucide-react";
+import { ArrowLeft, CircleHelp, Download, Film, Keyboard, Pause, Play } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -18,7 +18,8 @@ import { api, ApiError } from "@/lib/api";
 import type { SceneEdit, Storyboard, VideoVersionItem } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
-import { AiCommandBar, HistoryControls, PresetPanel, SceneStyle, WordEditor } from "./EditorPro";
+import { AdvancedPanel, AiCommandBar, HistoryControls, PresetPanel, SceneStyle, SubtitleFine, WordEditor } from "./EditorPro";
+import { EditorTour, useTourSeen } from "./EditorTour";
 import { Inspector } from "./Inspector";
 import { applyDrafts, type SceneDraft, withOrigin } from "./props";
 import { type Clip, Timeline } from "./Timeline";
@@ -35,6 +36,8 @@ export function EditorView({ videoId, pollMs = 3000 }: { videoId: number; pollMs
   const [drafts, setDrafts] = useState<Record<number, SceneDraft>>({});
   const [pending, setPending] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [tour, setTour] = useState(false);
+  const tourSeen = useTourSeen();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [playing, setPlaying] = useState(false);
   const playerRef = useRef<PlayerRef>(null);
@@ -294,6 +297,7 @@ export function EditorView({ videoId, pollMs = 3000 }: { videoId: number; pollMs
 
   return (
     <div className="space-y-4">
+      <EditorTour open={tour || !tourSeen} onClose={() => setTour(false)} />
       <div className="flex flex-wrap items-center gap-3">
         <Link href={`/videos/${video.id}`} className="inline-flex items-center gap-1 text-sm text-muted hover:text-text">
           <ArrowLeft size={14} /> Phân cảnh
@@ -315,9 +319,14 @@ export function EditorView({ videoId, pollMs = 3000 }: { videoId: number; pollMs
           onRestore={(id) => void restore(id)}
           disabled={locked}
         />
-        <Button variant="primary" disabled={locked || !changed} onClick={() => void run(() => api.rebuild(video.id), "Đang dựng lại: chỉ tạo lại cảnh đã đổi")}>
-          <Film size={16} /> Lưu &amp; dựng lại
-        </Button>
+        <button type="button" aria-label="Hướng dẫn nhanh" title="Hướng dẫn nhanh" onClick={() => setTour(true)} className="rounded-full bg-surface-2 p-2 hover:text-primary">
+          <CircleHelp size={16} aria-hidden />
+        </button>
+        <span data-tour="rebuild" className="inline-flex">
+          <Button variant="primary" disabled={locked || !changed} onClick={() => void run(() => api.rebuild(video.id), "Đang dựng lại: chỉ tạo lại cảnh đã đổi")}>
+            <Film size={16} /> Lưu &amp; dựng lại
+          </Button>
+        </span>
       </div>
 
       {working && (
@@ -333,7 +342,7 @@ export function EditorView({ videoId, pollMs = 3000 }: { videoId: number; pollMs
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(260px,380px)_1fr]">
         <div className="space-y-2 lg:sticky lg:top-4 lg:self-start">
-          <div className="mx-auto w-full max-w-[380px] overflow-hidden rounded-3xl bg-black" data-testid="editor-player">
+          <div className="mx-auto w-full max-w-[380px] overflow-hidden rounded-3xl bg-black" data-testid="editor-player" data-tour="player">
             {live ? (
               <Player
                 ref={playerRef}
@@ -364,6 +373,7 @@ export function EditorView({ videoId, pollMs = 3000 }: { videoId: number; pollMs
         </div>
 
         {sel && (
+          <div data-tour="inspector" className="min-w-0">
           <Inspector
             key={sel.id}
             scene={sel}
@@ -379,15 +389,20 @@ export function EditorView({ videoId, pollMs = 3000 }: { videoId: number; pollMs
             extra={
               <>
                 <SceneStyle scene={sel} presets={presets.data} disabled={locked} onSave={(edit) => void save(sel.id, edit)} />
-                <WordEditor key={`${sel.id}-${sel.audio_url}-${JSON.stringify(sel.words ?? []).length}`} scene={sel} disabled={locked} onRun={runLogged} />
+                <AdvancedPanel hint="Kiểu chữ chi tiết, sửa phụ đề từng chữ, cắt một đoạn giữa cảnh">
+                  <SubtitleFine key={`fine-${sel.id}`} scene={sel} disabled={locked} onSave={(edit) => void save(sel.id, edit)} />
+                  <WordEditor key={`${sel.id}-${sel.audio_url}-${JSON.stringify(sel.words ?? []).length}`} scene={sel} disabled={locked} onRun={runLogged} />
+                </AdvancedPanel>
               </>
             }
           />
+          </div>
         )}
       </div>
 
       <PresetPanel videoId={video.id} disabled={locked} onRun={runLogged} />
 
+      <div data-tour="timeline">
       <Timeline
         clips={clips}
         selectedId={sel?.id ?? null}
@@ -403,6 +418,7 @@ export function EditorView({ videoId, pollMs = 3000 }: { videoId: number; pollMs
           onRemove: () => void runLogged(() => api.deleteMusic(video.id), "Bỏ nhạc nền"),
         }}
       />
+      </div>
 
       {picking && sel && (
         <BackgroundPicker

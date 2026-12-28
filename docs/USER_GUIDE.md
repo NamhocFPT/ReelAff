@@ -113,7 +113,9 @@ Bộ hẹn giờ chạy cùng backend, kiểm tra mỗi 30 giây:
   AI thì tự dừng.
 - **Trình chỉnh sửa** (`/videos/{id}/edit`): gõ lệnh như "làm câu mở mạnh hơn", "rút gọn còn 30 giây"
   → xem trước rồi Áp dụng / Hoàn tác (Ctrl+Z, Ctrl+Shift+Z). Mỗi cảnh có **Tạo phương án**, chuyển cảnh, kiểu
-  chữ, sửa thời gian từng từ phụ đề, cắt một đoạn giữa cảnh. Lịch sử phiên bản ở thanh bên, khôi phục được.
+  chữ; kiểu chữ chi tiết, sửa thời gian từng từ phụ đề và cắt một đoạn giữa cảnh nằm trong mục **Nâng cao**
+  (bấm để mở, nhớ trên máy). Lịch sử phiên bản ở thanh trên, khôi phục được. Lần đầu mở có **hướng dẫn nhanh**
+  6 bước; bấm nút **?** cạnh "Lưu & dựng lại" để xem lại.
 - **Brand DNA** (Cài đặt › Thương hiệu): điền giọng văn, từ nên/không dùng, câu mở, kêu gọi, emoji, màu;
   hoặc dán vài bài cũ của bạn để AI phân tích. Mỗi lần lưu là một phiên bản; AI viết mọi nội dung theo đó.
 - **Nhân vật & chuỗi** (`/characters`): 13 loài, phụ kiện, trang phục và màu. Ô **Tạo từ mô tả** (vd "bạn

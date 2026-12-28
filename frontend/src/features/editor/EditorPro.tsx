@@ -1,7 +1,7 @@
 "use client";
 
-import { History, Loader2, Redo2, Scissors, Sparkles, Undo2, Wand2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ChevronDown, History, Loader2, Redo2, Scissors, Sparkles, Undo2, Wand2 } from "lucide-react";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/Card";
 import { useToast } from "@/components/ui/Toast";
@@ -76,7 +76,7 @@ export function AiCommandBar({ videoId, disabled, onApplied }: { videoId: number
   }
 
   return (
-    <section aria-label="Lệnh AI" className={box}>
+    <section aria-label="Lệnh AI" className={box} data-tour="ai">
       <form
         className="flex flex-col gap-2 sm:flex-row"
         onSubmit={(e) => {
@@ -170,10 +170,8 @@ export function PresetPanel({ videoId, disabled, onRun }: { videoId: number; dis
 /** Chuyển cảnh + kiểu chữ + phương án cho cảnh đang chọn. */
 export function SceneStyle({ scene, presets, disabled, onSave }: { scene: Scene; presets?: EditorPresets; disabled: boolean; onSave: (edit: SceneEdit) => void }) {
   const toast = useToast();
-  const style: TextStyle = scene.text_style ?? {};
   const [vars, setVars] = useState<VariationResult | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const setStyle = (p: Partial<TextStyle>) => onSave({ text_style: { size: 1, outline: "thick", position: "bottom", ...style, ...p } });
 
   async function variations(kind: "text" | "acting" | "transition") {
     setBusy(kind);
@@ -207,32 +205,6 @@ export function SceneStyle({ scene, presets, disabled, onSave }: { scene: Scene;
               {t.label}
             </button>
           ))}
-        </div>
-        <div className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-4">
-          <label className="space-y-1 text-[11px] text-muted">
-            <span>Cỡ chữ</span>
-            <input aria-label="Cỡ chữ phụ đề" type="range" min={0.6} max={1.6} step={0.1} disabled={disabled} defaultValue={style.size ?? 1} className="w-full" onPointerUp={(e) => setStyle({ size: Number((e.target as HTMLInputElement).value) })} onKeyUp={(e) => setStyle({ size: Number((e.target as HTMLInputElement).value) })} />
-          </label>
-          <label className="space-y-1 text-[11px] text-muted">
-            <span>Màu chữ đang đọc</span>
-            <input aria-label="Màu chữ phụ đề" type="color" disabled={disabled} defaultValue={style.color ?? "#FAD85D"} className="h-8 w-full rounded-lg bg-transparent" onBlur={(e) => setStyle({ color: e.target.value.toUpperCase() })} />
-          </label>
-          <label className="space-y-1 text-[11px] text-muted">
-            <span>Viền</span>
-            <select aria-label="Viền chữ" className={inputCls} disabled={disabled} value={style.outline ?? "thick"} onChange={(e) => setStyle({ outline: e.target.value as TextStyle["outline"] })}>
-              <option value="thick">Dày</option>
-              <option value="thin">Mảnh</option>
-              <option value="none">Không</option>
-            </select>
-          </label>
-          <label className="space-y-1 text-[11px] text-muted">
-            <span>Vị trí</span>
-            <select aria-label="Vị trí phụ đề" className={inputCls} disabled={disabled} value={style.position ?? "bottom"} onChange={(e) => setStyle({ position: e.target.value as TextStyle["position"] })}>
-              <option value="bottom">Dưới</option>
-              <option value="middle">Giữa</option>
-              <option value="top">Trên</option>
-            </select>
-          </label>
         </div>
       </div>
       <div className="space-y-1">
@@ -280,6 +252,74 @@ export function SceneStyle({ scene, presets, disabled, onSave }: { scene: Scene;
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Kiểu chữ chi tiết (cỡ, màu, viền, vị trí): ít dùng nên nằm trong "Nâng cao". */
+export function SubtitleFine({ scene, disabled, onSave }: { scene: Scene; disabled: boolean; onSave: (edit: SceneEdit) => void }) {
+  const style: TextStyle = scene.text_style ?? {};
+  const setStyle = (p: Partial<TextStyle>) => onSave({ text_style: { size: 1, outline: "thick", position: "bottom", ...style, ...p } });
+  return (
+    <div className="space-y-1 rounded-2xl bg-surface-2/50 p-3">
+      <span className="text-xs font-medium">Kiểu phụ đề chi tiết</span>
+        <div className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-4">
+          <label className="space-y-1 text-[11px] text-muted">
+            <span>Cỡ chữ</span>
+            <input aria-label="Cỡ chữ phụ đề" type="range" min={0.6} max={1.6} step={0.1} disabled={disabled} defaultValue={style.size ?? 1} className="w-full" onPointerUp={(e) => setStyle({ size: Number((e.target as HTMLInputElement).value) })} onKeyUp={(e) => setStyle({ size: Number((e.target as HTMLInputElement).value) })} />
+          </label>
+          <label className="space-y-1 text-[11px] text-muted">
+            <span>Màu chữ đang đọc</span>
+            <input aria-label="Màu chữ phụ đề" type="color" disabled={disabled} defaultValue={style.color ?? "#FAD85D"} className="h-8 w-full rounded-lg bg-transparent" onBlur={(e) => setStyle({ color: e.target.value.toUpperCase() })} />
+          </label>
+          <label className="space-y-1 text-[11px] text-muted">
+            <span>Viền</span>
+            <select aria-label="Viền chữ" className={inputCls} disabled={disabled} value={style.outline ?? "thick"} onChange={(e) => setStyle({ outline: e.target.value as TextStyle["outline"] })}>
+              <option value="thick">Dày</option>
+              <option value="thin">Mảnh</option>
+              <option value="none">Không</option>
+            </select>
+          </label>
+          <label className="space-y-1 text-[11px] text-muted">
+            <span>Vị trí</span>
+            <select aria-label="Vị trí phụ đề" className={inputCls} disabled={disabled} value={style.position ?? "bottom"} onChange={(e) => setStyle({ position: e.target.value as TextStyle["position"] })}>
+              <option value="bottom">Dưới</option>
+              <option value="middle">Giữa</option>
+              <option value="top">Trên</option>
+            </select>
+          </label>
+        </div>
+    </div>
+  );
+}
+
+const ADV_KEY = "reelaff.editor.advanced";
+const subscribeAdv = (cb: () => void) => {
+  window.addEventListener("storage", cb);
+  window.addEventListener("reelaff-adv", cb);
+  return () => {
+    window.removeEventListener("storage", cb);
+    window.removeEventListener("reelaff-adv", cb);
+  };
+};
+
+/** Gom công cụ ít dùng vào một mục gấp được; nhớ trạng thái mở/đóng trên máy này. */
+export function AdvancedPanel({ children, hint }: { children: ReactNode; hint: string }) {
+  const open = useSyncExternalStore(subscribeAdv, () => localStorage.getItem(ADV_KEY) === "1", () => false);
+  const toggle = () => {
+    localStorage.setItem(ADV_KEY, open ? "0" : "1");
+    window.dispatchEvent(new Event("reelaff-adv"));
+  };
+  return (
+    <div className="rounded-2xl border border-border" data-tour="advanced">
+      <button type="button" aria-expanded={open} onClick={toggle} className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left">
+        <span className="min-w-0">
+          <span className="block text-sm font-medium">Nâng cao</span>
+          <span className="block text-[11px] text-muted">{hint}</span>
+        </span>
+        <ChevronDown size={16} aria-hidden className={`shrink-0 transition ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && <div className="space-y-3 border-t border-border p-3">{children}</div>}
     </div>
   );
 }
