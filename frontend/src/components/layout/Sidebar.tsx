@@ -3,6 +3,7 @@
 import {
   BarChart3,
   BookOpenCheck,
+  Bot,
   CalendarClock,
   ChevronsLeft,
   ChevronsRight,
@@ -44,6 +45,7 @@ export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
     label: "Tạo video",
     items: [
       { href: "/create", label: "Tạo video", icon: Wand2 },
+      { href: "/autopilot", label: "Lái tự động", icon: Bot },
       { href: "/ideas", label: "Ý tưởng", icon: Lightbulb },
       { href: "/references", label: "Video mẫu", icon: BookOpenCheck },
     ],

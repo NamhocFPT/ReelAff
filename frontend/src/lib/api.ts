@@ -6,7 +6,7 @@ import type { ReviewNhanhProps } from "@video/templates/ReviewNhanh/schema";
 
 import { ApiError } from "./api-error";
 import { startTask } from "./tasks";
-import type { Acting, ActingCatalog, AiChoice, AiSettings, Aspect, AutoBatch, AutoInput, AutoRun, BatchInput, BrandKit, ChannelProfile, Character, CharacterInput, CharacterLibrary, CheckResponse, CheckResult, ContentLength, ContentSection, DashboardData, FreeformOptions, Idea, IdeasResult, IdeaStatus, Integration, MainContent, ManualProductInput, Offer, OfferPage, OfferSort, Onboarding, PostDraft, Product, Provider, QueueData, QueueItem, Reference, ReferenceApply, ReferenceLinkResult, ReportSummary, SaveResult, SceneEdit, ScriptsResult, Series, SeriesInput, SettingId, StockItem, StockProvider, Storyboard, User, Video, Workflow } from "./types";
+import type { Acting, AutopilotConfig, AutopilotData, AutopilotDigest, PlanItem, ActingCatalog, AiChoice, AiSettings, Aspect, AutoBatch, AutoInput, AutoRun, BatchInput, BrandKit, ChannelProfile, Character, CharacterInput, CharacterLibrary, CheckResponse, CheckResult, ContentLength, ContentSection, DashboardData, FreeformOptions, Idea, IdeasResult, IdeaStatus, Integration, MainContent, ManualProductInput, Offer, OfferPage, OfferSort, Onboarding, PostDraft, Product, Provider, QueueData, QueueItem, Reference, ReferenceApply, ReferenceLinkResult, ReportSummary, SaveResult, SceneEdit, ScriptsResult, Series, SeriesInput, SettingId, StockItem, StockProvider, Storyboard, User, Video, Workflow } from "./types";
 
 export { ApiError } from "./api-error";
 
@@ -353,6 +353,19 @@ export const api = {
   startBatch: (body: BatchInput) => request<AutoBatch>("POST", "/api/auto/batches", body),
   cancelBatch: (id: string) => request<AutoBatch>("POST", `/api/auto/batches/${id}/cancel`),
   approveBatch: (id: string, schedule: boolean) => request<AutoBatch>("POST", `/api/auto/batches/${id}/approve`, { schedule }),
+
+  // Lái tự động
+  autopilot: () => request<AutopilotData>("GET", "/api/autopilot"),
+  saveAutopilot: (c: Omit<AutopilotConfig, "paused" | "last_run_at" | "last_note">) =>
+    request<AutopilotConfig>("PUT", "/api/autopilot", c),
+  pauseAutopilot: (paused: boolean) => request<AutopilotConfig>("POST", "/api/autopilot/pause", { paused }),
+  runAutopilot: () =>
+    request<{ planned: number; created: number; scheduled: number }>("POST", "/api/autopilot/run"),
+  planAutopilot: () => request<{ planned: number }>("POST", "/api/autopilot/plan"),
+  editPlanItem: (id: number, b: { product_id?: number | null; topic?: string }) =>
+    request<PlanItem>("PATCH", `/api/autopilot/items/${id}`, b),
+  skipPlanItem: (id: number) => request<PlanItem>("POST", `/api/autopilot/items/${id}/skip`),
+  autopilotDigest: () => request<AutopilotDigest>("GET", "/api/autopilot/digest"),
 
   // Báo cáo
   dashboard: () => request<DashboardData>("GET", "/api/dashboard"),

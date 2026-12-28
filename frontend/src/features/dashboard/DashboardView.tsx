@@ -1,6 +1,7 @@
 import { CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, Link2, Package, Send, Store } from "lucide-react";
 import Link from "next/link";
 
+import { AutopilotDigestCard } from "@/features/autopilot/AutopilotView";
 import { ConnectionBanner } from "@/features/connections/ConnectionStatus";
 import { QuickStart } from "@/features/home/QuickStart";
 import { OnboardingChecklist } from "@/features/onboarding/OnboardingChecklist";
@@ -80,6 +81,7 @@ export function DashboardView({ data, now = new Date() }: { data: DashboardData;
 
   return (
     <div className="stagger min-w-0 space-y-6">
+      <AutopilotDigestCard />
       {/* Thẻ chào + biểu đồ sản lượng video (kiểu analytics) */}
       <section className="grid grid-cols-1 gap-6 rounded-[24px] border border-border bg-surface p-6 shadow-[var(--shadow-card)] xl:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
         <div className="flex flex-col">

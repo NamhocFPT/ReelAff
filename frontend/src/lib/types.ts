@@ -793,3 +793,54 @@ export interface ReferenceApply extends MainContent {
   originality: { max_run: number; phrase: string; dropped: string[]; rewrites: number; ok: boolean; limit: number };
   reference: { id: number; title: string; attribution: string; source_url: string };
 }
+
+// Lái tự động
+export type PlanStatus = "planned" | "creating" | "review" | "approved" | "scheduled" | "published" | "skipped" | "failed";
+export interface AutopilotConfig {
+  enabled: boolean;
+  paused: boolean;
+  per_day: number;
+  product_ratio: number;
+  days_ahead: number;
+  lead_days: number;
+  run_hour: number;
+  length: "short" | "medium" | "long";
+  stock_mode: "off" | "auto" | "pixabay" | "pexels";
+  series_id: number | null;
+  auto_schedule: boolean;
+  last_run_at?: string | null;
+  last_note?: string;
+}
+export interface PlanItem {
+  id: number;
+  day: string;
+  slot_at: string;
+  time: string;
+  kind: "product" | "free";
+  product_id: number | null;
+  product_name: string | null;
+  topic: string;
+  pillar: string;
+  reference_id: number | null;
+  reason: string;
+  status: PlanStatus;
+  auto_run_id: number | null;
+  video_id: number | null;
+  error: string | null;
+}
+export interface AutopilotDigest {
+  to_review: number;
+  review_ids: number[];
+  creating: number;
+  planned: number;
+  scheduled_today: number;
+  enabled: boolean;
+  paused: boolean;
+  last_note: string;
+}
+export interface AutopilotData {
+  config: AutopilotConfig;
+  today: string;
+  items: PlanItem[];
+  digest: AutopilotDigest;
+}

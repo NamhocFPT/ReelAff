@@ -470,3 +470,48 @@ class Reference(SQLModel, table=True):
     note: str = ""  # vì sao chỉ phân tích bằng luật / AI lỗi gì
     video_id: int | None = Field(default=None, foreign_key="video.id")
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class AutopilotConfig(SQLModel, table=True):
+    """ "Lái tự động": tự lên lịch nội dung tuần và tự tạo video tới bước Chờ duyệt.
+    Không bao giờ tự đăng khi chưa có người duyệt (luật cứng)."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", unique=True, index=True)
+    enabled: bool = False
+    paused: bool = False
+    per_day: int = 2  # số video mỗi ngày (<= số Reel/ngày của hàng đợi, trần cứng 3)
+    product_ratio: int = 70  # % video sản phẩm, còn lại là nội dung tự do
+    days_ahead: int = 7  # lên kế hoạch bao nhiêu ngày tới
+    lead_days: int = 1  # tạo video trước ngày đăng bao nhiêu ngày
+    run_hour: int = 7  # giờ chạy hằng ngày (giờ Việt Nam)
+    length: str = "medium"
+    stock_mode: str = "auto"
+    series_id: int | None = Field(default=None, foreign_key="series.id")
+    auto_schedule: bool = True  # video đã DUYỆT thì tự xếp vào giờ đã lên kế hoạch
+    last_run_on: str = ""  # YYYY-MM-DD (giờ VN) của lần chạy hằng ngày gần nhất
+    last_run_at: datetime | None = None
+    last_note: str = ""
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class PlanItem(SQLModel, table=True):
+    """Một ô trong lịch nội dung do Lái tự động lập: ngày + giờ đăng dự kiến + nội dung."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    day: str = Field(index=True)  # YYYY-MM-DD giờ Việt Nam
+    slot_at: datetime  # giờ đăng dự kiến (UTC)
+    kind: str = "product"  # product | free
+    product_id: int | None = Field(default=None, foreign_key="product.id")
+    topic: str = ""
+    pillar: str = ""
+    reference_id: int | None = Field(default=None, foreign_key="reference.id")
+    reason: str = ""  # vì sao chọn (hiển thị cho người dùng)
+    # planned | creating | review | approved | scheduled | published | skipped | failed
+    status: str = Field(default="planned", index=True)
+    auto_run_id: int | None = Field(default=None, foreign_key="autorun.id")
+    video_id: int | None = Field(default=None, foreign_key="video.id")
+    error: str | None = None
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)

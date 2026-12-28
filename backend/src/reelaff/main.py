@@ -32,6 +32,7 @@ from reelaff.api import (
     tasks,
     writer,
 )
+from reelaff.api import autopilot as autopilot_api
 from reelaff.api.deps import AppContext
 from reelaff.auto import process_auto_job, recover_runs
 from reelaff.bgtasks import TaskRunner, recover_tasks
@@ -164,6 +165,10 @@ def scheduler_loop(c, stop: threading.Event, every: float = 30.0) -> None:
         try:
             with Session(c.engine) as session:
                 publish_due(session, utcnow(), get, media_root)
+            with Session(c.engine) as session:
+                from reelaff.autopilot import autopilot_tick
+
+                autopilot_tick(session, utcnow())
         except Exception:  # noqa: BLE001 — không để bộ hẹn giờ chết
             log.exception("Lỗi bộ hẹn giờ đăng")
 
@@ -268,6 +273,7 @@ def create_app(
         writer,
         references,
         tasks,
+        autopilot_api,
     ):
         app.include_router(module.router)
     return app
