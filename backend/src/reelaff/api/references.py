@@ -64,8 +64,12 @@ GEMINI_NOTE = (
 def _gemini(session: Session, c: AppContext, user: User):
     """Gemini của người dùng (cần cho "xem" video). None khi chưa có khoá."""
     creds = load_credentials(session, c, user, IntegrationProvider.GEMINI)
+    from reelaff.ledger import blocked_by_budget, metered
+
     llm = make_llm(c, "gemini", creds.secret) if creds else None
-    return llm if llm is not None and hasattr(llm, "parse_media") else None
+    if llm is None or not hasattr(llm, "parse_media") or blocked_by_budget(session, user.id):
+        return None
+    return metered(llm, c.engine, user.id)
 
 
 def _err(e: Exception) -> str:

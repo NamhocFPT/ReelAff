@@ -467,6 +467,8 @@ class BgTask(SQLModel, table=True):
     error: str | None = None
     error_status: int | None = None
     dismissed: bool = False
+    # Khoá chống chạy trùng: cùng API + cùng dữ liệu (hoặc header Idempotency-Key)
+    idem_key: str = Field(default="", index=True)
     created_at: datetime = Field(default_factory=utcnow)
     started_at: datetime | None = None
     finished_at: datetime | None = None
@@ -561,6 +563,7 @@ class AiUsage(SQLModel, table=True):
     vnd: float = 0
     ok: bool = True
     idempotency_key: str | None = Field(default=None, index=True)
+    result_json: str | None = None  # kết quả đã trả tiền (chỉ lưu khi có khoá idempotency)
     created_at: datetime = Field(default_factory=utcnow)
 
 
@@ -571,4 +574,5 @@ class AiBudget(SQLModel, table=True):
     user_id: int = Field(foreign_key="user.id", unique=True, index=True)
     monthly_vnd: float = 0
     warn_percent: int = 80
+    hard_stop: bool = False  # vượt trần -> ngừng gọi AI (dùng mẫu có sẵn) cho tới tháng sau
     updated_at: datetime = Field(default_factory=utcnow)

@@ -25,6 +25,7 @@ import { DirtyProvider, UnsavedBadge, useDirty, useDirtyMap } from "./dirty";
 import { AiProviderCard } from "./AiProviderCard";
 import { BrandDnaCard } from "./BrandDnaCard";
 import { IntegrationCard } from "./IntegrationCard";
+import { AiCostCard } from "./AiCostCard";
 import { isTab, resolveSection, searchSections, settingsHref, TABS, type SettingsTab } from "./sections";
 
 const RULES = [
@@ -521,6 +522,9 @@ function SettingsBody() {
             <Section id="shopee">{card("shopee")}</Section>
             <Section id="ai-provider">
               <AiProviderCard version={data?.map((d) => `${d.provider}${d.connected}`).join() ?? ""} />
+            </Section>
+            <Section id="ai-cost">
+              <AiCostCard />
             </Section>
             <Section id="gemini">
               <p className="mb-3 text-sm text-muted">Không bắt buộc, có gói miễn phí: dán khoá từ Google AI Studio để AI tự lên ý tưởng và tự động tạo video.</p>

@@ -65,6 +65,7 @@ class TaskRunner:
             s.add(t)
             s.commit()
             method, path, body = t.method, t.path, json.loads(t.body_json or "{}")
+            scope = t.idem_key
         status_code, payload, error = 500, None, None
         try:
             # Không mở lifespan (không chạy thêm worker); chỉ gọi một API trong cùng tiến trình.
@@ -72,7 +73,7 @@ class TaskRunner:
                 self.app, base_url="http://reelaff.internal", raise_server_exceptions=False
             )
             client.cookies.set(cookie_name, token)
-            r = client.request(method, path, json=body)
+            r = client.request(method, path, json=body, headers={"X-ReelAff-Task": scope})
             status_code = r.status_code
             try:
                 payload = r.json()

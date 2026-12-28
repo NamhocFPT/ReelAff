@@ -6,9 +6,16 @@ Gemini gói miễn phí có thể 0đ; app vẫn đếm số lần gọi và s�
 
 from __future__ import annotations
 
-from datetime import datetime
+import hashlib
+import json
+import logging
+import re
+from contextvars import ContextVar
+from datetime import datetime, timedelta
 
 from sqlmodel import Session, select
+
+log = logging.getLogger("reelaff.ledger")
 
 # VND cho 1 triệu token (đầu vào, đầu ra) — ước tính, tỉ giá ~26.000đ/USD
 PRICES_VND_PER_MTOK: dict[str, tuple[float, float]] = {
@@ -62,6 +69,190 @@ def budget_state(session: Session, user_id: int) -> dict:
         "requests": len(rows),
         "cap_vnd": cap,
         "warn_percent": warn,
+        "hard_stop": bool(budget.hard_stop) if budget else False,
         "warning": bool(cap) and spent >= cap * warn / 100,
         "over": bool(cap) and spent >= cap,
     }
+
+
+# ---------------------------------------------------------------- ghi sổ tự động mọi lần gọi AI
+
+FEATURE: ContextVar[str] = ContextVar("reelaff_ai_feature", default="background")
+# Dấu vân tay của tác vụ nền (cùng API + cùng dữ liệu) -> chạy lại không trả tiền hai lần
+SCOPE: ContextVar[str] = ContextVar("reelaff_ai_scope", default="")
+CACHE_TTL = timedelta(hours=6)
+MEDIA_TOKENS = 3000  # ước tính cho một video YouTube / file khi nhà cung cấp không báo số token
+
+FEATURE_LABELS: list[tuple[str, str]] = [
+    ("/api/writer", "Viết nội dung chính"),
+    ("/api/products/:id/ideas", "Ý tưởng từ sản phẩm"),
+    ("/api/topics/ideas", "Ý tưởng theo chủ đề"),
+    ("/api/ideas/:id/scripts", "Kịch bản từ ý tưởng"),
+    ("/api/topics/script-suggestions", "Gợi ý kịch bản"),
+    ("/api/products/:id/script-suggestions", "Gợi ý kịch bản"),
+    ("/api/references", "Học từ video mẫu"),
+    ("/api/videos/:id/resplit", "Chia cảnh"),
+    ("/api/videos", "Chia cảnh / tạo video"),
+    ("/api/videos/:id/auto-backgrounds", "Tìm cảnh nền"),
+    ("/api/editor", "Trình chỉnh sửa"),
+    ("/api/videos/:id/ai-command", "Trình chỉnh sửa (lệnh AI)"),
+    ("/api/scenes", "Trình chỉnh sửa"),
+    ("/api/brand/dna", "Brand DNA"),
+    ("/api/characters/generate", "Tạo nhân vật"),
+    ("/api/auto", "Tự động tạo video"),
+    ("/api/autopilot", "Lái tự động"),
+    ("background", "Chạy nền (Lái tự động, lịch)"),
+]
+
+
+def feature_label(feature: str) -> str:
+    best = ""
+    label = feature
+    for prefix, name in FEATURE_LABELS:
+        if feature.startswith(prefix) and len(prefix) > len(best):
+            best, label = prefix, name
+    return label
+
+
+def feature_of_path(path: str) -> str:
+    return re.sub(r"/\d+(?=/|$)", "/:id", path.split("?")[0])
+
+
+def fingerprint(method: str, path: str, body: dict | None) -> str:
+    raw = json.dumps([method.upper(), path, body or {}], sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(raw.encode()).hexdigest()[:32]
+
+
+def _prompt_text(system: str, prompt) -> tuple[str, int]:
+    """Chữ của lời nhắc + số token ước tính cho phần video/ảnh (nếu có)."""
+    if isinstance(prompt, str):
+        return system + "\n" + prompt, 0
+    parts, media = [system], 0
+    for p in prompt if isinstance(prompt, list) else [prompt]:
+        if isinstance(p, str):
+            parts.append(p)
+        else:
+            media += MEDIA_TOKENS
+    return "\n".join(parts), media
+
+
+class MeteredLLM:
+    """Bọc nhà cung cấp AI: mỗi lần `parse` được ghi vào Sổ chi phí AI (token thật nếu nhà cung cấp
+    báo, không thì ước tính). Trong một tác vụ nền, kết quả đã trả tiền được dùng lại khi chạy lại
+    đúng tác vụ đó (khoá idempotency), nên bấm lại / thử lại không bị tính tiền hai lần."""
+
+    def __init__(self, inner, engine, user_id: int):
+        self._inner = inner
+        self._engine = engine
+        self._user_id = user_id
+        self.provider = inner.provider
+        self.model = getattr(inner, "model", "")
+        self._calls = 0
+
+    def __getattr__(self, name):  # các thuộc tính khác của nhà cung cấp
+        return getattr(self._inner, name)
+
+    def _key(self, kind: str, text: str, schema) -> str | None:
+        scope = SCOPE.get()
+        if not scope:
+            return None
+        digest = hashlib.sha256(f"{kind}|{schema.__name__}|{text}".encode()).hexdigest()[:24]
+        return f"{self._user_id}:{scope}:{digest}"
+
+    def _cached(self, key: str | None, schema):
+        from reelaff.models import AiUsage, utcnow
+
+        if key is None:
+            return None
+        with Session(self._engine) as s:
+            row = s.exec(
+                select(AiUsage)
+                .where(AiUsage.idempotency_key == key, AiUsage.ok == True)  # noqa: E712
+                .order_by(AiUsage.id.desc())  # type: ignore[union-attr]
+            ).first()
+            if row is None or not row.result_json:
+                return None
+            if _naive(row.created_at) < _naive(utcnow()) - CACHE_TTL:
+                return None
+            try:
+                return schema.model_validate_json(row.result_json)
+            except ValueError:
+                return None
+
+    def _record(self, text: str, media: int, out, ok: bool, key: str | None) -> None:
+        from reelaff.models import AiUsage, utcnow
+
+        usage = getattr(self._inner, "last_usage", None)
+        if usage:
+            tin, tout = int(usage[0] or 0), int(usage[1] or 0)
+        else:
+            tin = tokens_of(text) + media
+            tout = tokens_of(out.model_dump_json()) if out is not None else 0
+        try:
+            with Session(self._engine) as s:
+                s.add(
+                    AiUsage(
+                        user_id=self._user_id,
+                        month=month_key(utcnow()),
+                        provider=self.provider,
+                        feature=FEATURE.get(),
+                        input_tokens=tin,
+                        output_tokens=tout,
+                        vnd=cost_vnd(self.provider, tin, tout) if ok else 0,
+                        ok=ok,
+                        idempotency_key=key,
+                        result_json=out.model_dump_json() if (ok and key and out) else None,
+                    )
+                )
+                s.commit()
+        except Exception:  # noqa: BLE001 — sổ chi phí không được làm hỏng việc chính
+            log.exception("Không ghi được Sổ chi phí AI")
+
+    def _run(self, kind: str, text: str, media: int, schema, call):
+        key = self._key(kind, text, schema)
+        hit = self._cached(key, schema)
+        if hit is not None:
+            return hit
+        if hasattr(self._inner, "last_usage"):
+            self._inner.last_usage = None
+        try:
+            out = call()
+        except Exception:
+            self._record(text, media, None, False, key)
+            raise
+        self._record(text, media, out, True, key)
+        return out
+
+    def parse(self, system: str, prompt, schema, effort: str = "medium"):
+        text, media = _prompt_text(system, prompt)
+        return self._run(
+            "parse", text, media, schema, lambda: self._inner.parse(system, prompt, schema, effort)
+        )
+
+    def parse_media(self, system: str, prompt: str, schema, **kw):
+        text = f"{system}\n{prompt}\n{kw.get('youtube_url') or kw.get('file_path') or ''}"
+        return self._run(
+            "media",
+            text,
+            MEDIA_TOKENS,
+            schema,
+            lambda: self._inner.parse_media(system, prompt, schema, **kw),
+        )
+
+
+def _naive(dt: datetime) -> datetime:
+    return dt.replace(tzinfo=None)
+
+
+def metered(llm, engine, user_id: int | None):
+    if llm is None or user_id is None or engine is None or isinstance(llm, MeteredLLM):
+        return llm
+    return MeteredLLM(llm, engine, user_id)
+
+
+def blocked_by_budget(session: Session, user_id: int) -> bool:
+    """Đã vượt trần VÀ người dùng chọn "dừng AI khi vượt" -> dùng mẫu có sẵn thay vì gọi AI."""
+    from reelaff.models import AiBudget
+
+    budget = session.exec(select(AiBudget).where(AiBudget.user_id == user_id)).first()
+    return bool(budget and budget.hard_stop and budget_state(session, user_id)["over"])

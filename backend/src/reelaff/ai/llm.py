@@ -57,6 +57,7 @@ class ClaudeLLM:
     def __init__(self, client, model: str = "claude-opus-5-5"):
         self.client = client
         self.model = model
+        self.last_usage: tuple[int, int] | None = None  # (token vào, token ra) của lần gọi cuối
 
     def parse(self, system: str, prompt: str, schema: type[T], effort: str = "medium") -> T:
         response = self.client.beta.messages.parse(
@@ -69,6 +70,9 @@ class ClaudeLLM:
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",
         )
+        usage = getattr(response, "usage", None)
+        if usage is not None and isinstance(getattr(usage, "input_tokens", None), int):
+            self.last_usage = (usage.input_tokens, getattr(usage, "output_tokens", 0) or 0)
         if response.stop_reason == "refusal":
             raise AIError("Claude từ chối yêu cầu; xem lại thông tin đầu vào.")
         if response.stop_reason != "end_turn" or response.parsed_output is None:
@@ -122,6 +126,7 @@ class GeminiLLM:
         self.max_wait = max_wait
         self.json_retries = json_retries
         self.sleep = sleep
+        self.last_usage: tuple[int, int] | None = None  # cộng dồn các lần thử trong một parse
 
     def _call(self, model: str, system: str, prompt, schema: type[BaseModel]) -> str:
         from google.genai import types
@@ -136,6 +141,19 @@ class GeminiLLM:
                 temperature=0.8,
             ),
         )
+        meta = getattr(response, "usage_metadata", None)
+        tin = getattr(meta, "prompt_token_count", None)
+        if isinstance(tin, int):
+            tout = sum(
+                v
+                for v in (
+                    getattr(meta, "candidates_token_count", 0),
+                    getattr(meta, "thoughts_token_count", 0),
+                )
+                if isinstance(v, int)
+            )
+            prev = self.last_usage or (0, 0)
+            self.last_usage = (prev[0] + tin, prev[1] + tout)
         text = getattr(response, "text", None)
         if not text:
             feedback = getattr(response, "prompt_feedback", None)

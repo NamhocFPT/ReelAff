@@ -199,7 +199,10 @@ def test_ai_command_with_llm_and_variations(auth_client, product_id):  # noqa: F
     assert all(o["transition"] != "cut" for o in tr["options"])
     with Session(auth_client.app.state.engine) as s:
         rows = s.exec(select(AiUsage)).all()
-        assert {r.feature for r in rows} == {"editor:ai", "editor:variations"}
+        assert {r.feature for r in rows} == {
+            "/api/videos/:id/ai-command",
+            "/api/scenes/:id/variations",
+        }
     # áp dụng lệnh AI
     res = auth_client.post(f"/api/videos/{vid}/apply-edits", json={"edits": out["edits"]})
     assert res.json()["scenes"][0]["transition"] == "zoom"

@@ -129,7 +129,11 @@ def ai_client(session: Session, c: AppContext, user: User):
         if creds:
             llm = make_llm(c, name, creds.secret)
             if llm is not None:
-                return llm
+                from reelaff.ledger import blocked_by_budget, metered
+
+                if blocked_by_budget(session, user.id):
+                    return None  # vượt ngân sách + chọn dừng: dùng mẫu có sẵn
+                return metered(llm, c.engine, user.id)
     return None
 
 

@@ -14,6 +14,7 @@ from sqlmodel import Session
 
 from reelaff import __version__
 from reelaff.api import (
+    ai_usage,
     auth,
     auto,
     brand,
@@ -39,6 +40,7 @@ from reelaff.auto import process_auto_job, recover_runs
 from reelaff.bgtasks import TaskRunner, recover_tasks
 from reelaff.config import Settings, get_settings
 from reelaff.db import init_db, make_engine
+from reelaff.ledger import FEATURE, SCOPE, feature_of_path
 from reelaff.models import utcnow
 from reelaff.security import LoginRateLimiter, SecretBox, load_or_create_key
 from reelaff.storyboard.pipeline import (
@@ -174,6 +176,28 @@ def scheduler_loop(c, stop: threading.Event, every: float = 30.0) -> None:
             log.exception("Lỗi bộ hẹn giờ đăng")
 
 
+class AiLedgerScope:
+    """Gắn tên tính năng (đường dẫn API) và khoá tác vụ nền cho Sổ chi phí AI trong mỗi yêu cầu."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        task = ""
+        for k, v in scope.get("headers", []):
+            if k == b"x-reelaff-task":
+                task = v.decode("latin-1")[:64]
+        t1 = FEATURE.set(feature_of_path(scope.get("path", "")))
+        t2 = SCOPE.set(task)
+        try:
+            return await self.app(scope, receive, send)
+        finally:
+            FEATURE.reset(t1)
+            SCOPE.reset(t2)
+
+
 def create_app(
     settings: Settings | None = None,
     http_factory=None,
@@ -231,6 +255,7 @@ def create_app(
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(AiLedgerScope)
     app.state.engine = engine
     app.state.tasks = TaskRunner(app, engine)
     app.state.ctx = AppContext(
@@ -276,6 +301,7 @@ def create_app(
         tasks,
         autopilot_api,
         editor_pro,
+        ai_usage,
     ):
         app.include_router(module.router)
     return app

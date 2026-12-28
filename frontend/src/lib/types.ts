@@ -638,6 +638,31 @@ export interface Series extends SeriesInput {
 }
 
 export type AiChoice = "auto" | "gemini" | "claude";
+
+export interface AiUsageBucket {
+  key: string;
+  label: string;
+  requests: number;
+  tokens: number;
+  vnd: number;
+}
+
+export interface AiUsage {
+  month: string;
+  spent_vnd: number;
+  requests: number;
+  tokens: number;
+  failed: number;
+  cap_vnd: number;
+  warn_percent: number;
+  hard_stop: boolean;
+  warning: boolean;
+  over: boolean;
+  by_provider: AiUsageBucket[];
+  by_feature: AiUsageBucket[];
+  by_day: { day: string; vnd: number }[];
+  recent: { id: number; at: string; provider: string; feature: string; input_tokens: number; output_tokens: number; vnd: number; ok: boolean }[];
+}
 export type StockMode = "off" | "auto" | "pixabay" | "pexels";
 
 export interface AiSettings {

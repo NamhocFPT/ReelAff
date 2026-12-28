@@ -11,6 +11,7 @@ from sqlmodel import Session, select
 
 from reelaff.api.deps import SESSION_COOKIE, current_user, get_session
 from reelaff.bgtasks import ACTIVE, allowed
+from reelaff.ledger import fingerprint
 from reelaff.models import BgTask, User, utcnow
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
@@ -62,7 +63,32 @@ def start(
     runner = getattr(request.app.state, "tasks", None)
     if runner is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Bộ chạy nền chưa sẵn sàng")
+    # Chống chạy trùng (bấm hai lần, mạng chập chờn gửi lại): cùng khoá đang chạy / vừa xong thì
+    # trả lại tác vụ cũ. Tác vụ lỗi thì chạy lại, nhưng các lần gọi AI đã trả tiền được dùng lại.
+    header = request.headers.get("idempotency-key", "").strip()[:80]
+    base = f"h:{header}" if header else fingerprint(body.method, body.path, body.body)
+    prev = session.exec(
+        select(BgTask)
+        .where(
+            BgTask.user_id == user.id,
+            (BgTask.idem_key == base) | BgTask.idem_key.startswith(base + ":"),  # type: ignore[union-attr]
+        )
+        .order_by(BgTask.id.desc())  # type: ignore[union-attr]
+    ).first()
+    recent = utcnow() - timedelta(minutes=10)
+    if prev is not None and prev.status in ACTIVE:
+        return _out(prev)
+    if prev is not None and prev.status == "done" and header and prev.finished_at:
+        if _naive(prev.finished_at) >= _naive(recent):
+            return _out(prev)
+    if prev is None:
+        idem = base
+    elif prev.status == "failed":
+        idem = prev.idem_key  # chạy lại: các lần gọi AI đã trả tiền được dùng lại
+    else:
+        idem = f"{base}:r{prev.id}"  # chạy lại có chủ ý: kết quả mới
     t = BgTask(
+        idem_key=idem,
         user_id=user.id,
         key=body.key,
         label=body.label or "Tác vụ",

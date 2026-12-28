@@ -26,6 +26,7 @@ export const SECTIONS: SettingsSection[] = [
   { id: "facebook", tab: "connections", title: "Fanpage Facebook", keywords: "facebook page token graph api reels đăng" },
   { id: "shopee", tab: "connections", title: "Shopee Affiliate", keywords: "shopee app id secret link tiếp thị hoa hồng sub id" },
   { id: "ai-provider", tab: "connections", title: "AI viết nội dung", keywords: "ai nhà cung cấp gemini claude tự động ý tưởng kịch bản mặc định" },
+  { id: "ai-cost", tab: "connections", title: "Chi phí AI", keywords: "chi phí ai ngân sách tiền token sổ budget giới hạn tháng" },
   { id: "gemini", tab: "connections", title: "Gemini (Google AI Studio)", keywords: "gemini google ai studio khoá api miễn phí free" },
   { id: "anthropic", tab: "connections", title: "Claude (Anthropic)", keywords: "claude ai anthropic khoá api ý tưởng kịch bản" },
   { id: "queue", tab: "publishing", title: "Hàng đợi đăng", keywords: "số reel mỗi ngày khoảng cách giờ tạm dừng lịch" },

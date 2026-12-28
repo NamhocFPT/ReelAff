@@ -395,7 +395,6 @@ def ai_command(
         plan = llm.parse(system, prompt, AiEditPlan, effort="low")
     except AIError as e:
         raise _conflict(str(e)) from e
-    _record(session, user, provider, "editor:ai", est)
     ops = _to_ops(plan, scenes)
     return {
         "summary": plan.summary or ("Không có gì cần đổi" if not ops else ""),
@@ -404,25 +403,6 @@ def ai_command(
         "estimate": est,
         "source": provider,
     }
-
-
-def _record(session: Session, user: User, provider: str, feature: str, est: dict) -> None:
-    """Ghi vào Sổ chi phí AI (ước tính)."""
-    from reelaff.ledger import month_key
-    from reelaff.models import AiUsage
-
-    session.add(
-        AiUsage(
-            user_id=user.id,
-            month=month_key(utcnow()),
-            provider=provider,
-            feature=feature,
-            input_tokens=est["input_tokens"],
-            output_tokens=est["output_tokens"],
-            vnd=est["vnd"],
-        )
-    )
-    session.commit()
 
 
 # ------------------------------------------------------------------ phương án cho một cảnh
@@ -484,7 +464,6 @@ def variations(
         )
     except AIError as e:
         raise _conflict(str(e)) from e
-    _record(session, user, provider, "editor:variations", est)
     opts = []
     for o in out.options[:3]:
         if o.narration:
