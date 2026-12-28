@@ -255,7 +255,13 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
     from reelaff.api.brand import get_kit
     from reelaff.api.deps import ai_client
     from reelaff.api.storyboard import CreateVideoIn, build_video, ensure_editable
-    from reelaff.characters import default_host, owned_character, owned_series, persona_with
+    from reelaff.characters import (
+        default_host,
+        owned_character,
+        owned_series,
+        persona_with,
+        series_guest_id,
+    )
     from reelaff.freeform import FREE_PILLARS
     from reelaff.ideas.ideator import ClaudeIdeator
     from reelaff.ideas.persona import persona_of
@@ -275,7 +281,7 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
     series = owned_series(session, user, run.series_id)
     host = owned_character(session, user, run.host_id or (series.host_id if series else None))
     host = host or default_host(session, user)
-    guest = owned_character(session, user, run.guest_id or (series.guest_id if series else None))
+    guest = owned_character(session, user, run.guest_id or series_guest_id(series))
     friend = guest.name if guest else ""
     kit = get_kit(session, user)
     persona = persona_with(persona_of(kit), host)

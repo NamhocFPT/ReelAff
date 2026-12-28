@@ -15,6 +15,7 @@ from reelaff.characters import (
     default_host,
     owned_character,
     owned_series,
+    series_guest_id,
 )
 from reelaff.editor_tools import TextStyle
 from reelaff.freeform import (
@@ -512,7 +513,7 @@ def build_video(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy chuỗi video")
     host = owned_character(session, user, body.host_id or (series.host_id if series else None))
     host = host or default_host(session, user)
-    guest = owned_character(session, user, body.guest_id or (series.guest_id if series else None))
+    guest = owned_character(session, user, body.guest_id or series_guest_id(series))
     if guest is not None and guest.id == host.id:
         guest = None
     voice = (

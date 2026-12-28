@@ -390,6 +390,8 @@ class Character(SQLModel, table=True):
     personality: str = ""  # tính cách, cách nói chuyện (đưa vào prompt AI)
     catchphrase: str = ""
     voice: str = ""  # giọng preset VieNeu ("" = giọng mặc định của kênh)
+    outfit: str = "none"  # none | tshirt | hoodie | apron | suit | sport | raincoat
+    outfit_color: str = "#3A86FF"
     is_host: bool = Field(default=False, index=True)  # người dẫn mặc định của tài khoản
     archived: bool = False
     created_at: datetime = Field(default_factory=utcnow)
@@ -405,6 +407,8 @@ class Series(SQLModel, table=True):
     description: str = ""
     host_id: int | None = Field(default=None, foreign_key="character.id")
     guest_id: int | None = Field(default=None, foreign_key="character.id")
+    # Luân phiên bạn diễn theo tập: [id, id, ...] (trống = luôn dùng guest_id)
+    guest_rotation_json: str = "[]"
     setting: str = "studio"
     intro: str = ""  # câu mở đầu cố định của chuỗi ("" = câu mở của kênh)
     outro: str = ""  # câu kết cố định ("" = câu kết của kênh)

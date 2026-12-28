@@ -11,6 +11,8 @@ export interface ParrotProps {
   words?: TimedWord[] | null;
   /** Nhìn sang trái (lật ngang). */
   flip?: boolean;
+  /** Trang phục vẽ giữa thân và cánh trước. */
+  outfit?: React.ReactNode;
 }
 
 const BEAK = "#FF9F1C";
@@ -29,6 +31,7 @@ export const Parrot: React.FC<ParrotProps> = ({
   accent = "#2BB673",
   words,
   flip = false,
+  outfit,
 }) => {
   const wings = wingAngles(pose, t);
   const eyeClose = blink(t);
@@ -85,6 +88,7 @@ export const Parrot: React.FC<ParrotProps> = ({
         <ellipse cx={100} cy={150} rx={50} ry={58} fill={color} stroke={INK} strokeWidth={3} />
         <ellipse cx={100} cy={162} rx={32} ry={38} fill={belly} />
       </g>
+      {outfit}
       {/* Cánh trước (bên phải) */}
       {wing("right")}
       {/* Đầu */}

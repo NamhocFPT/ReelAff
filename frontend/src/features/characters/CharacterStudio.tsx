@@ -1,6 +1,6 @@
 "use client";
 
-import { Crown, Plus } from "lucide-react";
+import { Crown, Loader2, Plus, Sparkles } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { Button, Card } from "@/components/ui/Card";
@@ -35,6 +35,8 @@ export const BLANK: CharacterInput = {
   personality: "",
   catchphrase: "",
   voice: "",
+  outfit: "none",
+  outfit_color: "#3A86FF",
 };
 
 export function characterErrors(c: CharacterInput): Partial<Record<keyof CharacterInput, string>> {
@@ -42,6 +44,7 @@ export function characterErrors(c: CharacterInput): Partial<Record<keyof Charact
   if (!c.name.trim()) e.name = "Đặt tên cho nhân vật";
   if (!HEX.test(c.color)) e.color = "Màu dạng #RRGGBB";
   if (!HEX.test(c.accent)) e.accent = "Màu dạng #RRGGBB";
+  if (c.outfit !== "none" && !HEX.test(c.outfit_color)) e.outfit_color = "Màu dạng #RRGGBB";
   if (/https?:\/\/|www\./i.test(`${c.personality} ${c.catchphrase}`)) e.personality = "Không ghi link";
   return e;
 }
@@ -62,7 +65,7 @@ export function CharacterPreview({ spec, size = 180, pose = "wave", animate = tr
     return () => cancelAnimationFrame(raf);
   }, [animate]);
   const words = [{ text: "xin chào", start: Math.floor(t), end: Math.floor(t) + 0.7 }];
-  return <Character spec={spec} t={t} pose={pose} size={size} words={words} talking />;
+  return <Character spec={{ ...spec, outfit: spec.outfit ?? "none", outfitColor: spec.outfit_color }} t={t} pose={pose} size={size} words={words} talking />;
 }
 
 const toInput = (c: Char): CharacterInput => ({
@@ -75,7 +78,39 @@ const toInput = (c: Char): CharacterInput => ({
   personality: c.personality,
   catchphrase: c.catchphrase,
   voice: c.voice,
+  outfit: c.outfit ?? "none",
+  outfit_color: c.outfit_color ?? "#3A86FF",
 });
+
+/** “Tạo nhân vật mới” từ mô tả ngắn: AI (nếu có khoá) hoặc đọc từ khoá -> điền sẵn form. */
+function DescribeBox({ onDraft }: { onDraft: (d: CharacterInput, source: string) => void }) {
+  const toast = useToast();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function go() {
+    setBusy(true);
+    try {
+      const r = await api.generateCharacter(text.trim());
+      onDraft(r.draft, r.source);
+    } catch (err) {
+      toast({ kind: "error", title: (err as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="rounded-2xl border border-border p-3">
+      <p className="text-sm font-medium">Tạo nhanh bằng mô tả</p>
+      <p className="mb-2 text-xs text-muted">Ví dụ: “thỏ hồng tinh nghịch tên Bông, đeo kính, mặc tạp dề trắng”. Ứng dụng điền sẵn các ô bên dưới để bạn chỉnh rồi bấm Tạo.</p>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <input aria-label="Mô tả nhân vật" className={fieldCls} maxLength={400} value={text} onChange={(e) => setText(e.target.value)} placeholder="Loài, màu, tính cách, trang phục, phụ kiện…" />
+        <Button className="justify-center whitespace-nowrap" disabled={busy || text.trim().length < 4} onClick={() => void go()}>
+          {busy ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Sparkles size={15} aria-hidden />} Gợi ý nhân vật
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 function Editor({ lib, current, onSaved }: { lib: CharacterLibrary; current: Char | null; onSaved: (c: Char | null, msg: string) => void }) {
   const toast = useToast();
@@ -134,6 +169,14 @@ function Editor({ lib, current, onSaved }: { lib: CharacterLibrary; current: Cha
         </div>
 
         <div className="space-y-4">
+          {!current && (
+            <DescribeBox
+              onDraft={(d, source) => {
+                setForm(d);
+                toast({ kind: "success", title: "Đã điền sẵn nhân vật", body: source === "rules" ? "Đọc theo từ khoá trong mô tả (chưa dùng AI)." : `Gợi ý bởi ${source === "claude" ? "Claude" : "Gemini"}.` });
+              }}
+            />
+          )}
           <TextField label="Tên nhân vật" name="name" value={form.name} maxLength={40} onChange={(e) => set("name", e.target.value)} error={form.name || current ? errors.name : null} required />
           <fieldset>
             <legend className="mb-2 text-sm text-muted">Loài</legend>
@@ -196,6 +239,27 @@ function Editor({ lib, current, onSaved }: { lib: CharacterLibrary; current: Cha
               </select>
             </label>
           </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block space-y-2">
+              <span className="text-sm text-muted">Trang phục</span>
+              <select aria-label="Trang phục" className={fieldCls} value={form.outfit} onChange={(e) => set("outfit", e.target.value as CharacterInput["outfit"])}>
+                {(lib.outfits ?? []).map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.label}
+                  </option>
+                ))}
+              </select>
+              <span className="block text-xs text-muted">Mây không mặc đồ; các loài khác mặc ở mọi cảnh và mọi hoạt cảnh.</span>
+            </label>
+            <label className="block space-y-2">
+              <span className="text-sm text-muted">Màu trang phục</span>
+              <span className="flex items-center gap-2">
+                <input type="color" aria-label="Màu trang phục (bảng màu)" disabled={form.outfit === "none"} value={HEX.test(form.outfit_color) ? form.outfit_color : "#000000"} onChange={(e) => set("outfit_color", e.target.value.toUpperCase())} className="h-11 w-14 rounded-xl bg-surface-2 disabled:opacity-40" />
+                <input aria-label="Màu trang phục" disabled={form.outfit === "none"} value={form.outfit_color} onChange={(e) => set("outfit_color", e.target.value)} className={fieldCls} aria-invalid={!!errors.outfit_color} />
+              </span>
+              {errors.outfit_color && <span className="text-xs text-danger">{errors.outfit_color}</span>}
+            </label>
+          </div>
           <label className="block space-y-2">
             <span className="text-sm text-muted">Tính cách, cách nói chuyện</span>
             <textarea
@@ -231,7 +295,7 @@ function Editor({ lib, current, onSaved }: { lib: CharacterLibrary; current: Cha
   );
 }
 
-const SERIES_BLANK = (host: number): SeriesInput => ({ name: "", description: "", host_id: host, guest_id: null, setting: "studio", intro: "", outro: "", pillar: "", stock_mode: "auto" });
+const SERIES_BLANK = (host: number): SeriesInput => ({ name: "", description: "", host_id: host, guest_id: null, guest_rotation: [], setting: "studio", intro: "", outro: "", pillar: "", stock_mode: "auto" });
 
 function SeriesPanel({ lib }: { lib: CharacterLibrary }) {
   const toast = useToast();
@@ -316,6 +380,30 @@ function SeriesPanel({ lib }: { lib: CharacterLibrary }) {
                   </select>
                 </label>
               </div>
+              <fieldset>
+                <legend className="mb-1 text-sm text-muted">Luân phiên bạn diễn theo tập (tuỳ chọn)</legend>
+                <p className="mb-2 text-xs text-muted">Chọn 2 nhân vật trở lên: tập 1 dùng bạn đầu tiên, tập 2 bạn tiếp theo… để chuỗi đỡ nhàm. Không chọn thì luôn dùng “Bạn diễn” ở trên.</p>
+                <div className="flex flex-wrap gap-2">
+                  {lib.characters
+                    .filter((c) => c.id !== form.host_id)
+                    .map((c) => {
+                      const rot = form.guest_rotation ?? [];
+                      const i = rot.indexOf(c.id);
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          aria-pressed={i >= 0}
+                          onClick={() => setForm({ ...form, guest_rotation: i >= 0 ? rot.filter((x) => x !== c.id) : [...rot, c.id].slice(0, 6) })}
+                          className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm ${i >= 0 ? "bg-primary font-semibold text-on-accent" : "bg-surface-2"}`}
+                        >
+                          {i >= 0 ? `${i + 1}. ` : ""}
+                          {c.name}
+                        </button>
+                      );
+                    })}
+                </div>
+              </fieldset>
               <div className="grid gap-4 sm:grid-cols-2">
                 <TextField label="Câu mở đầu của chuỗi" name="intro" value={form.intro} maxLength={80} onChange={(e) => setForm({ ...form, intro: e.target.value })} hint="Trống = câu mở của kênh" />
                 <TextField label="Câu kết của chuỗi" name="outro" value={form.outro} maxLength={100} onChange={(e) => setForm({ ...form, outro: e.target.value })} hint="Trống = câu kết của kênh" />
@@ -338,11 +426,11 @@ function SeriesPanel({ lib }: { lib: CharacterLibrary }) {
                     <p className="font-semibold">{s.name}</p>
                     <p className="text-xs text-muted">
                       {name(s.host_id)}
-                      {s.guest_id ? ` + ${name(s.guest_id)}` : ""} · {lib.settings.find((x) => x.id === s.setting)?.label ?? s.setting} · {s.episodes} tập · tập tiếp theo: {s.next_episode}
+                      {s.guest_rotation?.length ? ` + luân phiên ${s.guest_rotation.map(name).join(" → ")} (tập tới: ${name(s.next_guest_id ?? null)})` : s.guest_id ? ` + ${name(s.guest_id)}` : ""} · {lib.settings.find((x) => x.id === s.setting)?.label ?? s.setting} · {s.episodes} tập · tập tiếp theo: {s.next_episode}
                     </p>
                   </div>
                   <div className="flex gap-2">
-                    <Button onClick={() => (setEditing(s), setForm({ name: s.name, description: s.description, host_id: s.host_id, guest_id: s.guest_id, setting: s.setting, intro: s.intro, outro: s.outro, pillar: s.pillar, stock_mode: s.stock_mode ?? "auto" }))}>
+                    <Button onClick={() => (setEditing(s), setForm({ name: s.name, description: s.description, host_id: s.host_id, guest_id: s.guest_id, guest_rotation: s.guest_rotation ?? [], setting: s.setting, intro: s.intro, outro: s.outro, pillar: s.pillar, stock_mode: s.stock_mode ?? "auto" }))}>
                       Sửa
                     </Button>
                     <Button

@@ -47,6 +47,8 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
     show: mascot?.show ?? true,
     species: mascot?.species ?? "parrot",
     accessory: mascot?.accessory ?? "none",
+    outfit: mascot?.outfit ?? "none",
+    outfitColor: mascot?.outfitColor ?? null,
     expression: mascot?.expression ?? "happy",
   };
 
@@ -59,6 +61,8 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
     show: friend?.show ?? false,
     species: friend?.species ?? "cloud",
     accessory: friend?.accessory ?? "none",
+    outfit: friend?.outfit ?? "none",
+    outfitColor: friend?.outfitColor ?? null,
     expression: friend?.expression ?? "happy",
   };
   const legacyScene = { narration: productName, duration: totalSeconds({ lines: legacyLines }) || 1 };

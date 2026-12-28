@@ -1,5 +1,6 @@
 """Thư viện nhân vật, chuỗi video (series) và lựa chọn nhà cung cấp AI."""
 
+import json
 import re
 from typing import Literal
 
@@ -13,9 +14,11 @@ from reelaff.api.deps import AppContext, ai_client, ctx, current_user, get_sessi
 from reelaff.characters import (
     ACCESSORIES,
     EXPRESSIONS,
+    OUTFITS,
     SPECIES,
     character_out,
     characters_of,
+    draft_from_text,
     owned_character,
     owned_series,
     series_out,
@@ -44,6 +47,15 @@ class CharacterIn(BaseModel):
     personality: str = Field(default="", max_length=300)
     catchphrase: str = Field(default="", max_length=80)
     voice: str = ""
+    outfit: str = "none"
+    outfit_color: str = "#3A86FF"
+
+    @field_validator("outfit")
+    @classmethod
+    def _outfit(cls, v: str) -> str:
+        if v not in OUTFITS:
+            raise ValueError("Trang phục không có trong danh sách")
+        return v
 
     @field_validator("name", "personality", "catchphrase")
     @classmethod
@@ -78,7 +90,7 @@ class CharacterIn(BaseModel):
             raise ValueError("Biểu cảm không có trong danh sách")
         return v
 
-    @field_validator("color", "accent")
+    @field_validator("color", "accent", "outfit_color")
     @classmethod
     def _hex(cls, v: str) -> str:
         if not HEX.match(v.strip()):
@@ -97,6 +109,7 @@ def _options() -> dict:
     return {
         "species": [{"id": k, "label": v[0]} for k, v in SPECIES.items()],
         "accessories": [{"id": k, "label": v} for k, v in ACCESSORIES.items()],
+        "outfits": [{"id": k, "label": v} for k, v in OUTFITS.items()],
         "expressions": [{"id": k, "label": v} for k, v in EXPRESSIONS.items()],
         "voices": list(PRESET_VOICES),
         "settings": [{"id": k, "label": v} for k, v in SETTINGS.items()],
@@ -128,6 +141,67 @@ def create_character(
     session.commit()
     session.refresh(ch)
     return character_out(ch)
+
+
+class GenerateIn(BaseModel):
+    description: str = Field(min_length=4, max_length=400)
+
+
+class CharacterDraft(BaseModel):
+    name: str = Field(max_length=40)
+    species: str
+    color: str
+    accent: str
+    accessory: str = "none"
+    expression: str = "happy"
+    outfit: str = "none"
+    outfit_color: str = "#3A86FF"
+    personality: str = Field(default="", max_length=300)
+    catchphrase: str = Field(default="", max_length=80)
+    voice: str = ""
+
+
+def _safe_draft(raw: dict, fallback: dict) -> dict:
+    """Giữ những gì hợp lệ trong bản AI, phần sai lấy theo bản đọc từ khoá."""
+    out = dict(fallback)
+    for k, v in raw.items():
+        try:
+            CharacterIn.model_validate({**out, k: v})
+        except ValueError:
+            continue
+        out[k] = v
+    return CharacterIn.model_validate(out).model_dump()
+
+
+@router.post("/characters/generate")
+def generate_character(
+    body: GenerateIn,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+    c: AppContext = Depends(ctx),
+) -> dict:
+    """“Tạo nhân vật mới” từ mô tả ngắn -> bản nháp (chưa lưu). Chỉ dùng rig có sẵn."""
+    from reelaff.ai.llm import AIError
+
+    fallback = draft_from_text(body.description)
+    llm = ai_client(session, c, user)
+    if llm is None:
+        return {"draft": CharacterIn.model_validate(fallback).model_dump(), "source": "rules"}
+    system = (
+        "Bạn thiết kế nhân vật hoạt hình cho video ngắn tiếng Việt, CHỈ chọn từ các lựa chọn sau. "
+        f"species: {', '.join(SPECIES)}. accessory: {', '.join(ACCESSORIES)}. "
+        f"expression: {', '.join(EXPRESSIONS)}. outfit: {', '.join(OUTFITS)}. "
+        f"voice: một trong [{', '.join(PRESET_VOICES)}] hoặc để trống. "
+        "Màu dạng #RRGGBB, phối màu dễ nhìn. name ngắn (≤ 20 ký tự), tiếng Việt, không dùng tên "
+        "nhân vật/thương hiệu có sẵn hay người thật. "
+        "personality ≤ 200 ký tự: tính cách + cách nói. "
+        "catchphrase ≤ 60 ký tự, không link, không hứa hẹn."
+    )
+    try:
+        out = llm.parse(system, f"Mô tả: {body.description}", CharacterDraft, effort="low")
+    except AIError:
+        return {"draft": CharacterIn.model_validate(fallback).model_dump(), "source": "rules"}
+    return {"draft": _safe_draft(out.model_dump(), fallback), "source": llm.provider}
 
 
 @router.put("/characters/{cid}")
@@ -187,6 +261,7 @@ class SeriesIn(BaseModel):
     description: str = Field(default="", max_length=300)
     host_id: int
     guest_id: int | None = None
+    guest_rotation: list[int] = Field(default_factory=list, max_length=6)
     setting: str = "studio"
     intro: str = Field(default="", max_length=80)
     outro: str = Field(default="", max_length=100)
@@ -216,6 +291,18 @@ def _check_cast(session: Session, user: User, body: SeriesIn) -> None:
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT, "Bạn diễn phải khác người dẫn"
             )
+    for cid in body.guest_rotation:
+        if owned_character(session, user, cid) is None or cid == body.host_id:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "Danh sách luân phiên chỉ gồm nhân vật của bạn và khác người dẫn",
+            )
+
+
+def _series_fields(body: SeriesIn) -> dict:
+    data = body.model_dump(exclude={"guest_rotation"})
+    data["guest_rotation_json"] = json.dumps(list(dict.fromkeys(body.guest_rotation)))
+    return data
 
 
 @router.get("/series")
@@ -231,7 +318,7 @@ def create_series(
     body: SeriesIn, user: User = Depends(current_user), session: Session = Depends(get_session)
 ) -> dict:
     _check_cast(session, user, body)
-    s = Series(user_id=user.id, **body.model_dump())
+    s = Series(user_id=user.id, **_series_fields(body))
     session.add(s)
     session.commit()
     session.refresh(s)
@@ -249,7 +336,7 @@ def update_series(
     if s is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy chuỗi")
     _check_cast(session, user, body)
-    for k, v in body.model_dump().items():
+    for k, v in _series_fields(body).items():
         setattr(s, k, v)
     session.add(s)
     session.commit()

@@ -4,6 +4,7 @@ Nhân vật là "vector rig" vẽ bằng code (video/src/mascot/Character.tsx): 
 biểu cảm -> cùng một hình ở mọi tập. Không dùng ảnh AI, không dùng nhân vật / người thật có sẵn.
 """
 
+import json
 import re
 import threading
 from dataclasses import replace
@@ -20,6 +21,12 @@ SPECIES = {
     "bear": ("Gấu", "một bạn gấu hoạt hình tròn trịa"),
     "robot": ("Robot nhỏ", "một robot nhỏ hoạt hình"),
     "cloud": ("Mây", "một đám mây nhỏ hoạt hình biết nói"),
+    "rabbit": ("Thỏ", "một bạn thỏ hoạt hình tai dài"),
+    "fox": ("Cáo", "một bạn cáo hoạt hình lanh lợi"),
+    "chicken": ("Gà", "một bạn gà hoạt hình có mào đỏ"),
+    "penguin": ("Cánh cụt", "một bạn chim cánh cụt hoạt hình"),
+    "dino": ("Khủng long", "một bạn khủng long hoạt hình hiền lành"),
+    "dolphin": ("Cá heo", "một bạn cá heo hoạt hình vui tính"),
 }
 ACCESSORIES = {
     "none": "Không",
@@ -29,6 +36,18 @@ ACCESSORIES = {
     "scarf": "Khăn quàng",
     "bow": "Nơ",
     "headphones": "Tai nghe",
+    "crown": "Vương miện",
+    "bowtie": "Nơ cổ",
+    "flower": "Hoa cài",
+}
+OUTFITS = {
+    "none": "Không",
+    "tshirt": "Áo thun",
+    "hoodie": "Áo hoodie",
+    "apron": "Tạp dề",
+    "suit": "Vest",
+    "sport": "Đồ thể thao",
+    "raincoat": "Áo mưa",
 }
 EXPRESSIONS = {
     "happy": "Vui vẻ",
@@ -131,6 +150,8 @@ def character_out(ch: Character) -> dict:
         "personality": ch.personality,
         "catchphrase": ch.catchphrase,
         "voice": ch.voice,
+        "outfit": ch.outfit,
+        "outfit_color": ch.outfit_color,
         "is_host": ch.is_host,
         "archived": ch.archived,
     }
@@ -147,6 +168,8 @@ def rig_props(ch: Character | None, show: bool = True) -> dict | None:
         "species": ch.species,
         "accessory": ch.accessory,
         "expression": ch.expression,
+        "outfit": ch.outfit if ch.outfit in OUTFITS else "none",
+        "outfitColor": ch.outfit_color,
         "show": show,
     }
 
@@ -198,6 +221,8 @@ def series_out(session: Session, s: Series) -> dict:
         "description": s.description,
         "host_id": s.host_id,
         "guest_id": s.guest_id,
+        "guest_rotation": rotation_of(s),
+        "next_guest_id": series_guest_id(s),
         "setting": s.setting,
         "intro": s.intro,
         "outro": s.outro,
@@ -207,6 +232,23 @@ def series_out(session: Session, s: Series) -> dict:
         "episodes": count,
         "archived": s.archived,
     }
+
+
+def rotation_of(s: Series) -> list[int]:
+    try:
+        return [int(x) for x in json.loads(s.guest_rotation_json or "[]")]
+    except (TypeError, ValueError):
+        return []
+
+
+def series_guest_id(s: Series | None) -> int | None:
+    """Bạn diễn của tập sắp tới: luân phiên theo danh sách nếu có, không thì bạn diễn cố định."""
+    if s is None:
+        return None
+    rot = rotation_of(s)
+    if rot:
+        return rot[(max(1, s.next_episode) - 1) % len(rot)]
+    return s.guest_id
 
 
 def take_episode(session: Session, s: Series) -> int:
@@ -223,6 +265,131 @@ def apply_series(video: Video, s: Series | None, session: Session) -> None:
     video.series_id = s.id
     video.episode = take_episode(session, s)
     video.host_id = video.host_id or s.host_id
-    video.guest_id = video.guest_id or s.guest_id
+    video.guest_id = video.guest_id or series_guest_id(s)
     video.setting = s.setting or video.setting
     video.title = f"{s.name} · Tập {video.episode}: {video.title}"[:120]
+
+
+# ---------- Tạo nhân vật từ mô tả ngắn ----------
+
+_KW_SPECIES = [
+    ("cánh cụt", "penguin"),
+    ("khủng long", "dino"),
+    ("cá heo", "dolphin"),
+    ("rô bốt", "robot"),
+    ("robot", "robot"),
+    ("vẹt", "parrot"),
+    ("mèo", "cat"),
+    ("cún", "dog"),
+    ("chó", "dog"),
+    ("gấu", "bear"),
+    ("thỏ", "rabbit"),
+    ("cáo", "fox"),
+    ("gà", "chicken"),
+    ("mây", "cloud"),
+    ("cú", "owl"),
+]
+_KW_COLOR = [
+    ("xanh lá", "#2BB673"),
+    ("xanh dương", "#3A86FF"),
+    ("xanh biển", "#3A86FF"),
+    ("xanh ngọc", "#2EC4B6"),
+    ("vàng", "#FAD85D"),
+    ("đỏ", "#E63946"),
+    ("cam", "#F4A261"),
+    ("hồng", "#FF8FA3"),
+    ("tím", "#9B5DE5"),
+    ("trắng", "#F1F1F1"),
+    ("đen", "#2B2D42"),
+    ("nâu", "#A0522D"),
+    ("xám", "#9AA0A6"),
+    ("xanh", "#3A86FF"),
+]
+_KW_OUTFIT = [
+    ("tạp dề", "apron"),
+    ("đầu bếp", "apron"),
+    ("nấu ăn", "apron"),
+    ("thể thao", "sport"),
+    ("gym", "sport"),
+    ("chạy bộ", "sport"),
+    ("vest", "suit"),
+    ("lịch lãm", "suit"),
+    ("công sở", "suit"),
+    ("hoodie", "hoodie"),
+    ("áo mưa", "raincoat"),
+    ("áo thun", "tshirt"),
+]
+_KW_ACC = [
+    ("mũ lưỡi trai", "cap"),
+    ("vương miện", "crown"),
+    ("tai nghe", "headphones"),
+    ("nơ cổ", "bowtie"),
+    ("kính", "glasses"),
+    ("khăn", "scarf"),
+    ("hoa", "flower"),
+    ("nơ", "bow"),
+    ("mũ", "hat"),
+]
+_KW_EXPR = [
+    ("tinh nghịch", "cheeky"),
+    ("lém", "cheeky"),
+    ("điềm tĩnh", "calm"),
+    ("trầm", "calm"),
+    ("hào hứng", "excited"),
+    ("năng động", "excited"),
+    ("sôi nổi", "excited"),
+]
+
+
+def _find(text: str, table: list[tuple[str, str]]) -> list[str]:
+    """Các giá trị khớp theo thứ tự xuất hiện trong mô tả (khớp nguyên từ)."""
+    hits: list[tuple[int, str]] = []
+    taken: list[tuple[int, int]] = []
+    for kw, val in table:  # bảng xếp cụm dài trước để "mũ lưỡi trai" thắng "mũ"
+        for m in re.finditer(rf"(?<!\w){re.escape(kw)}(?!\w)", text):
+            if any(a <= m.start() < b for a, b in taken):
+                continue
+            taken.append((m.start(), m.end()))
+            hits.append((m.start(), val))
+    return [v for _, v in sorted(hits)]
+
+
+def _name_of(description: str) -> str:
+    """Tên sau chữ “tên (là)”: các từ viết hoa liền nhau (tối đa 3), không thì 1 từ."""
+    m = re.search(r"tên(?: là)?\s+(.+)", description, re.IGNORECASE)
+    if not m:
+        return ""
+    words = [w.strip("“”\"'.,!?") for w in m.group(1).split()]
+    words = [w for w in words if w]
+    caps = []
+    for w in words[:3]:
+        if not w[0].isupper():
+            break
+        caps.append(w)
+    return " ".join(caps) if caps else (words[0] if words else "")
+
+
+def draft_from_text(description: str) -> dict:
+    """Không cần AI: đọc từ khoá tiếng Việt -> thông số rig (loài, màu, đồ, phụ kiện, biểu cảm)."""
+    text = description.lower()
+    species = (_find(text, _KW_SPECIES) or ["parrot"])[0]
+    colors = _find(text, _KW_COLOR)
+    outfit = (_find(text, _KW_OUTFIT) or ["none"])[0]
+    acc = (_find(text, _KW_ACC) or ["none"])[0]
+    expr = (_find(text, _KW_EXPR) or ["happy"])[0]
+    name = _name_of(description) or SPECIES[species][0]
+    color = colors[0] if colors else "#F4A261"
+    accent = colors[1] if len(colors) > 1 else ("#2A9D8F" if color != "#2A9D8F" else "#FAD85D")
+    return {
+        "name": name[:40],
+        "species": species,
+        "color": color,
+        "accent": accent,
+        "accessory": acc,
+        "expression": expr,
+        "outfit": outfit,
+        "outfit_color": colors[2] if len(colors) > 2 else "#3A86FF",
+        "personality": re.sub(r"https?://\S+|www\.\S+", "", description).strip()[:300],
+        "catchphrase": "",
+        "voice": "",
+    }

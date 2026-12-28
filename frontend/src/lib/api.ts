@@ -354,6 +354,8 @@ export const api = {
   cancelBatch: (id: string) => request<AutoBatch>("POST", `/api/auto/batches/${id}/cancel`),
   approveBatch: (id: string, schedule: boolean) => request<AutoBatch>("POST", `/api/auto/batches/${id}/approve`, { schedule }),
 
+  generateCharacter: (description: string) => request<{ draft: CharacterInput; source: string }>("POST", "/api/characters/generate", { description }),
+
   // Brand DNA
   brandDna: () => request<BrandDnaState>("GET", "/api/brand/dna"),
   saveDna: (dna: BrandDna, note: string, source: "manual" | "analysis") => request<BrandDnaState>("PUT", "/api/brand/dna", { dna, note, source }),

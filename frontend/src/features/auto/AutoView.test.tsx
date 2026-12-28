@@ -12,11 +12,12 @@ afterEach(() => vi.unstubAllGlobals());
 
 const LIB: CharacterLibrary = {
   characters: [
-    { id: 1, name: "Vẹt", species: "parrot", species_label: "Vẹt", color: "#FAD85D", accent: "#2BB673", accessory: "none", expression: "happy", personality: "", catchphrase: "", voice: "", is_host: true, archived: false },
+    { id: 1, name: "Vẹt", species: "parrot", species_label: "Vẹt", color: "#FAD85D", accent: "#2BB673", accessory: "none", expression: "happy", personality: "", catchphrase: "", voice: "", outfit: "none" as const, outfit_color: "#3A86FF", is_host: true, archived: false },
   ],
   species: [{ id: "parrot", label: "Vẹt" }],
   accessories: [{ id: "none", label: "Không" }],
   expressions: [{ id: "happy", label: "Vui" }],
+  outfits: [{ id: "none", label: "Không" }],
   voices: [],
   settings: [{ id: "studio", label: "Studio" }],
 };

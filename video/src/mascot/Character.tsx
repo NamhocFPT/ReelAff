@@ -1,4 +1,5 @@
 import { Buddy } from "./Buddy";
+import { CRITTER_BODY, type Outfit, OutfitLayer, PARROT_BODY, ROBOT_BODY } from "./Outfit";
 import { Parrot } from "./Parrot";
 import { blink, bob, darken, lighten, mouthOpen, type Pose, type TimedWord, wingAngles } from "./pose";
 
@@ -6,9 +7,10 @@ import { blink, bob, darken, lighten, mouthOpen, type Pose, type TimedWord, wing
  * Thư viện nhân vật: mỗi nhân vật là một "vector rig" vẽ bằng code (không ảnh AI, không nhân vật
  * có sẵn). Cùng thông số (loài, màu, phụ kiện, biểu cảm) -> cùng một hình ở mọi tập.
  */
-export const SPECIES = ["parrot", "cat", "dog", "owl", "bear", "robot", "cloud"] as const;
+export const SPECIES = ["parrot", "cat", "dog", "owl", "bear", "robot", "cloud", "rabbit", "fox", "chicken", "penguin", "dino", "dolphin"] as const;
 export type Species = (typeof SPECIES)[number];
-export const ACCESSORIES = ["none", "glasses", "hat", "cap", "scarf", "bow", "headphones"] as const;
+export const ACCESSORIES = ["none", "glasses", "hat", "cap", "scarf", "bow", "headphones", "crown", "bowtie", "flower"] as const;
+export { OUTFITS, type Outfit } from "./Outfit";
 export type Accessory = (typeof ACCESSORIES)[number];
 export const EXPRESSIONS = ["happy", "cheeky", "calm", "excited"] as const;
 export type Expression = (typeof EXPRESSIONS)[number];
@@ -19,6 +21,8 @@ export interface CharacterSpec {
   accent: string;
   accessory?: Accessory | null;
   expression?: Expression | null;
+  outfit?: Outfit | null;
+  outfitColor?: string | null;
 }
 
 export interface CharacterProps {
@@ -55,6 +59,12 @@ const ANCHOR: Record<Species, Anchor> = {
   owl: { w: 200, h: 240, cx: 100, cy: 86, r: 48, eyeY: 82, eyeDx: 20, neckY: 130 },
   bear: { w: 200, h: 240, cx: 100, cy: 86, r: 46, eyeY: 82, eyeDx: 18, neckY: 128 },
   robot: { w: 200, h: 240, cx: 100, cy: 84, r: 46, eyeY: 82, eyeDx: 20, neckY: 130 },
+  rabbit: { w: 200, h: 240, cx: 100, cy: 88, r: 44, eyeY: 84, eyeDx: 18, neckY: 128 },
+  fox: { w: 200, h: 240, cx: 100, cy: 86, r: 46, eyeY: 82, eyeDx: 18, neckY: 128 },
+  chicken: { w: 200, h: 240, cx: 100, cy: 86, r: 44, eyeY: 80, eyeDx: 17, neckY: 126 },
+  penguin: { w: 200, h: 240, cx: 100, cy: 86, r: 46, eyeY: 80, eyeDx: 17, neckY: 128 },
+  dino: { w: 200, h: 240, cx: 100, cy: 86, r: 46, eyeY: 80, eyeDx: 19, neckY: 128 },
+  dolphin: { w: 200, h: 240, cx: 100, cy: 86, r: 46, eyeY: 80, eyeDx: 19, neckY: 128 },
 };
 
 export function speciesOf(spec: CharacterSpec): Species {
@@ -146,6 +156,34 @@ export const Extras: React.FC<{ a: Anchor; accessory: Accessory; expression: Exp
       </g>
     );
   }
+  if (accessory === "crown") {
+    const top = cy - r * 0.86;
+    acc = (
+      <g data-part="crown" stroke={INK} strokeWidth={3} strokeLinejoin="round">
+        <path d={`M ${cx - r * 0.55} ${top} L ${cx - r * 0.6} ${top - r * 0.55} L ${cx - r * 0.28} ${top - r * 0.28} L ${cx} ${top - r * 0.7} L ${cx + r * 0.28} ${top - r * 0.28} L ${cx + r * 0.6} ${top - r * 0.55} L ${cx + r * 0.55} ${top} Z`} fill="#FFD23F" />
+        <circle cx={cx} cy={top - r * 0.14} r={4} fill={accent} />
+      </g>
+    );
+  } else if (accessory === "bowtie") {
+    acc = (
+      <g data-part="bowtie" stroke={INK} strokeWidth={3} strokeLinejoin="round" fill={accent}>
+        <path d={`M ${cx} ${neckY + 4} L ${cx - 20} ${neckY - 8} L ${cx - 20} ${neckY + 16} Z`} />
+        <path d={`M ${cx} ${neckY + 4} L ${cx + 20} ${neckY - 8} L ${cx + 20} ${neckY + 16} Z`} />
+        <circle cx={cx} cy={neckY + 4} r={5} />
+      </g>
+    );
+  } else if (accessory === "flower") {
+    const fx = cx - r * 0.62;
+    const fy = cy - r * 0.7;
+    acc = (
+      <g data-part="flower" stroke={INK} strokeWidth={2}>
+        {[0, 72, 144, 216, 288].map((a) => (
+          <circle key={a} cx={fx + Math.cos((a * Math.PI) / 180) * 9} cy={fy + Math.sin((a * Math.PI) / 180) * 9} r={7} fill={lighten(accent, 0.45)} />
+        ))}
+        <circle cx={fx} cy={fy} r={6} fill="#FFD23F" />
+      </g>
+    );
+  }
   return (
     <>
       {brows}
@@ -154,16 +192,22 @@ export const Extras: React.FC<{ a: Anchor; accessory: Accessory; expression: Exp
   );
 };
 
-/** Các loài mới (mèo, cún, cú, gấu, robot) dùng chung một khung: thân, tay, đầu, mặt. */
-const Critter: React.FC<{ species: Exclude<Species, "parrot" | "cloud">; t: number; pose: Pose; color: string; accent: string; expression: Expression; words?: TimedWord[] | null }> = ({
-  species,
-  t,
-  pose,
-  color,
-  accent,
-  expression,
-  words,
-}) => {
+const BEAK = "#FF9F1C";
+const BIRDLIKE = new Set(["chicken", "penguin"]);
+
+/** Các loài mới (mèo, cún, cú, gấu, robot, thỏ, cáo, gà, cánh cụt, khủng long, cá heo) dùng chung
+ * một khung: thân, tay, đầu, mặt; mỗi loài khác ở tai/mào/vây/đuôi/mũi. */
+const Critter: React.FC<{
+  species: Exclude<Species, "parrot" | "cloud">;
+  t: number;
+  pose: Pose;
+  color: string;
+  accent: string;
+  expression: Expression;
+  words?: TimedWord[] | null;
+  outfit?: Outfit | null;
+  outfitColor?: string | null;
+}> = ({ species, t, pose, color, accent, expression, words, outfit, outfitColor }) => {
   const arms = wingAngles(pose, t);
   const eyeClose = Math.max(blink(t, species.length * 0.37), expression === "calm" ? 0.35 : 0);
   const mouth = mouthOpen(words ?? undefined, t, pose);
@@ -220,6 +264,51 @@ const Critter: React.FC<{ species: Exclude<Species, "parrot" | "cloud">; t: numb
           <path d="M 140 56 L 142 28 L 116 44 Z" />
         </g>
       );
+    if (species === "rabbit")
+      return (
+        <g data-part="ears" stroke={INK} strokeWidth={3}>
+          <g transform={`rotate(${-8 + Math.sin(t * 2.4) * 4} 82 50)`}>
+            <ellipse cx={82} cy={22} rx={13} ry={36} fill={color} />
+            <ellipse cx={82} cy={24} rx={6} ry={26} fill="#FF8FA3" stroke="none" />
+          </g>
+          <g transform={`rotate(${8 - Math.sin(t * 2.4 + 1) * 4} 118 50)`}>
+            <ellipse cx={118} cy={22} rx={13} ry={36} fill={color} />
+            <ellipse cx={118} cy={24} rx={6} ry={26} fill="#FF8FA3" stroke="none" />
+          </g>
+        </g>
+      );
+    if (species === "fox")
+      return (
+        <g data-part="ears" stroke={INK} strokeWidth={3} strokeLinejoin="round">
+          <path d="M 58 70 L 62 18 L 98 46 Z" fill={color} />
+          <path d="M 142 70 L 138 18 L 102 46 Z" fill={color} />
+          <path d="M 63 30 L 62 18 L 74 27 Z" fill={INK} stroke="none" />
+          <path d="M 137 30 L 138 18 L 126 27 Z" fill={INK} stroke="none" />
+          <path d="M 67 56 L 68 36 L 86 47 Z" fill="#FFF4E6" stroke="none" />
+          <path d="M 133 56 L 132 36 L 114 47 Z" fill="#FFF4E6" stroke="none" />
+        </g>
+      );
+    if (species === "chicken")
+      return (
+        <g data-part="comb" stroke={INK} strokeWidth={3} strokeLinejoin="round" fill="#E63946">
+          <path d="M 84 46 C 80 28 92 22 96 34 C 96 18 110 18 108 34 C 114 22 126 30 116 46 Z" />
+        </g>
+      );
+    if (species === "dino")
+      return (
+        <g data-part="spikes" stroke={INK} strokeWidth={3} strokeLinejoin="round" fill={accent}>
+          <path d="M 80 46 L 86 26 L 94 42 Z" />
+          <path d="M 94 41 L 100 18 L 108 41 Z" />
+          <path d="M 108 42 L 116 26 L 121 47 Z" />
+        </g>
+      );
+    if (species === "dolphin")
+      return (
+        <g data-part="fin" stroke={INK} strokeWidth={3} strokeLinejoin="round">
+          <path d="M 96 44 C 100 20 116 10 128 8 C 120 22 118 34 120 48 Z" fill={darken(color, 0.2)} />
+        </g>
+      );
+    if (species === "penguin") return null;
     return (
       <g data-part="antenna" stroke={INK} strokeWidth={3}>
         <line x1={100} y1={38} x2={100} y2={18} />
@@ -250,11 +339,25 @@ const Critter: React.FC<{ species: Exclude<Species, "parrot" | "cloud">; t: numb
         <path data-part="tail" d={`M 140 200 C 176 196 ${180 + Math.sin(t * 3) * 6} 160 166 140`} stroke={INK} strokeWidth={14} fill="none" strokeLinecap="round" />
       )}
       {species === "cat" && <path d={`M 140 200 C 176 196 ${180 + Math.sin(t * 3) * 6} 160 166 140`} stroke={color} strokeWidth={8} fill="none" strokeLinecap="round" />}
-      {/* Chân */}
-      <g data-part="feet" fill={shade} stroke={INK} strokeWidth={3}>
-        <ellipse cx={80} cy={212} rx={18} ry={10} />
-        <ellipse cx={120} cy={212} rx={18} ry={10} />
-      </g>
+      {species === "fox" && (
+        <g data-part="tail" transform={`rotate(${Math.sin(t * 2.6) * 6} 140 196)`} stroke={INK} strokeWidth={3} strokeLinejoin="round">
+          <path d="M 136 200 C 186 206 196 150 170 128 C 172 156 160 176 132 182 Z" fill={color} />
+          <path d="M 170 128 C 182 140 184 152 182 162 C 176 156 172 146 170 128 Z" fill="#FFF4E6" />
+        </g>
+      )}
+      {species === "dino" && (
+        <path data-part="tail" d={`M 136 196 C 172 204 ${190 + Math.sin(t * 2) * 4} 190 196 168 C 178 184 160 186 140 176 Z`} fill={color} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
+      )}
+      {species === "rabbit" && <circle data-part="tail" cx={146} cy={196} r={13} fill={belly} stroke={INK} strokeWidth={3} />}
+      {/* Chân (cá heo: đuôi vây) */}
+      {species === "dolphin" ? (
+        <path data-part="flukes" d="M 100 204 C 84 214 66 218 60 226 C 80 228 94 222 100 214 C 106 222 120 228 140 226 C 134 218 116 214 100 204 Z" fill={darken(color, 0.2)} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
+      ) : (
+        <g data-part="feet" fill={BIRDLIKE.has(species) ? BEAK : shade} stroke={INK} strokeWidth={3}>
+          <ellipse cx={80} cy={212} rx={18} ry={10} />
+          <ellipse cx={120} cy={212} rx={18} ry={10} />
+        </g>
+      )}
       {arm("left")}
       <g data-part="body">
         {robot ? (
@@ -275,6 +378,7 @@ const Critter: React.FC<{ species: Exclude<Species, "parrot" | "cloud">; t: numb
           </g>
         )}
       </g>
+      <OutfitLayer outfit={outfit} color={outfitColor} accent={accent} body={robot ? ROBOT_BODY : CRITTER_BODY} id={species} />
       {arm("right")}
       <g data-part="head" transform={`rotate(${headTilt(pose, t)} 100 100)`}>
         {ears()}
@@ -284,7 +388,9 @@ const Critter: React.FC<{ species: Exclude<Species, "parrot" | "cloud">; t: numb
           <circle cx={a.cx} cy={a.cy} r={a.r} fill={color} stroke={INK} strokeWidth={3} />
         )}
         {robot && <rect x={a.cx - a.r * 0.78} y={a.cy - a.r * 0.62} width={a.r * 1.56} height={a.r * 1.2} rx={12} fill="#1E2433" />}
-        {species === "dog" || species === "bear" ? <ellipse cx={100} cy={102} rx={24} ry={17} fill={belly} /> : null}
+        {species === "dog" || species === "bear" || species === "fox" ? <ellipse cx={100} cy={102} rx={24} ry={17} fill={species === "fox" ? "#FFF4E6" : belly} /> : null}
+        {species === "penguin" && <ellipse cx={100} cy={96} rx={30} ry={30} fill="#FFFFFF" />}
+        {species === "dolphin" && <ellipse cx={100} cy={106} rx={26} ry={14} fill={lighten(color, 0.35)} stroke={INK} strokeWidth={2.5} />}
         {!robot && (
           <>
             <circle cx={70} cy={100} r={7} fill="#FF8FA3" opacity={0.65} />
@@ -304,9 +410,14 @@ const Critter: React.FC<{ species: Exclude<Species, "parrot" | "cloud">; t: numb
           <path d="M 94 94 L 106 94 L 100 106 Z" fill="#FF9F1C" stroke={INK} strokeWidth={2.5} strokeLinejoin="round" />
         ) : species === "cat" ? (
           <path d="M 95 94 L 105 94 L 100 100 Z" fill="#FF8FA3" stroke={INK} strokeWidth={2} />
-        ) : species === "dog" || species === "bear" ? (
+        ) : species === "dog" || species === "bear" || species === "fox" ? (
           <ellipse cx={100} cy={95} rx={8} ry={6} fill={INK} />
+        ) : species === "rabbit" ? (
+          <path d="M 95 94 L 105 94 L 100 100 Z" fill="#FF8FA3" stroke={INK} strokeWidth={2} />
+        ) : BIRDLIKE.has(species) ? (
+          <path d="M 90 92 L 110 92 L 100 106 Z" fill={BEAK} stroke={INK} strokeWidth={2.5} strokeLinejoin="round" />
         ) : null}
+        {species === "chicken" && <path data-part="wattle" d="M 98 106 C 94 116 100 122 104 114 Z" fill="#E63946" stroke={INK} strokeWidth={2} />}
         {/* Miệng */}
         <g data-part="mouth">
           {mouth > 0.05 || surprised ? (
@@ -360,7 +471,16 @@ export const Character: React.FC<CharacterProps> = ({ spec, t, pose = "idle", si
     return (
       <div data-testid="character" data-species={species} style={{ position: "relative", width: size, height: (size * a.h) / a.w }}>
         {species === "parrot" ? (
-          <Parrot t={t} pose={pose} size={size} color={spec.color} accent={spec.accent} words={words} flip={flip} />
+          <Parrot
+            t={t}
+            pose={pose}
+            size={size}
+            color={spec.color}
+            accent={spec.accent}
+            words={words}
+            flip={flip}
+            outfit={<OutfitLayer outfit={spec.outfit} color={spec.outfitColor} accent={spec.accent} body={PARROT_BODY} id="parrot" />}
+          />
         ) : (
           <Buddy t={t} size={size} color={spec.color} talking={talking ?? Boolean(words?.length)} words={words} flip={flip} />
         )}
@@ -382,7 +502,7 @@ export const Character: React.FC<CharacterProps> = ({ spec, t, pose = "idle", si
         aria-label={`Nhân vật ${species}`}
         style={{ overflow: "visible", transform: `${flip ? "scaleX(-1) " : ""}translateY(${y}px)` }}
       >
-        <Critter species={species} t={t} pose={pose} color={spec.color} accent={spec.accent} expression={expression} words={words} />
+        <Critter species={species} t={t} pose={pose} color={spec.color} accent={spec.accent} expression={expression} words={words} outfit={spec.outfit} outfitColor={spec.outfitColor} />
       </svg>
       {accessory !== "none" && overlay(tilt, y, "happy")}
     </div>

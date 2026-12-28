@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, vi } from "vitest";
 
@@ -10,7 +10,7 @@ import { BLANK, CharacterStudio, characterErrors } from "./CharacterStudio";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const vet = { id: 1, name: "Vẹt", species: "parrot" as const, species_label: "Vẹt", color: "#FAD85D", accent: "#2BB673", accessory: "none" as const, expression: "happy" as const, personality: "", catchphrase: "", voice: "", is_host: true, archived: false };
+const vet = { id: 1, name: "Vẹt", species: "parrot" as const, species_label: "Vẹt", color: "#FAD85D", accent: "#2BB673", accessory: "none" as const, expression: "happy" as const, personality: "", catchphrase: "", voice: "", outfit: "none" as const, outfit_color: "#3A86FF", is_host: true, archived: false };
 const LIB: CharacterLibrary = {
   characters: [vet, { ...vet, id: 2, name: "Mây", species: "cloud", species_label: "Mây", is_host: false }],
   species: [
@@ -23,6 +23,10 @@ const LIB: CharacterLibrary = {
     { id: "glasses", label: "Kính" },
   ],
   expressions: [{ id: "happy", label: "Vui" }],
+  outfits: [
+    { id: "none", label: "Không" },
+    { id: "apron", label: "Tạp dề" },
+  ],
   voices: ["Ngọc Huyền"],
   settings: [{ id: "studio", label: "Studio" }],
 };
@@ -59,4 +63,29 @@ it("danh sách nhân vật, xem trước trực tiếp và tạo nhân vật m�
   await userEvent.click(screen.getByRole("button", { name: "Tạo nhân vật" }));
   const post = fetch.mock.calls.find(([, i]) => i?.method === "POST");
   expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ name: "Mèo Mun", species: "cat", accessory: "glasses" });
+});
+
+it("tạo nhanh bằng mô tả: điền sẵn form, có trang phục, rồi mới lưu", async () => {
+  const draft = { name: "Bông", species: "cat" as const, color: "#FF8FA3", accent: "#2A9D8F", accessory: "glasses" as const, expression: "cheeky" as const, personality: "thỏ hồng", catchphrase: "", voice: "", outfit: "apron" as const, outfit_color: "#FFFFFF" };
+  const fetch = routeFetch({
+    "GET /api/characters": LIB,
+    "GET /api/series": [],
+    "POST /api/characters/generate": { draft, source: "rules" },
+    "POST /api/characters": { ...vet, ...draft, id: 3, is_host: false },
+  });
+  render(
+    <ToastProvider>
+      <CharacterStudio />
+    </ToastProvider>,
+  );
+  await userEvent.click(await screen.findByRole("button", { name: /Thêm nhân vật/ }));
+  await userEvent.type(screen.getByLabelText("Mô tả nhân vật"), "mèo hồng tên Bông mặc tạp dề");
+  await userEvent.click(screen.getByRole("button", { name: /Gợi ý nhân vật/ }));
+  await waitFor(() => expect(screen.getByLabelText("Tên nhân vật")).toHaveValue("Bông"));
+  expect(screen.getByLabelText("Trang phục")).toHaveValue("apron");
+  expect(screen.getByLabelText("Xem trước nhân vật").querySelector('[data-part="outfit-apron"]')).not.toBeNull();
+  expect(fetch.mock.calls.filter(([u, i]) => String(u) === "/api/characters" && i?.method === "POST")).toHaveLength(0);
+  await userEvent.click(screen.getByRole("button", { name: "Tạo nhân vật" }));
+  const post = fetch.mock.calls.find(([u, i]) => String(u) === "/api/characters" && i?.method === "POST");
+  expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ name: "Bông", outfit: "apron", outfit_color: "#FFFFFF" });
 });

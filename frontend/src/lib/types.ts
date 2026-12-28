@@ -575,8 +575,9 @@ export interface ActingCatalog {
 
 // ---------- Thư viện nhân vật, chuỗi, nhà cung cấp AI, tự động tạo video ----------
 
-export type Species = "parrot" | "cat" | "dog" | "owl" | "bear" | "robot" | "cloud";
-export type Accessory = "none" | "glasses" | "hat" | "cap" | "scarf" | "bow" | "headphones";
+export type Species = "parrot" | "cat" | "dog" | "owl" | "bear" | "robot" | "cloud" | "rabbit" | "fox" | "chicken" | "penguin" | "dino" | "dolphin";
+export type Accessory = "none" | "glasses" | "hat" | "cap" | "scarf" | "bow" | "headphones" | "crown" | "bowtie" | "flower";
+export type Outfit = "none" | "tshirt" | "hoodie" | "apron" | "suit" | "sport" | "raincoat";
 export type Expression = "happy" | "cheeky" | "calm" | "excited";
 
 export interface CharacterInput {
@@ -589,6 +590,8 @@ export interface CharacterInput {
   personality: string;
   catchphrase: string;
   voice: string;
+  outfit: Outfit;
+  outfit_color: string;
 }
 
 export interface Character extends CharacterInput {
@@ -608,6 +611,7 @@ export interface CharacterLibrary {
   species: Option<Species>[];
   accessories: Option<Accessory>[];
   expressions: Option<Expression>[];
+  outfits: Option<Outfit>[];
   voices: string[];
   settings: Option[];
 }
@@ -617,6 +621,7 @@ export interface SeriesInput {
   description: string;
   host_id: number;
   guest_id: number | null;
+  guest_rotation?: number[];
   setting: string;
   intro: string;
   outro: string;
@@ -626,6 +631,7 @@ export interface SeriesInput {
 
 export interface Series extends SeriesInput {
   id: number;
+  next_guest_id?: number | null;
   next_episode: number;
   episodes: number;
   archived: boolean;

@@ -30,6 +30,8 @@ export interface ActingRig {
   show: boolean;
   species?: string | null;
   accessory?: string | null;
+  outfit?: string | null;
+  outfitColor?: string | null;
   expression?: string | null;
 }
 
@@ -113,7 +115,7 @@ export const ActingScene: React.FC<{
   const vbH = Math.min(1920, (1080 * height) / width);
   const vbY = Math.max(0, Math.min(1920 - vbH, FLOOR + 160 - vbH));
   const expression = EXPRESSION[acting.emotion || spec.emotion] ?? (rig.expression as Expression) ?? "happy";
-  const charSpec = { color: rig.color, accent: rig.accent, species: rig.species ?? "parrot", accessory: rig.accessory ?? "none", expression } as Parameters<typeof Character>[0]["spec"];
+  const charSpec = { color: rig.color, accent: rig.accent, species: rig.species ?? "parrot", accessory: rig.accessory ?? "none", outfit: rig.outfit ?? "none", outfitColor: rig.outfitColor ?? null, expression } as Parameters<typeof Character>[0]["spec"];
   const mascot = (
     <foreignObject x={-s / 2} y={lying ? -s * 0.6 : -s * 1.2} width={s} height={s * 1.25} style={{ overflow: "visible" }}>
       <div style={{ width: s }}>

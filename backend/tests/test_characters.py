@@ -141,3 +141,93 @@ def test_ai_provider_preference(auth_client, gemini_box):
     s = auth_client.put("/api/ai/settings", json={"provider": "claude"}).json()
     assert s["provider"] == "claude" and s["active"] == "gemini"
     assert auth_client.put("/api/ai/settings", json={"provider": "gpt"}).status_code == 422
+
+
+def test_new_species_outfits_and_rig_props(auth_client):
+    data = chars(auth_client)
+    assert {"rabbit", "fox", "chicken", "penguin", "dino", "dolphin"} <= {
+        s["id"] for s in data["species"]
+    }
+    assert {o["id"] for o in data["outfits"]} >= {"none", "apron", "suit", "sport"}
+    assert {"crown", "bowtie", "flower"} <= {a["id"] for a in data["accessories"]}
+    bad = auth_client.post("/api/characters", json={"name": "A", "outfit": "bikini"})
+    assert bad.status_code == 422
+    fox = auth_client.post(
+        "/api/characters",
+        json={"name": "Cáo Cam", "species": "fox", "outfit": "apron", "outfit_color": "#ffffff"},
+    ).json()
+    assert fox["outfit"] == "apron" and fox["outfit_color"] == "#FFFFFF"
+    from reelaff.characters import rig_props
+    from reelaff.models import Character
+
+    with Session(auth_client.app.state.engine) as db:
+        rig = rig_props(db.get(Character, fox["id"]))
+    assert rig["species"] == "fox" and rig["outfit"] == "apron" and rig["outfitColor"] == "#FFFFFF"
+
+
+def test_generate_character_from_description_rules_and_ai(auth_client):
+    from reelaff.characters import draft_from_text
+
+    d = draft_from_text("Một bạn thỏ hồng tinh nghịch tên Bông, đeo kính, mặc tạp dề màu trắng")
+    assert d["species"] == "rabbit" and d["name"] == "Bông" and d["color"] == "#FF8FA3"
+    assert d["accessory"] == "glasses" and d["outfit"] == "apron" and d["expression"] == "cheeky"
+    assert draft_from_text("cún vàng đội mũ lưỡi trai")["accessory"] == "cap"
+    assert draft_from_text("thỏ tên Bông mặc hoodie")["name"] == "Bông"
+    assert draft_from_text("cáo tên Cam Cam, đội mũ")["name"] == "Cam Cam"
+    assert draft_from_text("gà tên là bi")["name"] == "bi"
+    assert draft_from_text("chú cún")["species"] == "dog"  # "cú" không khớp nhầm trong "cún"
+    r = auth_client.post("/api/characters/generate", json={"description": "khủng long xanh lá"})
+    assert r.status_code == 200 and r.json()["source"] == "rules"
+    assert r.json()["draft"]["species"] == "dino" and r.json()["draft"]["color"] == "#2BB673"
+    assert len(chars(auth_client)["characters"]) == 2  # chỉ bản nháp, chưa lưu
+
+    class FakeLLM:
+        provider = "gemini"
+
+        def parse(self, system, prompt, schema, effort="medium"):
+            assert "dolphin" in system and "cá heo" in prompt
+            return schema(
+                name="Heo Biển",
+                species="dolphin",
+                color="#3a86ff",
+                accent="#FAD85D",
+                outfit="sport",
+                accessory="dragon-wings",  # sai -> lấy theo từ khoá
+                voice="Giọng người nổi tiếng",  # không phải preset -> bỏ
+                personality="Vui tính, nói nhanh",
+            )
+
+    from tests.test_editor_pro import connect_fake_ai
+
+    connect_fake_ai(auth_client, FakeLLM())
+    r = auth_client.post(
+        "/api/characters/generate", json={"description": "cá heo thể thao đội vương miện"}
+    ).json()
+    d = r["draft"]
+    assert r["source"] == "gemini" and d["name"] == "Heo Biển" and d["color"] == "#3A86FF"
+    assert d["accessory"] == "crown" and d["voice"] == "" and d["outfit"] == "sport"
+
+
+def test_series_guest_rotation(auth_client):
+    cs = chars(auth_client)["characters"]
+    host, may = cs[0]["id"], cs[1]["id"]
+    meo = auth_client.post("/api/characters", json={"name": "Mèo", "species": "cat"}).json()["id"]
+    bad = auth_client.post(
+        "/api/series", json={"name": "X", "host_id": host, "guest_rotation": [host]}
+    )
+    assert bad.status_code == 422
+    s = auth_client.post(
+        "/api/series",
+        json={"name": "Hỏi nhanh", "host_id": host, "guest_id": may, "guest_rotation": [may, meo]},
+    ).json()
+    assert s["guest_rotation"] == [may, meo] and s["next_guest_id"] == may
+    script = "Vẹt: Hôm nay nói về uống nước.\nMây: Uống bao nhiêu là đủ?\nVẹt: Khoảng hai lít."
+    guests = []
+    for _ in range(3):
+        res = auth_client.post(
+            "/api/videos", json={"topic": "Uống nước", "script": script, "series_id": s["id"]}
+        )
+        assert res.status_code == 201, res.text
+        with Session(auth_client.app.state.engine) as db:
+            guests.append(db.get(Video, res.json()["video"]["id"]).guest_id)
+    assert guests == [may, meo, may]

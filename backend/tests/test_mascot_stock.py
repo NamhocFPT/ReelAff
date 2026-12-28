@@ -234,6 +234,8 @@ def test_brand_kit_per_user_and_used_in_render(auth_client, product_id, renderer
         "species": "parrot",
         "accessory": "none",
         "expression": "happy",
+        "outfit": "none",
+        "outfitColor": "#3A86FF",
     }
     assert renderer.stills[-1]["price"] == 159000
     auth_client.post("/api/auth/logout")

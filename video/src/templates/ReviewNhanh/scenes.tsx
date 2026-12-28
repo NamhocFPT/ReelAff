@@ -10,7 +10,7 @@ import {
   useVideoConfig,
 } from "remotion";
 
-import { type Accessory, Character, type Expression, type Species } from "../../mascot/Character";
+import { type Accessory, Character, type Expression, type Outfit, type Species } from "../../mascot/Character";
 import type { Pose } from "../../mascot/pose";
 import { formatPrice, type SceneTemplate, type Setting, type TimedScene, type TimedWord } from "./schema";
 import { SettingBackdrop } from "./settings";
@@ -37,6 +37,8 @@ export const DEFAULT_POSE: Record<SceneTemplate, Pose> = {
 interface Rig {
   species?: Species | null;
   accessory?: Accessory | null;
+  outfit?: Outfit | null;
+  outfitColor?: string | null;
   expression?: Expression | null;
 }
 
@@ -310,7 +312,7 @@ const BuddyAt: React.FC<{ friend?: Friend; size: number; style: React.CSSPropert
   return (
     <div style={{ position: "absolute", ...style, transform: `scale(${0.6 + enter * 0.4})`, transformOrigin: "bottom center" }}>
       <Character
-        spec={{ species: friend.species ?? "cloud", color: friend.color, accent: friend.accent ?? "#FFFFFF", accessory: friend.accessory, expression: friend.expression }}
+        spec={{ species: friend.species ?? "cloud", color: friend.color, accent: friend.accent ?? "#FFFFFF", accessory: friend.accessory, expression: friend.expression, outfit: friend.outfit, outfitColor: friend.outfitColor }}
         t={t}
         pose={talking ? "wave" : "idle"}
         size={size}

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { ACCESSORIES, EXPRESSIONS, SPECIES } from "../../mascot/Character";
+import { ACCESSORIES, EXPRESSIONS, OUTFITS, SPECIES } from "../../mascot/Character";
 import { ACTION_IDS, CAMERAS, EMOTIONS, PROPS, STAGES } from "../../acting/catalog";
 import { POSES } from "../../mascot/pose";
 
@@ -55,6 +55,8 @@ const rigFields = {
   species: z.enum(SPECIES).nullish(),
   accessory: z.enum(ACCESSORIES).nullish(),
   expression: z.enum(EXPRESSIONS).nullish(),
+  outfit: z.enum(OUTFITS).nullish(),
+  outfitColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullish(),
 };
 
 export const friendSchema = z.object({
