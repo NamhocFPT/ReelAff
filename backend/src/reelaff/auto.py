@@ -361,7 +361,18 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
         content, note = _ai_or_rules(
             run,
             "script",
-            (lambda: ai_main(llm, persona, product, run.topic, "", length, "auto", idea_text))
+            (
+                lambda: ai_main(
+                    llm,
+                    persona,
+                    product,
+                    run.topic,
+                    st.get("ref_notes", ""),
+                    length,
+                    "auto",
+                    idea_text,
+                )
+            )
             if llm is not None
             else None,
             lambda: rules_main(persona, product, run.topic, "", length, "auto", idea_text),

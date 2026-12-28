@@ -49,6 +49,16 @@ from reelaff.references.analysis import (
     transcribe_local,
     youtube_url,
 )
+from reelaff.references.fidelity import (
+    Core,
+    Fidelity,
+    caption_mentions,
+    check,
+    content_caption,
+    extract_core,
+    remix_notes,
+    rules_core,
+)
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/references", tags=["references"])
@@ -450,6 +460,29 @@ class ApplyIn(BaseModel):
         return self
 
 
+def ref_core(session: Session, r: Reference, a: dict, llm) -> Core:
+    """Lõi nội dung của mẫu (AI rút một lần rồi lưu lại; không có AI thì rút bằng luật)."""
+    cached = a.get("core")
+    if isinstance(cached, dict) and (cached.get("_by") != "rules" or llm is None):
+        try:
+            return Core(**{k: v for k, v in cached.items() if k != "_by"})
+        except ValueError:
+            pass
+    core, by = None, "rules"
+    if llm is not None and r.transcript.strip():
+        try:
+            core, by = extract_core(llm, r.transcript, {**a, "title": r.title}), llm.provider
+        except Exception as e:  # noqa: BLE001
+            log.warning("AI lỗi khi rút ý chính mẫu: %s", e)
+    if core is None:
+        core = rules_core(r.transcript, a, r.title)
+    a["core"] = {**core.model_dump(), "_by": by}
+    r.analysis_json = json.dumps(a, ensure_ascii=False)
+    session.add(r)
+    session.commit()
+    return core
+
+
 @router.post("/{ref_id}/apply")
 def apply_ref(
     ref_id: int,
@@ -463,25 +496,34 @@ def apply_ref(
     r = owned_ref(session, user, ref_id)
     a = json.loads(r.analysis_json or "{}")
     product = owned_product(session, user, body.product_id) if body.product_id else None
-    topic = body.topic.strip() or (a.get("topic") or r.title)
-    notes, angle = structure_brief(a, body.mode)
+    llm = ai_client(session, c, user)
+    core = ref_core(session, r, a, llm)
+    struct_notes, angle = structure_brief(a, body.mode)
+    if body.mode == "remix":
+        # Xoay mới = CÙNG câu chuyện, lời mới: chủ đề cụ thể từ lõi, không phải chủ đề chung chung
+        topic = body.topic.strip() or core.topic or a.get("topic") or r.title
+        notes = remix_notes(core, "remix") + "\n\n" + struct_notes
+        angle = f"Kể lại đúng câu chuyện “{core.topic}”, mở bằng điểm tò mò: {core.hook}"
+        target = core
+    else:
+        topic = body.topic.strip() or (a.get("topic") or r.title)
+        subject = product.name if product else topic
+        notes = struct_notes + "\n\n" + remix_notes(core, "structure", subject)
+        target = Core(topic=subject, hook=core.hook)
     length = length_for(r.duration_s)
     persona = _persona(session, user)
-    llm = ai_client(session, c, user)
     orig = Originality()
     ai_error = ""
     content = None
+    fid: Fidelity | None = None
+    judged = None
+    retried = False
     if llm is not None:
-        for attempt in range(2):
+        feedback = ""
+        for _attempt in range(3):
             try:
-                extra = ""
-                if attempt and orig.phrase:
-                    extra = (
-                        f"\nLần trước bị trùng lời gốc ở đoạn “{orig.phrase}”. "
-                        "Viết lại hoàn toàn bằng lời khác."
-                    )
                 content = ai_main(
-                    llm, persona, product, topic, notes + extra, length, "auto", angle
+                    llm, persona, product, topic, notes + feedback, length, "auto", angle
                 )
             except Exception as e:  # noqa: BLE001
                 ai_error = f"AI lỗi: {_err(e)} — đang dùng mẫu dự phòng."
@@ -491,9 +533,29 @@ def apply_ref(
                 "\n".join(content.narration) + "\n" + content.caption, r.transcript
             )
             orig.max_run, orig.phrase = run, phrase
-            if run < MAX_RUN:
-                break
-            orig.rewrites += 1
+            if run >= MAX_RUN and orig.rewrites < 1:
+                orig.rewrites += 1
+                feedback = (
+                    f"\nLần trước bị trùng lời gốc ở đoạn “{orig.phrase}”. "
+                    "Viết lại hoàn toàn bằng lời khác (vẫn giữ đúng ý chính)."
+                )
+                continue
+            source = r.transcript if body.mode == "remix" else ""
+            fid, judged = check(llm, target, source, content.narration, content.caption)
+            if not fid.ok and not retried:
+                retried = True
+                feedback = (
+                    f"\nBản trước LẠC Ý CHÍNH (điểm {fid.score:g}/10): {fid.reason} "
+                    + (f"Bị thiếu: {'; '.join(fid.missing)}. " if fid.missing else "")
+                    + (
+                        f"Không có trong nguồn, phải bỏ: {'; '.join(fid.unverified)}. "
+                        if fid.unverified
+                        else ""
+                    )
+                    + f"Viết lại, giữ đúng chủ đề “{target.topic}”."
+                )
+                continue
+            break
     if content is None:
         # Mẫu dự phòng chỉ dựng khung chung từ chủ đề / sản phẩm: ghi chú cấu trúc là chỉ dẫn
         # cho AI, không được đọc thành lời.
@@ -506,6 +568,19 @@ def apply_ref(
     content.narration, orig.dropped = drop_copied(content.narration, r.transcript)
     run, phrase = longest_common_run("\n".join(content.narration), r.transcript)
     orig.max_run, orig.phrase = run, phrase
+    if fid is None:  # không có AI / AI lỗi: kiểm tra bằng luật
+        source = r.transcript if body.mode == "remix" else ""
+        fid, judged = check(None, target, source, content.narration, content.caption)
+    fid.retried = retried
+    # Caption phải nói về nội dung video, không chỉ "theo dõi kênh"
+    if (judged is not None and not judged.caption_on_topic) or not caption_mentions(
+        content.caption, target
+    ):
+        content.caption = content_caption(
+            target if target.teaser else target.model_copy(update={"teaser": content.hook}),
+            content.cta,
+            content.hashtags,
+        )
     out = content.out()
     return {
         **out,
@@ -515,6 +590,8 @@ def apply_ref(
         "topic": topic,
         "product_id": product.id if product else None,
         "originality": orig.out(),
+        "fidelity": fid.model_dump(),
+        "core": core.model_dump(),
         "reference": {
             "id": r.id,
             "title": r.title,

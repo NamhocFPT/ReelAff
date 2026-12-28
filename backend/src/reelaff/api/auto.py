@@ -1,5 +1,6 @@
 """API "Tự động tạo video": một video hoặc hàng loạt; tiến trình, huỷ, chạy tiếp, duyệt cả lô."""
 
+import json
 import uuid
 from typing import Literal
 
@@ -77,7 +78,9 @@ def _stock_mode(session: Session, user: User, body: AutoIn) -> str:
     return (series.stock_mode if series else "") or "auto"
 
 
-def new_run(session: Session, user: User, body: AutoIn, batch_id: str | None = None) -> AutoRun:
+def new_run(
+    session: Session, user: User, body: AutoIn, batch_id: str | None = None, ref_notes: str = ""
+) -> AutoRun:
     active = session.exec(
         select(AutoRun.id).where(AutoRun.user_id == user.id, AutoRun.status.in_(ACTIVE))
     ).all()
@@ -98,6 +101,8 @@ def new_run(session: Session, user: User, body: AutoIn, batch_id: str | None = N
         stock_mode=_stock_mode(session, user, body),
         length=body.length,
     )
+    if ref_notes:  # học từ video mẫu: giữ đúng ý chính (xem references/fidelity.py)
+        run.state_json = json.dumps({"ref_notes": ref_notes}, ensure_ascii=False)
     return start_run(session, run)
 
 

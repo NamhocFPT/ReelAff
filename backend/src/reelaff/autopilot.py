@@ -250,7 +250,7 @@ def _free_topics(session: Session, user_id: int) -> list[tuple[str, str, int | N
     for ref in session.exec(select(Reference).where(Reference.user_id == user_id)).all():
         if ref.source_kind == "own_video" or not ref.title:
             continue
-        out.append((f"Theo cấu trúc mẫu: {ref.title}"[:120], "", ref.id))
+        out.append((ref_topic(ref)[:120], "", ref.id))
     return out
 
 
@@ -411,7 +411,13 @@ def create_due(session: Session, user: User, cfg: AutopilotConfig, now: datetime
                 else None,
             )
             validate_subject(session, user, body)
-            run = new_run(session, user, body, batch_id=f"autopilot-{it.day}")
+            run = new_run(
+                session,
+                user,
+                body,
+                batch_id=f"autopilot-{it.day}",
+                ref_notes=ref_notes(session, it.reference_id) if it.product_id is None else "",
+            )
         except HTTPException as e:
             detail = (
                 e.detail if isinstance(e.detail, str) else json.dumps(e.detail, ensure_ascii=False)
@@ -557,3 +563,36 @@ def digest(session: Session, user: User, now: datetime | None = None) -> dict:
         "paused": cfg.paused,
         "last_note": cfg.last_note,
     }
+
+
+def _ref_core(ref):
+    from reelaff.references.fidelity import Core, rules_core
+
+    try:
+        a = json.loads(ref.analysis_json or "{}")
+    except ValueError:
+        a = {}
+    cached = a.get("core")
+    if isinstance(cached, dict):
+        try:
+            return Core(**{k: v for k, v in cached.items() if k != "_by"})
+        except ValueError:
+            pass
+    return rules_core(ref.transcript, a, ref.title)
+
+
+def ref_topic(ref) -> str:
+    """Chủ đề CỤ THỂ của mẫu (lõi đã rút), không phải "Theo cấu trúc mẫu: …" chung chung."""
+    core = _ref_core(ref)
+    return core.topic or ref.title
+
+
+def ref_notes(session: Session, reference_id: int | None) -> str:
+    if not reference_id:
+        return ""
+    ref = session.get(Reference, reference_id)
+    if ref is None:
+        return ""
+    from reelaff.references.fidelity import remix_notes
+
+    return remix_notes(_ref_core(ref), "remix")

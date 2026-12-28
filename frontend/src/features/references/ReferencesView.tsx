@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpenCheck, ClipboardList, Film, Link2, Repeat2, ShieldCheck, Sparkles, Trash2, Upload, Wand2 } from "lucide-react";
+import { BookOpenCheck, ClipboardList, Film, Link2, Repeat2, ShieldCheck, Sparkles, Target, Trash2, Upload, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
@@ -407,6 +407,7 @@ function ApplyPanel({ r, initialMode = "structure" }: { r: Reference; initialMod
                 </Link>
               </p>
             )}
+            {out.fidelity && <FidelityBadge f={out.fidelity} mode={mode} topic={out.core?.topic ?? out.topic} />}
             <p className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${out.originality.ok ? "bg-green/12 text-green" : "bg-amber/12 text-amber"}`}>
               <ShieldCheck size={14} />
               {out.originality.ok
@@ -519,6 +520,32 @@ export function ReferencesView({ initialId = null, initialMode = "structure" }: 
           </Card>
         )}
       </div>
+    </div>
+  );
+}
+
+function FidelityBadge({ f, mode, topic }: { f: NonNullable<ReferenceApply["fidelity"]>; mode: string; topic: string }) {
+  const label = mode === "remix" ? "Giữ đúng ý chính" : "Đúng chủ đề mới";
+  return (
+    <div className="space-y-1.5">
+      <p className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${f.ok ? "bg-green/12 text-green" : "bg-danger/12 text-danger"}`}>
+        <Target size={14} aria-hidden />
+        {f.ok ? `${label} (${f.score.toLocaleString("vi-VN")}/10)` : `Chưa giữ đúng ý chính (${f.score.toLocaleString("vi-VN")}/10) — nên viết lại`}
+        {f.retried && f.ok && <span className="font-normal opacity-80">· đã tự viết lại 1 lần</span>}
+      </p>
+      {mode === "remix" && <p className="text-xs text-muted">Ý chính: {topic}</p>}
+      {!f.ok && f.reason && <p className="text-xs text-danger">{f.reason}</p>}
+      {f.missing.length > 0 && <p className="text-xs text-amber">Còn thiếu: {f.missing.join(" · ")}</p>}
+      {f.unverified.length > 0 && (
+        <div className="rounded-xl bg-amber/10 px-3 py-2 text-xs text-amber">
+          <p className="font-semibold">Thông tin cần kiểm tra (không có trong video gốc):</p>
+          <ul className="ml-4 list-disc">
+            {f.unverified.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

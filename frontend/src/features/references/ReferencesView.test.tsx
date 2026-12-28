@@ -122,6 +122,26 @@ describe("ReferencesView", () => {
     expect(draft.caption).toContain("#ngutrua");
   });
 
+  it("xoay mới lạc ý chính: cảnh báo đỏ, liệt kê ý thiếu và thông tin cần kiểm tra", async () => {
+    routeFetch({
+      "GET /api/references": [REF],
+      "GET /api/videos": [],
+      "GET /api/products": [],
+      "POST /api/references/7/apply": {
+        ...APPLY,
+        fidelity: { ok: false, score: 3, coverage: 0.25, missing: ["Henry Norris"], unverified: ["năm mươi lăm thế kỷ trước"], reason: "Nói về chăn gối, không phải đi vệ sinh", checked_by: "gemini", retried: true },
+        core: { topic: "Nghề hầu vua đi vệ sinh ở Anh", hook: "", payoff: "", facts: [], entities: [], teaser: "", hashtags: [] },
+      },
+    });
+    render(<ReferencesView />);
+    await userEvent.click(await screen.findByRole("radio", { name: /Xoay mới nội dung/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Xoay mới nội dung" }));
+    expect(await screen.findByText(/Chưa giữ đúng ý chính \(3\/10\)/)).toHaveClass("text-danger");
+    expect(screen.getByText(/Ý chính: Nghề hầu vua đi vệ sinh ở Anh/)).toBeInTheDocument();
+    expect(screen.getByText(/Còn thiếu: Henry Norris/)).toBeInTheDocument();
+    expect(screen.getByText("năm mươi lăm thế kỷ trước")).toBeInTheDocument();
+  });
+
   it("áp dụng cấu trúc cần sản phẩm hoặc chủ đề", async () => {
     routeFetch({ "GET /api/references": [REF], "GET /api/videos": [], "GET /api/products": [] });
     render(<ReferencesView />);

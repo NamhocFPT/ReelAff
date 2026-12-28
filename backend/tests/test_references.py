@@ -76,6 +76,12 @@ class FakeGemini:
         self.prompts.append(str(prompt))
         if self.error:
             raise self.error
+        from reelaff.references.fidelity import Core, Judge
+
+        if schema is Core:
+            return Core(topic="Ngủ trưa đúng cách", hook="Ngủ trưa sai làm bạn mệt hơn")
+        if schema is Judge:
+            return Judge(score=9, same_topic=True)
         return ANALYSIS if schema is AnalysisOut else self.main
 
     def parse_media(self, system, prompt, schema, youtube_url=None, file_path=None):
@@ -345,9 +351,9 @@ def test_apply_structure_and_remix_with_originality_guard(auth_client, gemini_bo
         f"/api/references/{ref['id']}/apply", json={"mode": "structure", "product_id": pid}
     ).json()
     o = d2["originality"]
-    assert o["rewrites"] == 2 and o["dropped"] and o["ok"]
+    assert o["rewrites"] == 1 and o["dropped"] and o["ok"]
     assert all(longest_common_run(x, SOURCE)[0] < MAX_RUN for x in d2["narration"])
-    assert "Lần trước bị trùng lời gốc" in fake.prompts[-1]
+    assert any("Lần trước bị trùng lời gốc" in p for p in fake.prompts)
     assert d2["disclosure"] and d2["first_comment"].startswith("👉 Link sản phẩm")
     assert "Kênh A" not in json.dumps(d2)
 

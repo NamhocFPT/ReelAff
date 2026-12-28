@@ -977,6 +977,9 @@ export interface ReferenceApply extends MainContent {
   product_id: number | null;
   originality: { max_run: number; phrase: string; dropped: string[]; rewrites: number; ok: boolean; limit: number };
   reference: { id: number; title: string; attribution: string; source_url: string };
+  /** Giữ đúng ý chính của mẫu (xoay mới) / đúng chủ đề mới (áp dụng cấu trúc) */
+  fidelity?: { ok: boolean; score: number; coverage: number; missing: string[]; unverified: string[]; reason: string; checked_by: string; retried: boolean };
+  core?: { topic: string; hook: string; payoff: string; facts: string[]; entities: string[]; teaser: string; hashtags: string[] };
 }
 
 // Lái tự động
