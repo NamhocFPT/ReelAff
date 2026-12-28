@@ -107,6 +107,11 @@ Bộ hẹn giờ chạy cùng backend, kiểm tra mỗi 30 giây:
 
 ## 5. Studio tự động (2026-12-28)
 
+- **Xưởng sản xuất** (`/studio`): cả chu trình trên một bảng 6 cột. Tích chọn nhiều video (hoặc "Tất cả" một
+  cột) để Duyệt & xếp lịch, Trả lại, Bỏ lịch, Lưu trữ, Xoá cùng lúc. **Duyệt nhanh**: xem từng video, bấm
+  **S** duyệt & xếp vào giờ vàng trống, **A** chỉ duyệt, **R** trả lại (ghi lý do), **E** mở trình chỉnh sửa,
+  ←/→ chuyển video, Esc đóng.
+
 - **Lái tự động** (`/autopilot`): đặt số video/ngày, tỉ lệ sản phẩm / nội dung tự do, giờ chạy.
   Bấm **Lập kế hoạch tuần** rồi **Chạy**. Mỗi ngày nó tự tạo video tới bước Chờ duyệt. Ở Tổng quan có thẻ
   **Hôm nay cần duyệt N video**. Duyệt xong video mới được xếp vào giờ đăng. Có **Tạm dừng**; hết ngân sách

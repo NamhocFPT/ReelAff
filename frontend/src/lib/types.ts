@@ -665,6 +665,41 @@ export interface AssetLibraryData {
   tags: { tag: string; count: number }[];
 }
 
+export type StudioColumnKey = "ideas" | "writing" | "rendering" | "review" | "scheduled" | "published";
+
+export interface StudioCard {
+  key: string;
+  kind: "video" | "run" | "idea" | "plan";
+  id: number;
+  video_id: number | null;
+  title: string;
+  status: string;
+  sub: string;
+  thumb_url: string | null;
+  render_url: string | null;
+  progress: { done: number; total: number } | null;
+  at: string | null;
+  note: string;
+  column: string;
+  post?: { caption: string; first_comment: string; affiliate: boolean; has_link: boolean };
+}
+
+export interface StudioBoard {
+  columns: { key: StudioColumnKey; title: string; hint: string; items: StudioCard[]; count: number }[];
+  failed: StudioCard[];
+  posts_per_day: number;
+  paused: boolean;
+}
+
+export type StudioAction = "approve" | "approve_schedule" | "reject" | "archive" | "delete" | "unschedule";
+
+export interface StudioBulkResult {
+  done: number[];
+  scheduled: number[];
+  failed: { id: number; reason: string }[];
+  board: StudioBoard;
+}
+
 export interface McpToken {
   id: number;
   name: string;
