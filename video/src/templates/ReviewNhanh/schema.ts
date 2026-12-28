@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ACCESSORIES, EXPRESSIONS, OUTFITS, SPECIES } from "../../mascot/Character";
 import { ACTION_IDS, CAMERAS, EMOTIONS, PROPS, STAGES } from "../../acting/catalog";
 import { POSES } from "../../mascot/pose";
+import { HAIRS, LOOKS } from "../../mascot/Stickman";
 
 export const FPS = 30;
 export const WIDTH = 1080;
@@ -56,6 +57,7 @@ const rigFields = {
   accessory: z.enum(ACCESSORIES).nullish(),
   expression: z.enum(EXPRESSIONS).nullish(),
   outfit: z.enum(OUTFITS).nullish(),
+  hair: z.enum(HAIRS).nullish(),
   outfitColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullish(),
 };
 
@@ -194,6 +196,10 @@ export const reviewNhanhSchema = z
     /** Nhạc nền do người dùng tải lên (file của họ), lặp suốt video. */
     music: z.string().nullish(),
     musicVolume: z.number().min(0).max(1).default(0.15),
+    /** Phong cách hình: màu (mặc định) | trắng đen tối giản | bảng trắng vẽ tay | màu vẽ tay. */
+    look: z.enum(LOOKS).default("color"),
+    /** Âm thanh hiệu ứng tự tạo (data URL theo loại); trống = không có hiệu ứng. */
+    sfx: z.record(z.string()).nullish(),
   })
   .superRefine((p, ctx) => {
     if (!p.scenes?.length && !p.lines?.length) {

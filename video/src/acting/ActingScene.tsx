@@ -8,6 +8,9 @@ import { AbsoluteFill, spring, useCurrentFrame, useVideoConfig } from "remotion"
 
 import { Character, type Expression } from "../mascot/Character";
 import type { Pose } from "../mascot/pose";
+import { type Look, stickHands } from "../mascot/Stickman";
+import { stickJoints, stickPose } from "../mascot/stickRig";
+import { boardSchedule, figureReveal, wordsShown } from "./board";
 import { SettingDefs } from "../templates/ReviewNhanh/settings";
 import { actionSpec } from "./catalog";
 import { cameraAt, motionAt } from "./motion";
@@ -33,7 +36,23 @@ export interface ActingRig {
   outfit?: string | null;
   outfitColor?: string | null;
   expression?: string | null;
+  hair?: string | null;
 }
+
+const BOARD_INK = "#1B1B1F";
+
+/** Nền kiểu trắng đen / bảng trắng / màu vẽ tay (vẽ bằng code, không ảnh). */
+const LightStage: React.FC<{ look: Look; t: number }> = ({ look, t }) => {
+  if (look === "paint") return null;
+  const wb = look === "whiteboard";
+  return (
+    <g data-testid={`stage-${look}`}>
+      <rect x={0} y={0} width={1080} height={1920} fill={wb ? "#FEFEFC" : "#FFFFFF"} />
+      {wb && <rect x={40} y={60} width={1000} height={1800} rx={18} fill="none" stroke="#E5E7EB" strokeWidth={6} />}
+      <path d={`M 160 ${FLOOR + 22} Q 540 ${FLOOR + 16 + Math.sin(t) * 0.5} 920 ${FLOOR + 24}`} stroke={BOARD_INK} strokeWidth={5} fill="none" strokeLinecap="round" opacity={0.75} />
+    </g>
+  );
+};
 
 const EXPRESSION: Record<string, Expression> = { happy: "happy", excited: "excited", neutral: "calm", sad: "calm", sleepy: "calm", surprised: "excited" };
 /** Đạo cụ cầm trên tay: vẽ ở đầu cánh phải, đi theo chuyển động. */
@@ -93,7 +112,10 @@ export const ActingScene: React.FC<{
   productImage?: string | null;
   words?: { text: string; start: number; end: number }[] | null;
   imageSrc?: (src: string) => string;
-}> = ({ acting, rig, caption, duration, productImage, words, imageSrc = (s) => s }) => {
+  look?: Look | null;
+}> = ({ acting, rig, caption, duration, productImage, words, imageSrc = (s) => s, look: lookIn }) => {
+  const look: Look = lookIn ?? "color";
+  const board = look === "mono" || look === "whiteboard";
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const t = frame / fps;
@@ -115,25 +137,68 @@ export const ActingScene: React.FC<{
   const vbH = Math.min(1920, (1080 * height) / width);
   const vbY = Math.max(0, Math.min(1920 - vbH, FLOOR + 160 - vbH));
   const expression = EXPRESSION[acting.emotion || spec.emotion] ?? (rig.expression as Expression) ?? "happy";
-  const charSpec = { color: rig.color, accent: rig.accent, species: rig.species ?? "parrot", accessory: rig.accessory ?? "none", outfit: rig.outfit ?? "none", outfitColor: rig.outfitColor ?? null, expression } as Parameters<typeof Character>[0]["spec"];
+  const charSpec = { color: rig.color, accent: rig.accent, species: rig.species ?? "parrot", accessory: rig.accessory ?? "none", outfit: rig.outfit ?? "none", outfitColor: rig.outfitColor ?? null, expression, hair: rig.hair ?? null } as Parameters<typeof Character>[0]["spec"];
+  const stick = charSpec.species === "stickman";
+  const sched = board ? boardSchedule(props.length, duration) : null;
+  const reveal = sched ? figureReveal(sched, t) : null;
   const mascot = (
     <foreignObject x={-s / 2} y={lying ? -s * 0.6 : -s * 1.2} width={s} height={s * 1.25} style={{ overflow: "visible" }}>
-      <div style={{ width: s }}>
-        <Character spec={charSpec} t={t} pose={spec.pose as Pose} size={s} words={words ?? undefined} />
+      <div style={{ width: s, filter: board && !stick ? "grayscale(1) contrast(1.15)" : undefined, opacity: board && !stick ? Math.min(1, (reveal ?? 1) * 1.5) : 1 }}>
+        <Character spec={charSpec} t={t} pose={spec.pose as Pose} size={s} words={words ?? undefined} action={spec.id} look={look} reveal={stick ? reveal : null} />
       </div>
     </foreignObject>
   );
-  const placed = props.map((id) => ({ id, ...placeProp(id, x0 + m.dx, s, lift) }));
+  // Đạo cụ hiện lần lượt (một thay đổi mỗi lúc) ở kiểu bảng trắng / trắng đen
+  const appear = (i: number) => {
+    if (!sched) return 1;
+    const at = sched.props[i] ?? 0;
+    return Math.max(0, Math.min(1, (t - at) / 0.18));
+  };
+  // Người que: đạo cụ cầm tay đi theo đúng bàn tay của khung xương
+  const hands = stick ? stickHands(spec.id, spec.pose as Pose, t) : null;
+  const toGroup = (p: { x: number; y: number }) => ({ x: ((p.x - 100) * s) / 200, y: ((p.y - 240) * s) / 200 });
+  const stickHead = stick ? toGroup(stickJoints(stickPose(spec.id, spec.pose as Pose, t)).head) : null;
+  const placed = props.map((id, i) => ({ id, i, ...placeProp(id, x0 + m.dx, s, lift) }));
+  const inkFilter = board ? "url(#board-ink)" : look === "paint" ? "url(#paint-paper)" : undefined;
+  const shownWords = sched ? wordsShown(caption, words, t, sched.textFrom, duration) : null;
+  const captionText = shownWords == null ? caption : caption.split(/\s+/).filter(Boolean).slice(0, shownWords).join(" ");
   const capTop = acting.caption_position === "bottom" ? height * 0.66 : height * 0.065;
 
   return (
     <AbsoluteFill data-testid={`acting-${spec.id}`}>
       <svg width={width} height={height} viewBox={`0 ${vbY} 1080 ${vbH}`} preserveAspectRatio="xMidYMid slice">
         <SettingDefs accent={rig.accent} />
+        <defs>
+          <filter id="board-ink" colorInterpolationFilters="sRGB">
+            <feColorMatrix type="saturate" values="0" />
+            <feComponentTransfer>
+              <feFuncR type="linear" slope="1.25" intercept="-0.08" />
+              <feFuncG type="linear" slope="1.25" intercept="-0.08" />
+              <feFuncB type="linear" slope="1.25" intercept="-0.08" />
+            </feComponentTransfer>
+          </filter>
+          <filter id="paint-paper" x="-5%" y="-5%" width="110%" height="110%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves={2} seed={7} result="n" />
+            <feDisplacementMap in="SourceGraphic" in2="n" scale={6} result="d" />
+            <feColorMatrix in="d" type="matrix" values="0.95 0.08 0.02 0 0.03  0.05 0.9 0.05 0 0.02  0.02 0.06 0.8 0 0  0 0 0 1 0" />
+          </filter>
+          <filter id="paper-grain">
+            <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves={1} seed={3} />
+            <feColorMatrix type="matrix" values="0 0 0 0 0.45  0 0 0 0 0.35  0 0 0 0 0.2  0 0 0 0.09 0" />
+          </filter>
+        </defs>
         <g transform={`translate(${540 + cam.x} ${960}) scale(${cam.scale}) translate(-540 -960)`}>
-          <StageArt stage={stage} color={rig.color} accent={rig.accent} t={t} />
+          {board ? (
+            <LightStage look={look} t={t} />
+          ) : (
+            <g filter={look === "paint" ? "url(#paint-paper)" : undefined}>
+              <StageArt stage={stage} color={rig.color} accent={rig.accent} t={t} />
+            </g>
+          )}
           {placed.filter((p) => !p.front).map((p) => (
-            <PropArt key={p.id} id={p.id} x={p.x} y={p.y} scale={p.scale} rotate={p.rotate} t={t} accent={rig.accent} />
+            <g key={p.id} filter={inkFilter} opacity={appear(p.i)}>
+              <PropArt id={p.id} x={p.x} y={p.y} scale={(p.scale ?? 1) * (0.85 + 0.15 * appear(p.i))} rotate={p.rotate} t={t} accent={rig.accent} />
+            </g>
           ))}
           {productHero && productImage ? (
             <g transform={`translate(800 ${720 + Math.sin(t * 1.5) * 8}) scale(${0.7 + enter * 0.3})`}>
@@ -147,8 +212,23 @@ export const ActingScene: React.FC<{
           {rig.show ? (
             <g data-testid="acting-mascot" transform={lying ? `translate(540 ${lieY}) rotate(${m.rot}) scale(${m.scale})` : `translate(${x0 + m.dx} ${FLOOR + 20 + m.dy}) rotate(${m.rot}) scale(${(0.75 + enter * 0.25) * m.scale})`}>
               {mascot}
-              {props.includes("sunglasses") ? <PropArt id="sunglasses" x={0} y={lying ? -s * 0.27 : -s * 0.87} scale={s / 385} t={t} accent={rig.accent} /> : null}
-              {spec.id === "sleep" ? (
+              {props.includes("sunglasses") ? (
+                <g filter={inkFilter} opacity={appear(props.indexOf("sunglasses"))}>
+                  <PropArt id="sunglasses" x={stickHead ? stickHead.x : 0} y={stickHead ? stickHead.y : lying ? -s * 0.27 : -s * 0.87} scale={stickHead ? s / 700 : s / 385} t={t} accent={rig.accent} />
+                </g>
+              ) : null}
+              {hands &&
+                placed
+                  .filter((p) => HELD.has(p.id))
+                  .map((p) => {
+                    const h = toGroup(hands.right);
+                    return (
+                      <g key={`held-${p.id}`} data-testid={`held-${p.id}`} filter={inkFilter} opacity={appear(p.i)}>
+                        <PropArt id={p.id} x={h.x} y={h.y} scale={(p.scale ?? 1) * 0.8} rotate={p.rotate} t={t} accent={rig.accent} />
+                      </g>
+                    );
+                  })}
+              {spec.id === "sleep" && !stick ? (
                 <g data-testid="eyes-closed">
                   {[-1, 1].map((k) => (
                     <g key={k} transform={`translate(${k * s * 0.11} ${lying ? -s * 0.27 : -s * 0.87})`}>
@@ -160,15 +240,46 @@ export const ActingScene: React.FC<{
               ) : null}
             </g>
           ) : null}
-          {placed.filter((p) => p.front && p.id !== "sunglasses" && (!HELD.has(p.id) || !lying)).map((p) => (
-            <PropArt key={p.id} id={p.id} x={p.x} y={p.y} scale={p.scale} rotate={p.rotate} t={t} accent={rig.accent} />
+          {placed.filter((p) => p.front && p.id !== "sunglasses" && (!HELD.has(p.id) || (!lying && !hands))).map((p) => (
+            <g key={p.id} filter={inkFilter} opacity={appear(p.i)}>
+              <PropArt id={p.id} x={p.x} y={p.y} scale={(p.scale ?? 1) * (0.85 + 0.15 * appear(p.i))} rotate={p.rotate} t={t} accent={rig.accent} />
+            </g>
           ))}
-          <ParticleLayer kind={spec.particles} t={t} head={head} accent={rig.accent} />
+          {(!sched || t > sched.textFrom) && (
+            <g filter={inkFilter}>
+              <ParticleLayer kind={spec.particles} t={t} head={head} accent={rig.accent} />
+            </g>
+          )}
         </g>
       </svg>
+      {look === "paint" && (
+        <svg width={width} height={height} style={{ position: "absolute", inset: 0 }}>
+          <rect width="100%" height="100%" filter="url(#paper-grain)" />
+        </svg>
+      )}
       {/* làm tối nhẹ trên / dưới để tiêu đề và phụ đề trắng luôn đọc được */}
-      <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(10,12,20,0.45), rgba(10,12,20,0) 22%, rgba(10,12,20,0) 66%, rgba(10,12,20,0.6))" }} />
-      {caption ? (
+      {!board && <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(10,12,20,0.45), rgba(10,12,20,0) 22%, rgba(10,12,20,0) 66%, rgba(10,12,20,0.6))" }} />}
+      {board && caption ? (
+        <div
+          data-testid="caption"
+          data-words={shownWords ?? 0}
+          style={{
+            position: "absolute",
+            top: capTop,
+            width,
+            padding: `0 ${80 * u}px`,
+            textAlign: "center",
+            color: BOARD_INK,
+            fontFamily: "'Segoe Print', 'Comic Sans MS', 'Segoe UI', sans-serif",
+            fontSize: 74 * u,
+            fontWeight: 700,
+            lineHeight: 1.2,
+          }}
+        >
+          <span style={{ borderBottom: shownWords != null && shownWords >= caption.split(/\s+/).filter(Boolean).length ? `${8 * u}px solid #E11D48` : `${8 * u}px solid transparent` }}>{captionText || "\u00a0"}</span>
+        </div>
+      ) : null}
+      {!board && caption ? (
         <div
           data-testid="caption"
           style={{

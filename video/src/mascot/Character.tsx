@@ -1,13 +1,14 @@
 import { Buddy } from "./Buddy";
 import { CRITTER_BODY, type Outfit, OutfitLayer, PARROT_BODY, ROBOT_BODY } from "./Outfit";
 import { Parrot } from "./Parrot";
+import { type Hair, type Look, Stickman } from "./Stickman";
 import { blink, bob, darken, lighten, mouthOpen, type Pose, type TimedWord, wingAngles } from "./pose";
 
 /**
  * Thư viện nhân vật: mỗi nhân vật là một "vector rig" vẽ bằng code (không ảnh AI, không nhân vật
  * có sẵn). Cùng thông số (loài, màu, phụ kiện, biểu cảm) -> cùng một hình ở mọi tập.
  */
-export const SPECIES = ["parrot", "cat", "dog", "owl", "bear", "robot", "cloud", "rabbit", "fox", "chicken", "penguin", "dino", "dolphin"] as const;
+export const SPECIES = ["parrot", "cat", "dog", "owl", "bear", "robot", "cloud", "rabbit", "fox", "chicken", "penguin", "dino", "dolphin", "stickman"] as const;
 export type Species = (typeof SPECIES)[number];
 export const ACCESSORIES = ["none", "glasses", "hat", "cap", "scarf", "bow", "headphones", "crown", "bowtie", "flower"] as const;
 export { OUTFITS, type Outfit } from "./Outfit";
@@ -23,6 +24,8 @@ export interface CharacterSpec {
   expression?: Expression | null;
   outfit?: Outfit | null;
   outfitColor?: string | null;
+  /** Kiểu tóc (người que). */
+  hair?: Hair | string | null;
 }
 
 export interface CharacterProps {
@@ -35,6 +38,12 @@ export interface CharacterProps {
   /** Đang nói (mây: miệng mấp máy). Loài khác: mấp máy khi có `words`. */
   talking?: boolean;
   flip?: boolean;
+  /** Hoạt cảnh đang diễn (người que cử động theo từng hành động). */
+  action?: string | null;
+  /** Phong cách hình: màu | trắng đen | bảng trắng | màu vẽ tay. */
+  look?: Look | null;
+  /** 0..1: vẽ tay hiện dần (người que). */
+  reveal?: number | null;
 }
 
 const INK = "#1B1B1F";
@@ -65,6 +74,7 @@ const ANCHOR: Record<Species, Anchor> = {
   penguin: { w: 200, h: 240, cx: 100, cy: 86, r: 46, eyeY: 80, eyeDx: 17, neckY: 128 },
   dino: { w: 200, h: 240, cx: 100, cy: 86, r: 46, eyeY: 80, eyeDx: 19, neckY: 128 },
   dolphin: { w: 200, h: 240, cx: 100, cy: 86, r: 46, eyeY: 80, eyeDx: 19, neckY: 128 },
+  stickman: { w: 200, h: 240, cx: 100, cy: 71, r: 25, eyeY: 69, eyeDx: 10, neckY: 96 },
 };
 
 export function speciesOf(spec: CharacterSpec): Species {
@@ -446,8 +456,13 @@ const Critter: React.FC<{
  * Vẽ một nhân vật theo thông số. Vẹt / Mây dùng hình gốc (giữ nguyên nhận diện cũ), các loài
  * khác dùng khung chung. Phụ kiện và lông mày vẽ chồng theo vị trí đầu của từng loài.
  */
-export const Character: React.FC<CharacterProps> = ({ spec, t, pose = "idle", size, words, talking, flip = false }) => {
+export const Character: React.FC<CharacterProps> = ({ spec, t, pose = "idle", size, words, talking, flip = false, action, look, reveal }) => {
   const species = speciesOf(spec);
+  if (species === "stickman") {
+    return (
+      <Stickman color={spec.color} accent={spec.accent} t={t} size={size} pose={pose} action={action} accessory={spec.accessory} expression={spec.expression} outfit={spec.outfit} outfitColor={spec.outfitColor} hair={spec.hair} words={words} flip={flip} look={look} reveal={reveal} />
+    );
+  }
   const accessory = (spec.accessory ?? "none") as Accessory;
   const expression = (spec.expression ?? "happy") as Expression;
   const a = ANCHOR[species];

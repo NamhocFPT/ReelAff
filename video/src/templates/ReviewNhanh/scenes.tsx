@@ -40,6 +40,7 @@ interface Rig {
   outfit?: Outfit | null;
   outfitColor?: string | null;
   expression?: Expression | null;
+  hair?: string | null;
 }
 
 export interface Friend extends Rig {

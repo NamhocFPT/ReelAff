@@ -1,0 +1,56 @@
+/**
+ * Đặt âm thanh hiệu ứng theo câu chuyện, không phải mỗi lần chuyển cảnh: tiếng vút khi chuyển
+ * cảnh có hiệu ứng, tiếng "bóp" khi bật nhảy / mở quà, tiếng "ting" khi ăn mừng / tiết kiệm được,
+ * tiếng bút khi vẽ bảng trắng, tiếng "tách" khi đạo cụ hiện ra. Rơi vào lúc đang đọc -> nhỏ lại.
+ */
+import { boardSchedule, FIGURE_DRAW } from "./board";
+import { actionSpec } from "./catalog";
+
+export const SFX_KINDS = ["whoosh", "pop", "ding", "pen", "tap"] as const;
+export type SfxKind = (typeof SFX_KINDS)[number];
+
+export interface SfxCue {
+  kind: SfxKind;
+  at: number; // giây, tính từ đầu video
+  volume: number;
+}
+
+interface CueScene {
+  start: number;
+  duration: number;
+  transition?: string | null;
+  acting?: { action: string; props?: string[] | null } | null;
+  words?: { start: number; end: number }[] | null;
+}
+
+const BASE: Record<SfxKind, number> = { whoosh: 0.22, pop: 0.3, ding: 0.26, pen: 0.2, tap: 0.22 };
+const POP = new Set(["surprised", "celebrate", "unbox", "hold_product"]);
+const DING = new Set(["celebrate", "save_money"]);
+
+export function sfxCues(scenes: CueScene[], look: string): SfxCue[] {
+  const raw: { kind: SfxKind; at: number; scene: CueScene }[] = [];
+  const board = look === "whiteboard" || look === "mono";
+  scenes.forEach((s, i) => {
+    if (i > 0 && s.transition && s.transition !== "cut") raw.push({ kind: "whoosh", at: s.start, scene: s });
+    if (!s.acting) return;
+    const spec = actionSpec(s.acting.action);
+    if (board) {
+      const props = s.acting.props?.length ? s.acting.props : spec.props;
+      const sch = boardSchedule(props.length, s.duration);
+      if (look === "whiteboard" && sch.figure.end - sch.figure.start > FIGURE_DRAW * 0.4) raw.push({ kind: "pen", at: s.start + sch.figure.start, scene: s });
+      sch.props.forEach((p) => raw.push({ kind: "tap", at: s.start + p, scene: s }));
+    }
+    if (POP.has(spec.id)) raw.push({ kind: "pop", at: s.start + Math.min(0.45, s.duration / 3), scene: s });
+    if (DING.has(spec.id)) raw.push({ kind: "ding", at: s.start + Math.min(0.8, s.duration / 2), scene: s });
+  });
+  raw.sort((a, b) => a.at - b.at);
+  const out: SfxCue[] = [];
+  for (const c of raw) {
+    const prev = out[out.length - 1];
+    if (prev && c.at - prev.at < 0.25) continue; // không chồng tiếng
+    const local = c.at - c.scene.start;
+    const speaking = (c.scene.words ?? []).some((w) => local >= w.start && local < w.end);
+    out.push({ kind: c.kind, at: Math.round(c.at * 100) / 100, volume: Math.round(BASE[c.kind] * (speaking ? 0.6 : 1) * 100) / 100 });
+  }
+  return out;
+}

@@ -1,6 +1,7 @@
 import { AbsoluteFill, Audio, Loop, Sequence, spring, useCurrentFrame, useVideoConfig } from "remotion";
 
 import { ActingScene } from "../../acting/ActingScene";
+import { sfxCues } from "../../acting/sfx";
 import { Background, type Brand, hasOwnTitle, LAYOUTS, resolveSrc, shortLine, Stickers } from "./scenes";
 import {
   activeIndex,
@@ -36,6 +37,8 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
   ctaText = "Link ở bình luận đầu tiên 👇",
   music,
   musicVolume = 0.15,
+  look = "color",
+  sfx,
 }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
@@ -50,7 +53,9 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
     outfit: mascot?.outfit ?? "none",
     outfitColor: mascot?.outfitColor ?? null,
     expression: mascot?.expression ?? "happy",
+    hair: mascot?.hair ?? null,
   };
+  const light = look === "mono" || look === "whiteboard";
 
   // Video tự do (không ảnh sản phẩm) hoặc chọn bối cảnh khác studio -> vẽ bối cảnh
   const backdrop = !productImage || setting !== "studio" ? setting : null;
@@ -116,18 +121,28 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
                 productImage={s.asset === "product" ? s.image || productImage || null : null}
                 words={s.words}
                 imageSrc={resolveSrc}
+                look={look}
               />
             ) : (
-              <>
+              <div style={{ position: "absolute", inset: 0, filter: light ? "grayscale(1) contrast(1.08)" : look === "paint" ? "sepia(0.35) saturate(0.85)" : undefined }}>
                 <Background scene={s} accent={brand.accent} color={brand.color} setting={backdrop} />
                 <Layout scene={s} productName={productName} productImage={productImage ?? ""} price={price} brand={brand} ctaText={ctaText} words={s.words} friend={friendProps} tipNo={tipNo} />
-              </>
+              </div>
             )}
             {s.stickers?.length ? <Stickers items={s.stickers} /> : null}
             </AbsoluteFill>
           </Sequence>
         );
       })}
+      {sfx
+        ? sfxCues(timeline, look)
+            .filter((c) => sfx[c.kind])
+            .map((c, i) => (
+              <Sequence key={`sfx-${i}`} from={Math.round(c.at * fps)} durationInFrames={Math.round(2 * fps)} name={`âm thanh: ${c.kind}`}>
+                <Audio src={sfx[c.kind]} volume={c.volume} />
+              </Sequence>
+            ))
+        : null}
 
       {!hasOwnTitle(currentTemplate) && !current?.acting && (
         <div
