@@ -13,6 +13,7 @@ from reelaff.api.deps import SESSION_COOKIE, current_user, get_session
 from reelaff.bgtasks import ACTIVE, allowed
 from reelaff.ledger import fingerprint
 from reelaff.models import BgTask, User, utcnow
+from reelaff.task_links import target
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 
@@ -26,7 +27,7 @@ class TaskIn(BaseModel):
     link: str = Field(default="", max_length=300)
 
 
-def _out(t: BgTask, with_result: bool = True) -> dict:
+def _out(t: BgTask, with_result: bool = True, session: Session | None = None) -> dict:
     d = {
         "id": t.id,
         "key": t.key,
@@ -39,6 +40,8 @@ def _out(t: BgTask, with_result: bool = True) -> dict:
         "started_at": t.started_at.isoformat() if t.started_at else None,
         "finished_at": t.finished_at.isoformat() if t.finished_at else None,
     }
+    if session is not None:
+        d["target"] = target(session, t)
     if with_result:
         d["result"] = json.loads(t.result_json) if t.result_json else None
     return d
@@ -121,7 +124,7 @@ def list_tasks(
         for t in rows
         if t.status in ACTIVE or (t.finished_at and _naive(t.finished_at) >= _naive(since))
     ]
-    return [_out(t, with_result=False) for t in keep]
+    return [_out(t, with_result=False, session=session) for t in keep]
 
 
 def _naive(dt):
@@ -132,7 +135,7 @@ def _naive(dt):
 def get_task(
     task_id: int, session: Session = Depends(get_session), user: User = Depends(current_user)
 ) -> dict:
-    return _out(_own(session, user, task_id))
+    return _out(_own(session, user, task_id), session=session)
 
 
 @router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -143,3 +146,21 @@ def dismiss(
     t.dismissed = True
     session.add(t)
     session.commit()
+
+
+@router.post("/clear-finished")
+def clear_finished(
+    session: Session = Depends(get_session), user: User = Depends(current_user)
+) -> dict:
+    """Ẩn mọi tác vụ đã xong / lỗi (việc đang chạy giữ nguyên)."""
+    rows = session.exec(
+        select(BgTask).where(BgTask.user_id == user.id, BgTask.dismissed == False)  # noqa: E712
+    ).all()
+    n = 0
+    for t in rows:
+        if t.status not in ACTIVE:
+            t.dismissed = True
+            session.add(t)
+            n += 1
+    session.commit()
+    return {"cleared": n}

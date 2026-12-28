@@ -397,7 +397,7 @@ function ApplyPanel({ r, initialMode = "structure" }: { r: Reference; initialMod
         {needSubject && <p className="text-xs text-muted">Chọn sản phẩm hoặc nhập chủ đề.</p>}
         {error && <Notice kind="error">{error}</Notice>}
         {out && (
-          <div className="space-y-3 rounded-2xl bg-surface-2 p-4" aria-label="Nội dung mới">
+          <div data-arrival-target="primary" className="space-y-3 rounded-2xl bg-surface-2 p-4" aria-label="Nội dung mới">
             {out.ai_error && <p className="text-xs text-amber">{out.ai_error}</p>}
             {out.source === "rules" && !out.ai_error && (
               <p className="text-xs text-muted">
@@ -502,9 +502,11 @@ export function ReferencesView({ initialId = null, initialMode = "structure" }: 
       <div className="min-w-0 space-y-6">
         {selected ? (
           <>
+            <div data-arrival-target={selected.id === initialId ? "" : undefined}>
             <Card title={selected.title}>
               <AnalysisPanel r={selected} />
             </Card>
+            </div>
             <ApplyPanel key={selected.id} r={selected} initialMode={selected.id === initialId ? initialMode : "structure"} />
           </>
         ) : (

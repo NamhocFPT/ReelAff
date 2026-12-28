@@ -158,3 +158,8 @@ body {
   .acting-bob, .acting-hop, .acting-sway { animation: none }
   .acting-lie { animation: none; transform: rotate(-80deg) }
 }
+
+/* Tới từ thông báo tác vụ: tô sáng mục kết quả một lúc */
+@keyframes arrival-flash { 0%, 60% { box-shadow: 0 0 0 3px var(--color-primary); } 100% { box-shadow: 0 0 0 0 transparent; } }
+.arrival-flash { animation: arrival-flash 2.4s ease-out 1; border-radius: 1.5rem; }
+@media (prefers-reduced-motion: reduce) { .arrival-flash { animation: none; box-shadow: 0 0 0 3px var(--color-primary); } }

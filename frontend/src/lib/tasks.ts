@@ -19,6 +19,8 @@ export type BgTaskInfo = {
   created_at: string;
   finished_at: string | null;
   result?: unknown;
+  /** Đích đến chính xác (máy chủ tính): kết quả / bước tiếp theo, và tên mục */
+  target?: { href: string; action: string; subject: string };
 };
 export type TaskSpec = { method?: string; path: string; body?: unknown; label: string; link?: string };
 
@@ -194,6 +196,20 @@ export async function refreshTasks() {
   } catch {
     /* chưa đăng nhập / máy chủ tắt: bỏ qua */
   }
+}
+
+/** Ẩn mọi tác vụ đã xong / lỗi. */
+export async function clearFinished() {
+  await call<{ cleared: number }>("POST", "/api/tasks/clear-finished");
+  for (const [id, t] of tasks) if (!isActive(t)) tasks.delete(id);
+  emit();
+}
+
+/** Đường dẫn và nhãn của bước tiếp theo cho một tác vụ (dùng link cũ nếu máy chủ chưa tính). */
+export function taskTarget(t: BgTaskInfo) {
+  const href = t.target?.href || t.link || "/";
+  const action = t.target?.action || (t.status === "failed" ? "Mở để thử lại" : "Mở trang kết quả");
+  return { href: href + (href.includes("?") ? "&" : "?") + "from=task", action, subject: t.target?.subject ?? "" };
 }
 
 /** Lấy đầy đủ (kèm kết quả) một tác vụ đã xong. */

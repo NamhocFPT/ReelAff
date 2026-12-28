@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+
+import { ArrivalFocus } from "@/components/layout/ArrivalFocus";
 
 import { Shortcuts } from "@/components/layout/Shortcuts";
 import { Sidebar } from "@/components/layout/Sidebar";
@@ -21,6 +23,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             </div>
           </div>
           <Shortcuts />
+          <Suspense fallback={null}>
+            <ArrivalFocus />
+          </Suspense>
         </ToastProvider>
       </ConnectionsProvider>
     </AuthProvider>

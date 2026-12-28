@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckCircle2, CircleAlert, TriangleAlert, X } from "lucide-react";
+import Link from "next/link";
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 
 type Kind = "success" | "warning" | "error";
@@ -9,6 +10,8 @@ interface Toast {
   kind: Kind;
   title: string;
   body?: string;
+  /** Nút đi thẳng tới kết quả / bước tiếp theo */
+  action?: { href: string; label: string };
 }
 
 const ToastContext = createContext<(t: Omit<Toast, "id">) => void>(() => {});
@@ -24,7 +27,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     (t: Omit<Toast, "id">) => {
       const id = Date.now() + Math.random();
       setItems((xs) => [...xs.slice(-2), { ...t, id }]);
-      setTimeout(() => dismiss(id), 5000);
+      setTimeout(() => dismiss(id), t.action ? 9000 : 5000);
     },
     [dismiss],
   );
@@ -45,6 +48,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold">{t.title}</p>
                 {t.body && <p className="mt-0.5 text-xs text-muted">{t.body}</p>}
+                {t.action && (
+                  <Link href={t.action.href} onClick={() => dismiss(t.id)} className="mt-1.5 inline-block text-xs font-semibold text-primary hover:underline">
+                    {t.action.label} →
+                  </Link>
+                )}
               </div>
               <button type="button" aria-label="Đóng thông báo" onClick={() => dismiss(t.id)} className="text-muted hover:text-text">
                 <X size={16} />
