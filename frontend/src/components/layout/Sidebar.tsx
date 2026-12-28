@@ -9,6 +9,7 @@ import {
   ChevronsRight,
   CircleHelp,
   Clapperboard,
+  FolderOpen,
   LayoutDashboard,
   LayoutTemplate,
   Lightbulb,
@@ -63,6 +64,7 @@ export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
     items: [
       { href: "/products", label: "Sản phẩm", icon: ShoppingBag },
       { href: "/characters", label: "Nhân vật & chuỗi", icon: Users },
+      { href: "/assets", label: "Kho tài nguyên", icon: FolderOpen },
       { href: "/library", label: "Thư viện cảnh", icon: LayoutTemplate },
     ],
   },

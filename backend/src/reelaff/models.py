@@ -576,3 +576,18 @@ class AiBudget(SQLModel, table=True):
     warn_percent: int = 80
     hard_stop: bool = False  # vượt trần -> ngừng gọi AI (dùng mẫu có sẵn) cho tới tháng sau
     updated_at: datetime = Field(default_factory=utcnow)
+
+
+class AssetMeta(SQLModel, table=True):
+    """Nhãn / yêu thích / số lần dùng lại của một tài nguyên trong Thư viện tài nguyên chung.
+    Tài nguyên nằm ở bảng gốc (video, ảnh sản phẩm, cảnh nền, nhạc, nhân vật, mẫu tham khảo)."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    kind: str = Field(index=True)  # video | product_image | stock | music | character | reference
+    ref: str = Field(index=True)  # id trong bảng gốc (ảnh sản phẩm: "<product_id>:<file>")
+    tags_json: str = "[]"
+    favorite: bool = False
+    use_count: int = 0
+    last_used_at: datetime | None = None
+    updated_at: datetime = Field(default_factory=utcnow)

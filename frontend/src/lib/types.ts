@@ -639,6 +639,32 @@ export interface Series extends SeriesInput {
 
 export type AiChoice = "auto" | "gemini" | "claude";
 
+export type AssetKind = "video" | "product_image" | "stock" | "music" | "character" | "reference";
+
+export interface AssetItem {
+  kind: AssetKind;
+  kind_label: string;
+  ref: string;
+  title: string;
+  subtitle: string;
+  thumb: string | null;
+  url: string | null;
+  link: string | null;
+  created_at: string;
+  meta: Record<string, unknown> & { status?: string; archived?: boolean; width?: number; height?: number; duration?: number | null; character?: unknown };
+  tags: string[];
+  favorite: boolean;
+  use_count: number;
+}
+
+export interface AssetLibraryData {
+  items: AssetItem[];
+  total: number;
+  counts: Record<AssetKind, number>;
+  kinds: { id: AssetKind; label: string }[];
+  tags: { tag: string; count: number }[];
+}
+
 export interface AiUsageBucket {
   key: string;
   label: string;

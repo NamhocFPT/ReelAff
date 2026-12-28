@@ -15,6 +15,7 @@ from sqlmodel import Session
 from reelaff import __version__
 from reelaff.api import (
     ai_usage,
+    assets,
     auth,
     auto,
     brand,
@@ -302,6 +303,7 @@ def create_app(
         autopilot_api,
         editor_pro,
         ai_usage,
+        assets,
     ):
         app.include_router(module.router)
     return app

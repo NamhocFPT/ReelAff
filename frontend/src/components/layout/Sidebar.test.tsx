@@ -39,7 +39,7 @@ describe("Sidebar", () => {
         .map((a) => a.getAttribute("aria-label"));
     expect(names("Tạo video")).toEqual(["Tạo video", "Lái tự động", "Ý tưởng", "Video mẫu"]);
     expect(names("Kho & đăng")).toEqual(["Kho video", "Hàng đợi đăng", "Báo cáo"]);
-    expect(names("Tài nguyên")).toEqual(["Sản phẩm", "Nhân vật & chuỗi", "Thư viện cảnh"]);
+    expect(names("Tài nguyên")).toEqual(["Sản phẩm", "Nhân vật & chuỗi", "Kho tài nguyên", "Thư viện cảnh"]);
     expect(screen.getByRole("link", { name: "Tạo video mới" })).toHaveAttribute("href", "/create");
     const nav = screen.getByRole("navigation", { name: "Điều hướng chính" });
     expect(within(nav).queryByRole("link", { name: "Cài đặt" })).not.toBeInTheDocument();
