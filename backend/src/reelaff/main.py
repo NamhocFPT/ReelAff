@@ -21,6 +21,7 @@ from reelaff.api import (
     characters,
     content,
     editor,
+    editor_pro,
     ideas,
     integrations,
     queue,
@@ -274,6 +275,7 @@ def create_app(
         references,
         tasks,
         autopilot_api,
+        editor_pro,
     ):
         app.include_router(module.router)
     return app

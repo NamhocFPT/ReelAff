@@ -234,3 +234,16 @@ def catalog_out() -> dict:
         "props": list(PROPS),
         "cameras": list(CAMERAS),
     }
+
+
+def suggest_actions(text: str, exclude: str | None = None, limit: int = 3) -> list[str]:
+    """Vài hành động khác nhau cho một lời đọc (phương án trong trình chỉnh sửa)."""
+    pool = keyword_actions(text) + [a for a in _ROTATION if a in ACTIONS]
+    pool += [a for a in ACTIONS if a not in PRODUCT_ACTIONS]
+    out: list[str] = []
+    for a in pool:
+        if a != exclude and a not in out:
+            out.append(a)
+        if len(out) >= limit:
+            break
+    return out

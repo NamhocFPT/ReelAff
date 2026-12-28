@@ -101,6 +101,8 @@ def duplicate_scene(
         acting_json=scene.acting_json,
         stickers_json=scene.stickers_json,
         background_id=scene.background_id,
+        transition=scene.transition,
+        text_style_json=scene.text_style_json,
     )
     i = next(i for i, s in enumerate(scenes) if s.id == scene.id)
     scenes.insert(i + 1, copy)

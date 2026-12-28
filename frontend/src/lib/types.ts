@@ -393,7 +393,7 @@ export interface Scene {
   attempts: number;
   audio_url: string | null;
   audio_duration: number | null;
-  timing_source: "whisper" | "estimated" | null;
+  timing_source: "whisper" | "estimated" | "manual" | null;
   preview_url: string | null;
   elapsed_seconds: number | null;
   updated_at: string;
@@ -406,6 +406,9 @@ export interface Scene {
   stickers: Sticker[];
   /** Hoạt cảnh: nhân vật diễn theo lời nói; null = đứng nói (mẫu cảnh thường). */
   acting?: Acting | null;
+  transition?: Transition;
+  text_style?: TextStyle | null;
+  words?: TimedWord[];
 }
 
 /** Nhãn dán (chữ / emoji) trên cảnh; x, y theo % khung hình, size 0.5–3. */
@@ -541,7 +544,7 @@ export type SceneEdit = Partial<
     Scene,
     "narration" | "caption" | "visual" | "asset" | "icon" | "duration" | "approved" | "template" | "bullets" | "speaker"
   >
-> & { image?: string | null; pose?: MascotPose | null; stickers?: Sticker[]; acting?: Acting | null };
+> & { image?: string | null; pose?: MascotPose | null; stickers?: Sticker[]; acting?: Acting | null; transition?: Transition; text_style?: TextStyle | null };
 
 export interface Acting {
   action: string;
@@ -843,4 +846,50 @@ export interface AutopilotData {
   today: string;
   items: PlanItem[];
   digest: AutopilotDigest;
+}
+
+// Trình chỉnh sửa nâng cao
+export type Transition = "cut" | "fade" | "slide" | "zoom" | "wipe";
+export interface TextStyle {
+  size?: number;
+  color?: string | null;
+  outline?: "none" | "thin" | "thick";
+  position?: "top" | "middle" | "bottom";
+}
+export interface TimedWord {
+  text: string;
+  start: number;
+  end: number;
+}
+export interface EditorPresets {
+  pacing: { id: string; label: string; hint: string }[];
+  text: { id: string; label: string; style: TextStyle }[];
+  transitions: Transition[];
+}
+export interface AiEstimate {
+  provider: string;
+  input_tokens: number;
+  output_tokens: number;
+  vnd: number;
+}
+export interface EditOp {
+  scene_id: number;
+  delete?: boolean;
+  changes: Record<string, unknown>;
+}
+export interface AiCommandResult {
+  summary: string;
+  edits: EditOp[];
+  preview: { index: number; field: string; before: unknown; after: unknown }[];
+  estimate: AiEstimate;
+  source: string;
+}
+export interface VideoVersionItem {
+  id: number;
+  label: string;
+  created_at: string;
+}
+export interface VariationResult {
+  options: { narration?: string; caption?: string; acting?: Acting; transition?: Transition }[];
+  estimate: AiEstimate;
 }

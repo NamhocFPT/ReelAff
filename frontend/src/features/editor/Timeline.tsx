@@ -1,14 +1,28 @@
 "use client";
 
 import type { PlayerRef } from "@remotion/player";
-import { Music2, Trash2, Upload } from "lucide-react";
+import { Magnet, Music2, Trash2, Upload, ZoomIn, ZoomOut } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
 
 import { SCENE_STATUS, TEMPLATE_LABEL } from "@/features/storyboard/labels";
 import type { Scene } from "@/lib/types";
 
-const PX = 56; // điểm ảnh cho mỗi giây
+const ZOOMS = [28, 40, 56, 80, 112, 160]; // điểm ảnh cho mỗi giây
 const FPS = 30;
+
+/** Bám vào mốc đầu cảnh gần nhất nếu cách dưới `tol` giây. */
+export function snapTime(sec: number, marks: number[], tol: number): number {
+  let best = sec;
+  let gap = tol;
+  for (const m of marks) {
+    const d = Math.abs(m - sec);
+    if (d <= gap) {
+      gap = d;
+      best = m;
+    }
+  }
+  return best;
+}
 
 export interface Clip {
   scene: Scene;
@@ -34,6 +48,9 @@ export function Timeline({
   disabled: boolean;
 }) {
   const [t, setT] = useState(0);
+  const [zoom, setZoom] = useState(2);
+  const [snap, setSnap] = useState(true);
+  const PX = ZOOMS[zoom];
   const [dragId, setDragId] = useState<number | null>(null);
   const [volume, setVolume] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -57,8 +74,10 @@ export function Timeline({
 
   const seek = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const sec = Math.max(0, Math.min(total, (e.clientX - rect.left) / PX));
-    playerRef.current?.seekTo(Math.round(sec * FPS));
+    const raw = Math.max(0, Math.min(total, (e.clientX - rect.left) / PX));
+    const marks = clips.map((c) => c.start).concat(total);
+    const sec = snap ? snapTime(raw, marks, 12 / PX) : raw;
+    playerRef.current?.seekTo(Math.min(Math.round(sec * FPS), Math.max(0, Math.round(total * FPS) - 1)));
   };
 
   return (
@@ -67,14 +86,25 @@ export function Timeline({
         <span>
           Dòng thời gian · {t.toFixed(1)}s / {total.toFixed(1)}s
         </span>
-        <span>Kéo thả để đổi thứ tự cảnh</span>
+        <span className="flex items-center gap-1">
+          <span className="mr-2 hidden sm:inline">Kéo thả để đổi thứ tự cảnh</span>
+          <button type="button" aria-label="Thu nhỏ dòng thời gian" disabled={zoom === 0} onClick={() => setZoom((z) => Math.max(0, z - 1))} className="rounded-full bg-surface-2 p-1.5 hover:text-primary disabled:opacity-40">
+            <ZoomOut size={14} />
+          </button>
+          <button type="button" aria-label="Phóng to dòng thời gian" disabled={zoom === ZOOMS.length - 1} onClick={() => setZoom((z) => Math.min(ZOOMS.length - 1, z + 1))} className="rounded-full bg-surface-2 p-1.5 hover:text-primary disabled:opacity-40">
+            <ZoomIn size={14} />
+          </button>
+          <button type="button" aria-label="Bám mốc cảnh khi tua" aria-pressed={snap} title="Bấm vào thước thời gian sẽ bám vào đầu cảnh gần nhất" onClick={() => setSnap((v) => !v)} className={`rounded-full p-1.5 ${snap ? "bg-primary/15 text-primary" : "bg-surface-2"}`}>
+            <Magnet size={14} />
+          </button>
+        </span>
       </div>
       <div data-allow-hscroll className="overflow-x-auto pb-2">
         <div className="relative" style={{ width: Math.max(total * PX, 320) }}>
           <div role="slider" aria-label="Tua video" aria-valuemin={0} aria-valuemax={Math.round(total)} aria-valuenow={Math.round(t)} tabIndex={-1} onClick={seek} className="relative h-5 cursor-pointer border-b border-border">
             {Array.from({ length: Math.floor(total) + 1 }, (_, s) => (
               <span key={s} className="absolute top-0 text-[10px] text-muted" style={{ left: s * PX }}>
-                {s % 2 === 0 ? `${s}s` : "·"}
+                {s % (PX < 40 ? 5 : PX > 100 ? 1 : 2) === 0 ? `${s}s` : "·"}
               </span>
             ))}
           </div>

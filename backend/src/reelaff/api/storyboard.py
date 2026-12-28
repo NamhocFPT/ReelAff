@@ -16,6 +16,7 @@ from reelaff.characters import (
     owned_character,
     owned_series,
 )
+from reelaff.editor_tools import TextStyle
 from reelaff.freeform import (
     FREE_TEMPLATES,
     PRODUCT_ONLY,
@@ -147,6 +148,8 @@ class SceneIn(BaseModel):
     speaker: str | None = Field(default=None, pattern="^(mascot|friend)$")
     stickers: list[StickerIn] | None = Field(default=None, max_length=4)
     acting: dict | None = None  # hoạt cảnh; null = tắt (đứng nói)
+    transition: str | None = Field(default=None, pattern="^(cut|fade|slide|zoom|wipe)$")
+    text_style: TextStyle | None = None
     approved: bool | None = None
 
     @field_validator("bullets")
@@ -353,6 +356,9 @@ def scene_out(s: Scene, session: Session | None = None) -> dict:
         "bullets": scene_bullets(s),
         "stickers": scene_stickers(s),
         "acting": scene_acting(s),
+        "transition": s.transition or "cut",
+        "text_style": json.loads(s.text_style_json) if s.text_style_json else None,
+        "words": json.loads(s.timing_json) if s.timing_json else [],
         "speaker": s.speaker,
         "background": background_out(session, s),
         "effective_duration": effective_duration(s),
@@ -733,6 +739,9 @@ def update_scene(
         changes["bullets_json"] = json.dumps(changes.pop("bullets") or [], ensure_ascii=False)
     if "stickers" in changes:
         changes["stickers_json"] = json.dumps(changes.pop("stickers") or [], ensure_ascii=False)
+    if "text_style" in changes:
+        ts = changes.pop("text_style")
+        changes["text_style_json"] = json.dumps(ts, ensure_ascii=False) if ts else None
     if "acting" in changes:
         raw = changes.pop("acting")
         clean = acting_mod.valid_acting(raw)
@@ -754,6 +763,8 @@ def update_scene(
         "bullets_json",
         "stickers_json",
         "acting_json",
+        "transition",
+        "text_style_json",
     }
     changed = {k for k in changes if k != "approved" and changes[k] != getattr(scene, k)}
     if "narration" in changed or "speaker" in changed:  # lời / người nói đổi -> đọc lại

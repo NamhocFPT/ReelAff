@@ -15,9 +15,10 @@ import { useToast } from "@/components/ui/Toast";
 import { BackgroundPicker } from "@/features/storyboard/BackgroundPicker";
 import { isBusy } from "@/features/storyboard/labels";
 import { api, ApiError } from "@/lib/api";
-import type { SceneEdit, Storyboard } from "@/lib/types";
+import type { SceneEdit, Storyboard, VideoVersionItem } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
+import { AiCommandBar, HistoryControls, PresetPanel, SceneStyle, WordEditor } from "./EditorPro";
 import { Inspector } from "./Inspector";
 import { applyDrafts, type SceneDraft, withOrigin } from "./props";
 import { type Clip, Timeline } from "./Timeline";
@@ -37,6 +38,31 @@ export function EditorView({ videoId, pollMs = 3000 }: { videoId: number; pollMs
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [playing, setPlaying] = useState(false);
   const playerRef = useRef<PlayerRef>(null);
+  const presets = useApi(api.editorPresets);
+  // Lịch sử phiên bản: ids từ cũ -> mới, index = phiên bản đang dùng (Hoàn tác / Làm lại)
+  const [hist, setHist] = useState<{ ids: number[]; index: number }>({ ids: [], index: -1 });
+  const histRef = useRef(hist);
+  useEffect(() => {
+    histRef.current = hist;
+  }, [hist]);
+  const [versions, setVersions] = useState<VideoVersionItem[]>([]);
+  const refreshVersions = useCallback(() => api.versions(videoId).then(setVersions, () => undefined), [videoId]);
+  useEffect(() => {
+    let off = false;
+    api
+      .saveVersion(videoId, "Mở trình chỉnh sửa")
+      .then((v) => api.versions(videoId).then((list) => ({ v, list })))
+      .then(({ v, list }) => {
+        if (off) return;
+        setVersions(list);
+        const ids = list.map((x) => x.id).reverse();
+        setHist({ ids, index: ids.indexOf(v.id) });
+      })
+      .catch(() => undefined);
+    return () => {
+      off = true;
+    };
+  }, [videoId]);
 
   const data = sb.data;
   const scenes = useMemo(() => data?.scenes ?? [], [data]);
@@ -88,18 +114,88 @@ export function EditorView({ videoId, pollMs = 3000 }: { videoId: number; pollMs
     [apply, toast, sb],
   );
 
+  /** Tự lưu một phiên bản sau mỗi thay đổi (để Hoàn tác / Lịch sử). */
+  const snapshot = useCallback(
+    async (label: string) => {
+      const h = histRef.current;
+      const after = h.index >= 0 && h.index < h.ids.length - 1 ? h.ids[h.index] : undefined;
+      try {
+        const v = await api.saveVersion(videoId, label, after);
+        setHist((cur) => {
+          const base = after !== undefined ? cur.ids.slice(0, cur.index + 1) : cur.ids;
+          const ids = base.includes(v.id) ? base : [...base, v.id];
+          return { ids, index: ids.indexOf(v.id) };
+        });
+        void refreshVersions();
+      } catch {
+        /* lưu phiên bản lỗi không chặn việc sửa */
+      }
+    },
+    [videoId, refreshVersions],
+  );
+
+  const runLogged = useCallback(
+    async (fn: () => Promise<unknown>, label: string) => {
+      const ok = await run(fn as () => Promise<Storyboard>, label);
+      if (ok) await snapshot(label);
+      return ok;
+    },
+    [run, snapshot],
+  );
+
+  const restore = useCallback(
+    async (id: number, index?: number) => {
+      const ok = await run(() => api.restoreVersion(videoId, id), "Đã khôi phục");
+      if (ok)
+        setHist((cur) => {
+          const i = index ?? cur.ids.indexOf(id);
+          return i >= 0 ? { ...cur, index: i } : cur;
+        });
+    },
+    [run, videoId],
+  );
+  const undo = useCallback(() => {
+    const h = histRef.current;
+    if (h.index > 0) void restore(h.ids[h.index - 1], h.index - 1);
+  }, [restore]);
+  const redo = useCallback(() => {
+    const h = histRef.current;
+    if (h.index >= 0 && h.index < h.ids.length - 1) void restore(h.ids[h.index + 1], h.index + 1);
+  }, [restore]);
+
   const save = useCallback(
     async (id: number, edit: SceneEdit) => {
-      const ok = await run(() => api.updateScene(id, edit));
+      const n = scenes.findIndex((s) => s.id === id) + 1;
+      const ok = await runLogged(() => api.updateScene(id, edit), `Sửa cảnh ${n}`);
       if (ok)
         setDrafts((d) => {
+          // chỉ bỏ phần vừa lưu; phần khác đang gõ dở (vd lời đọc) vẫn giữ
+          const cur = { ...(d[id] ?? {}) } as Record<string, unknown>;
+          for (const k of Object.keys(edit)) delete cur[k];
           const rest = { ...d };
-          delete rest[id];
+          if (Object.keys(cur).length) rest[id] = cur as SceneDraft;
+          else delete rest[id];
           return rest;
         });
     },
-    [run],
+    [runLogged, scenes],
   );
+
+  // Tự lưu: chữ trên màn hình / thời lượng / nhãn dán lưu sau 1,5 giây ngừng gõ (lời đọc lưu khi rời ô)
+  useEffect(() => {
+    const entries = Object.entries(drafts).filter(([, d]) => d.caption != null || d.duration != null || d.stickers != null);
+    if (!entries.length || pending) return;
+    const t = setTimeout(() => {
+      for (const [id, d] of entries) {
+        const edit: SceneEdit = {};
+        if (d.caption != null) edit.caption = d.caption;
+        if (d.duration != null) edit.duration = Math.round(d.duration * 10) / 10;
+        if (d.stickers != null) edit.stickers = d.stickers;
+        void save(Number(id), edit);
+      }
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [drafts, pending, save]);
 
   const ids = useMemo(() => scenes.map((s) => s.id), [scenes]);
   const live = useMemo(() => {
@@ -131,7 +227,7 @@ export function EditorView({ videoId, pollMs = 3000 }: { videoId: number; pollMs
         const next = [...ids];
         const j = index + (a === "left" ? -1 : 1);
         [next[index], next[j]] = [next[j], next[index]];
-        return void run(() => api.reorderScenes(video.id, next));
+        return void runLogged(() => api.reorderScenes(video.id, next), "Đổi thứ tự cảnh");
       }
       const fns = {
         duplicate: () => api.duplicateScene(sel.id),
@@ -140,16 +236,23 @@ export function EditorView({ videoId, pollMs = 3000 }: { videoId: number; pollMs
         "clear-bg": () => api.clearBackground(sel.id),
       } as const;
       const label = { duplicate: "Đã nhân bản cảnh", split: "Đã tách đôi cảnh", merge: "Đã gộp với cảnh sau", "clear-bg": "Đã bỏ cảnh nền" }[a];
-      await run(fns[a], label);
+      await runLogged(fns[a], label);
       if (a === "duplicate" && sel) setSelected(null);
     },
-    [sel, video, ids, index, run],
+    [sel, video, ids, index, runLogged],
   );
 
   // Phím tắt
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (typing(e.target) || picking || confirmDelete) return;
+      if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "z" || e.key.toLowerCase() === "y")) {
+        e.preventDefault();
+        if (locked) return;
+        if (e.key.toLowerCase() === "y" || e.shiftKey) redo();
+        else undo();
+        return;
+      }
       if (e.code === "Space") {
         e.preventDefault();
         playerRef.current?.toggle();
@@ -165,7 +268,7 @@ export function EditorView({ videoId, pollMs = 3000 }: { videoId: number; pollMs
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [index, scenes, select, action, locked, picking, confirmDelete]);
+  }, [index, scenes, select, action, locked, picking, confirmDelete, undo, redo]);
 
   useEffect(() => {
     const p = playerRef.current;
@@ -202,6 +305,16 @@ export function EditorView({ videoId, pollMs = 3000 }: { videoId: number; pollMs
             <Download size={14} /> Tải video
           </a>
         )}
+        <HistoryControls
+          canUndo={hist.index > 0}
+          canRedo={hist.index >= 0 && hist.index < hist.ids.length - 1}
+          onUndo={undo}
+          onRedo={redo}
+          versions={versions}
+          currentId={hist.ids[hist.index] ?? null}
+          onRestore={(id) => void restore(id)}
+          disabled={locked}
+        />
         <Button variant="primary" disabled={locked || !changed} onClick={() => void run(() => api.rebuild(video.id), "Đang dựng lại: chỉ tạo lại cảnh đã đổi")}>
           <Film size={16} /> Lưu &amp; dựng lại
         </Button>
@@ -215,6 +328,8 @@ export function EditorView({ videoId, pollMs = 3000 }: { videoId: number; pollMs
       {!working && changed && video.status === "draft" && (
         <p className="rounded-2xl bg-primary/10 px-4 py-3 text-sm">Có thay đổi chưa dựng. Bấm “Lưu &amp; dựng lại” khi sửa xong — video về Chờ duyệt, không tự đăng.</p>
       )}
+
+      <AiCommandBar videoId={video.id} disabled={locked} onApplied={runLogged} />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(260px,380px)_1fr]">
         <div className="space-y-2 lg:sticky lg:top-4 lg:self-start">
@@ -243,7 +358,7 @@ export function EditorView({ videoId, pollMs = 3000 }: { videoId: number; pollMs
               {playing ? <Pause size={12} /> : <Play size={12} />} {playing ? "Dừng" : "Phát"}
             </button>
             <span className="inline-flex items-center gap-1">
-              <Keyboard size={12} /> Space phát/dừng · ←/→ chọn cảnh · Ctrl+D nhân bản · Delete xoá
+              <Keyboard size={12} /> Space phát/dừng · ←/→ chọn cảnh · Ctrl+Z hoàn tác · Ctrl+D nhân bản · Delete xoá
             </span>
           </div>
         </div>
@@ -261,23 +376,31 @@ export function EditorView({ videoId, pollMs = 3000 }: { videoId: number; pollMs
             onSave={(edit) => void save(sel.id, edit)}
             onAction={(a) => void action(a)}
             onPickBackground={() => setPicking(true)}
+            extra={
+              <>
+                <SceneStyle scene={sel} presets={presets.data} disabled={locked} onSave={(edit) => void save(sel.id, edit)} />
+                <WordEditor key={`${sel.id}-${sel.audio_url}-${JSON.stringify(sel.words ?? []).length}`} scene={sel} disabled={locked} onRun={runLogged} />
+              </>
+            }
           />
         )}
       </div>
+
+      <PresetPanel videoId={video.id} disabled={locked} onRun={runLogged} />
 
       <Timeline
         clips={clips}
         selectedId={sel?.id ?? null}
         onSelect={select}
-        onReorder={(next) => void run(() => api.reorderScenes(video.id, next), "Đã đổi thứ tự cảnh")}
+        onReorder={(next) => void runLogged(() => api.reorderScenes(video.id, next), "Đổi thứ tự cảnh")}
         playerRef={playerRef}
         disabled={locked}
         music={{
           name: video.music_name ?? "",
           volume: video.music_volume ?? 0.15,
-          onUpload: (f) => void run(() => api.uploadMusic(video.id, f), "Đã thêm nhạc nền"),
+          onUpload: (f) => void runLogged(() => api.uploadMusic(video.id, f), "Thêm nhạc nền"),
           onVolume: (v) => void run(() => api.setMusicVolume(video.id, v)),
-          onRemove: () => void run(() => api.deleteMusic(video.id), "Đã bỏ nhạc nền"),
+          onRemove: () => void runLogged(() => api.deleteMusic(video.id), "Bỏ nhạc nền"),
         }}
       />
 
@@ -286,7 +409,7 @@ export function EditorView({ videoId, pollMs = 3000 }: { videoId: number; pollMs
           sceneId={sel.id}
           onClose={() => setPicking(false)}
           onPick={async (item, query) => {
-            if (await run(() => api.pickBackground(sel.id, item, query), "Đã đặt cảnh nền")) setPicking(false);
+            if (await runLogged(() => api.pickBackground(sel.id, item, query), "Đặt cảnh nền")) setPicking(false);
           }}
         />
       )}
@@ -299,7 +422,7 @@ export function EditorView({ videoId, pollMs = 3000 }: { videoId: number; pollMs
         onCancel={() => setConfirmDelete(false)}
         onConfirm={() => {
           setConfirmDelete(false);
-          if (sel) void run(() => api.deleteScene(sel.id), "Đã xoá cảnh").then(() => setSelected(null));
+          if (sel) void runLogged(() => api.deleteScene(sel.id), `Xoá cảnh ${index + 1}`).then(() => setSelected(null));
         }}
       >
         Lời đọc, giọng và nhãn dán của cảnh này sẽ mất. Các cảnh khác giữ nguyên.

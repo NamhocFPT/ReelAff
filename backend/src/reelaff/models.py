@@ -205,6 +205,8 @@ class Scene(SQLModel, table=True):
         None  # hoạt cảnh {action, setting, props, emotion, camera}; None = đứng nói
     )
     background_id: int | None = Field(default=None, foreign_key="stockasset.id")
+    transition: str = "cut"  # chuyển cảnh khi vào cảnh này: cut | fade | slide | zoom | wipe
+    text_style_json: str | None = None  # kiểu phụ đề {size, color, outline, position}
     approved: bool = False
     status: SceneStatus = Field(default=SceneStatus.DRAFT, index=True)
     error: str | None = None
@@ -514,4 +516,40 @@ class PlanItem(SQLModel, table=True):
     video_id: int | None = Field(default=None, foreign_key="video.id")
     error: str | None = None
     created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class VideoVersion(SQLModel, table=True):
+    """Lịch sử phiên bản trong trình chỉnh sửa (tự lưu sau mỗi thay đổi; hoàn tác / khôi phục)."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    video_id: int = Field(foreign_key="video.id", index=True)
+    label: str = ""
+    snapshot_json: str = "[]"
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class AiUsage(SQLModel, table=True):
+    """Một lần gọi AI (Sổ chi phí AI): nhà cung cấp, tính năng, token, chi phí ước tính."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    month: str = Field(index=True)  # YYYY-MM
+    provider: str = "gemini"  # gemini | claude
+    feature: str = ""  # vd "auto:script", "editor:ai", "writer"
+    input_tokens: int = 0
+    output_tokens: int = 0
+    vnd: float = 0
+    ok: bool = True
+    idempotency_key: str | None = Field(default=None, index=True)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class AiBudget(SQLModel, table=True):
+    """Ngân sách AI mỗi tháng (0 = không giới hạn). Vượt trần -> Lái tự động tạm dừng."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", unique=True, index=True)
+    monthly_vnd: float = 0
+    warn_percent: int = 80
     updated_at: datetime = Field(default_factory=utcnow)

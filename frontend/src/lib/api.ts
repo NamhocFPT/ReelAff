@@ -6,7 +6,7 @@ import type { ReviewNhanhProps } from "@video/templates/ReviewNhanh/schema";
 
 import { ApiError } from "./api-error";
 import { startTask } from "./tasks";
-import type { Acting, AutopilotConfig, AutopilotData, AutopilotDigest, PlanItem, ActingCatalog, AiChoice, AiSettings, Aspect, AutoBatch, AutoInput, AutoRun, BatchInput, BrandKit, ChannelProfile, Character, CharacterInput, CharacterLibrary, CheckResponse, CheckResult, ContentLength, ContentSection, DashboardData, FreeformOptions, Idea, IdeasResult, IdeaStatus, Integration, MainContent, ManualProductInput, Offer, OfferPage, OfferSort, Onboarding, PostDraft, Product, Provider, QueueData, QueueItem, Reference, ReferenceApply, ReferenceLinkResult, ReportSummary, SaveResult, SceneEdit, ScriptsResult, Series, SeriesInput, SettingId, StockItem, StockProvider, Storyboard, User, Video, Workflow } from "./types";
+import type { Acting, AiCommandResult, EditOp, EditorPresets, TimedWord, VariationResult, VideoVersionItem, AutopilotConfig, AutopilotData, AutopilotDigest, PlanItem, ActingCatalog, AiChoice, AiSettings, Aspect, AutoBatch, AutoInput, AutoRun, BatchInput, BrandKit, ChannelProfile, Character, CharacterInput, CharacterLibrary, CheckResponse, CheckResult, ContentLength, ContentSection, DashboardData, FreeformOptions, Idea, IdeasResult, IdeaStatus, Integration, MainContent, ManualProductInput, Offer, OfferPage, OfferSort, Onboarding, PostDraft, Product, Provider, QueueData, QueueItem, Reference, ReferenceApply, ReferenceLinkResult, ReportSummary, SaveResult, SceneEdit, ScriptsResult, Series, SeriesInput, SettingId, StockItem, StockProvider, Storyboard, User, Video, Workflow } from "./types";
 
 export { ApiError } from "./api-error";
 
@@ -353,6 +353,22 @@ export const api = {
   startBatch: (body: BatchInput) => request<AutoBatch>("POST", "/api/auto/batches", body),
   cancelBatch: (id: string) => request<AutoBatch>("POST", `/api/auto/batches/${id}/cancel`),
   approveBatch: (id: string, schedule: boolean) => request<AutoBatch>("POST", `/api/auto/batches/${id}/approve`, { schedule }),
+
+  // Trình chỉnh sửa nâng cao
+  editorPresets: () => request<EditorPresets>("GET", "/api/editor/presets"),
+  applyPreset: (videoId: number, preset: string) => request<Storyboard>("POST", `/api/videos/${videoId}/preset`, { preset }),
+  editWords: (sceneId: number, words: TimedWord[]) => request<Storyboard>("PUT", `/api/scenes/${sceneId}/words`, { words }),
+  cutScene: (sceneId: number, start: number, end: number) => request<Storyboard>("POST", `/api/scenes/${sceneId}/cut`, { start, end }),
+  aiCommand: (videoId: number, prompt: string, dry_run = false) =>
+    request<AiCommandResult>("POST", `/api/videos/${videoId}/ai-command`, { prompt, dry_run }),
+  applyEdits: (videoId: number, edits: EditOp[]) => request<Storyboard>("POST", `/api/videos/${videoId}/apply-edits`, { edits }),
+  variations: (sceneId: number, kind: "text" | "acting" | "transition") =>
+    request<VariationResult>("POST", `/api/scenes/${sceneId}/variations`, { kind }),
+  versions: (videoId: number) => request<VideoVersionItem[]>("GET", `/api/videos/${videoId}/versions`),
+  saveVersion: (videoId: number, label: string, after_id?: number) =>
+    request<VideoVersionItem>("POST", `/api/videos/${videoId}/versions`, { label, after_id: after_id ?? null }),
+  restoreVersion: (videoId: number, versionId: number) =>
+    request<Storyboard>("POST", `/api/videos/${videoId}/versions/${versionId}/restore`),
 
   // Lái tự động
   autopilot: () => request<AutopilotData>("GET", "/api/autopilot"),

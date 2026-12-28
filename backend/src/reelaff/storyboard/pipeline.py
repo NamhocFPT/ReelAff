@@ -536,6 +536,8 @@ def scene_props(
         "words": json.loads(scene.timing_json) if scene.timing_json else None,
         "stickers": scene_stickers(scene) or None,
         "acting": scene_acting(scene),
+        "transition": scene.transition or "cut",
+        "textStyle": json.loads(scene.text_style_json) if scene.text_style_json else None,
     }
 
 

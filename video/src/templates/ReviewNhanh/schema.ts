@@ -102,6 +102,41 @@ export const actingSchema = z.object({
   caption_position: z.enum(["top", "bottom"]).nullish(),
 });
 
+export const TRANSITIONS = ["cut", "fade", "slide", "zoom", "wipe"] as const;
+export type Transition = (typeof TRANSITIONS)[number];
+
+export const textStyleSchema = z.object({
+  size: z.number().min(0.6).max(1.6).default(1),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullish(),
+  outline: z.enum(["none", "thin", "thick"]).default("thick"),
+  position: z.enum(["top", "middle", "bottom"]).default("bottom"),
+});
+export type TextStyle = z.input<typeof textStyleSchema>;
+
+/** Hiệu ứng khi vào cảnh: trả về style cho khung cảnh ở khung hình `f` (tính từ đầu cảnh). */
+export function transitionStyle(kind: Transition | null | undefined, f: number, frames = 9): { opacity?: number; transform?: string; clipPath?: string } {
+  if (!kind || kind === "cut" || f >= frames) return {};
+  const p = Math.max(0, Math.min(1, f / frames));
+  const ease = 1 - Math.pow(1 - p, 3);
+  switch (kind) {
+    case "fade":
+      return { opacity: ease };
+    case "slide":
+      return { transform: `translateX(${(1 - ease) * 100}%)` };
+    case "zoom":
+      return { opacity: ease, transform: `scale(${1.25 - 0.25 * ease})` };
+    case "wipe":
+      return { clipPath: `inset(0 ${(1 - ease) * 100}% 0 0)` };
+  }
+}
+
+/** Viền chữ phụ đề theo kiểu đã chọn. */
+export function subtitleShadow(outline: TextStyle["outline"], u: number): string {
+  if (outline === "none") return "0 2px 8px rgba(0,0,0,0.5)";
+  if (outline === "thin") return `0 ${3 * u}px 0 #000, 0 0 ${12 * u}px rgba(0,0,0,0.7)`;
+  return `0 ${6 * u}px 0 #000, 0 0 ${24 * u}px rgba(0,0,0,0.8)`;
+}
+
 export const sceneSchema = z.object({
   acting: actingSchema.nullish(),
   template: z.enum(SCENE_TEMPLATES).default("classic"),
@@ -123,6 +158,10 @@ export const sceneSchema = z.object({
   audio: z.string().nullish(),
   words: z.array(timed).nullish(),
   stickers: z.array(stickerSchema).max(4).nullish(),
+  /** Chuyển cảnh khi vào cảnh này. */
+  transition: z.enum(TRANSITIONS).nullish(),
+  /** Kiểu phụ đề của cảnh. */
+  textStyle: textStyleSchema.nullish(),
 });
 
 export const reviewNhanhSchema = z

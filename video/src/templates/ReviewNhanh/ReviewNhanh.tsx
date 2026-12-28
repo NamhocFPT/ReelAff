@@ -9,8 +9,10 @@ import {
   type ReviewNhanhProps,
   type SceneTemplate,
   sceneTimeline,
+  subtitleShadow,
   type TimedWord,
   totalSeconds,
+  transitionStyle,
   wordsForLine,
 } from "./schema";
 
@@ -81,6 +83,8 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
   const lastTemplate = (timeline[timeline.length - 1]?.template ?? "classic") as SceneTemplate;
   const showCta = Boolean(ctaText) && t > total - 1.5 && lastTemplate !== "cta" && timeline[timeline.length - 1]?.caption !== ctaText;
   const enter = spring({ frame, fps, config: { damping: 14 } });
+  const sub = current?.textStyle ?? null;
+  const subPos = sub?.position ?? "bottom";
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#111827", fontFamily: "Inter, 'Segoe UI', sans-serif" }}>
@@ -98,6 +102,7 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
         return (
           <Sequence key={i} from={Math.round(s.start * fps)} durationInFrames={Math.max(1, Math.round(s.duration * fps))} name={`${i + 1}. ${template}`}>
             {s.audio ? <Audio src={resolveSrc(s.audio)} /> : null}
+            <AbsoluteFill style={transitionStyle(i === 0 ? "cut" : s.transition, frame - Math.round(s.start * fps))}>
             {s.acting ? (
               <ActingScene
                 acting={s.acting}
@@ -115,6 +120,7 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
               </>
             )}
             {s.stickers?.length ? <Stickers items={s.stickers} /> : null}
+            </AbsoluteFill>
           </Sequence>
         );
       })}
@@ -130,12 +136,22 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
 
       <div
         data-testid="karaoke"
-        style={{ position: "absolute", bottom: height * 0.11, width: "100%", padding: `0 ${70 * u}px`, textAlign: "center", fontSize: 70 * u, fontWeight: 900, lineHeight: 1.2, textShadow: "0 6px 0 #000, 0 0 24px rgba(0,0,0,0.8)" }}
+        style={{
+          position: "absolute",
+          ...(subPos === "top" ? { top: height * 0.2 } : subPos === "middle" ? { top: height * 0.45 } : { bottom: height * 0.11 }),
+          width: "100%",
+          padding: `0 ${70 * u}px`,
+          textAlign: "center",
+          fontSize: 70 * u * (sub?.size ?? 1),
+          fontWeight: 900,
+          lineHeight: 1.2,
+          textShadow: subtitleShadow(sub?.outline ?? "thick", u),
+        }}
       >
         {lineWords.map((w, i) => (
           <span
             key={`${w.text}-${i}`}
-            style={{ color: i === wordIdx ? brand.color : i < wordIdx ? "#ffffff" : "rgba(255,255,255,0.75)", display: "inline-block", marginRight: 18 * u, transform: i === wordIdx ? "scale(1.12)" : "none" }}
+            style={{ color: i === wordIdx ? sub?.color || brand.color : i < wordIdx ? "#ffffff" : "rgba(255,255,255,0.75)", display: "inline-block", marginRight: 18 * u, transform: i === wordIdx ? "scale(1.12)" : "none" }}
           >
             {w.text}
           </span>

@@ -71,6 +71,7 @@ describe("EditorView", () => {
     view();
     await userEvent.click(await screen.findByRole("button", { name: "🔥 Hot" }));
     await waitFor(() => expect(bodyOf(f, "PATCH", "/api/scenes/1")).toEqual([{ stickers: [{ text: "🔥 Hot", x: 50, y: 40, size: 1 }] }]));
+    await waitFor(() => expect(screen.getByRole("button", { name: /Lưu & dựng lại/ })).toBeEnabled());
     await userEvent.click(screen.getByRole("button", { name: /Lưu & dựng lại/ }));
     expect(await screen.findByText(/Đang tạo lại cảnh đã đổi \(1\/2 cảnh xong\)/)).toBeInTheDocument();
   });

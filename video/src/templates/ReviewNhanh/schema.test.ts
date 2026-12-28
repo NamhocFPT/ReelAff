@@ -1,5 +1,5 @@
 import { activeIndex, dimensions, durationInFrames, FPS, linesFromScenes, parseProps, sceneTimeline, wordsForLine } from "./schema";
-import { formatPrice, reviewNhanhSchema } from "./schema";
+import { formatPrice, reviewNhanhSchema, transitionStyle } from "./schema";
 import type { SceneInput } from "./schema";
 
 const valid = {
@@ -171,5 +171,22 @@ describe("chữ chính của cảnh", () => {
     expect(shortLine({ narration: "Uống một ly nước ngay khi thức dậy.", caption: "Uống nước đúng cách 💧" })).toBe("Uống nước đúng cách 💧");
     expect(shortLine({ narration: "Đặt chai nước trên bàn làm việc.", caption: "Đặt chai nước trên bàn làm…" })).toBe("Đặt chai nước trên bàn làm việc.");
     expect(shortLine({ narration: "Một câu rất dài ".repeat(5), caption: "" })).toMatch(/^Một câu/);
+  });
+});
+
+describe("chuyển cảnh + kiểu phụ đề", () => {
+  it("cut không có hiệu ứng; fade/zoom/slide/wipe chạy rồi về bình thường", () => {
+    expect(transitionStyle("cut", 0)).toEqual({});
+    expect(transitionStyle("fade", 0).opacity).toBe(0);
+    expect(transitionStyle("fade", 20)).toEqual({});
+    expect(transitionStyle("slide", 0).transform).toBe("translateX(100%)");
+    expect(transitionStyle("zoom", 0).transform).toBe("scale(1.25)");
+    expect(transitionStyle("wipe", 0).clipPath).toBe("inset(0 100% 0 0)");
+  });
+  it("props có transition + textStyle hợp lệ, giá trị lạ bị từ chối", () => {
+    const base = { productName: "A", scenes: [{ narration: "Xin chào", duration: 3, transition: "fade", textStyle: { size: 1.2, position: "top" } }] };
+    const parsed = parseProps(base);
+    expect(parsed.scenes?.[0].textStyle?.outline).toBe("thick");
+    expect(() => parseProps({ ...base, scenes: [{ narration: "x", duration: 3, transition: "spin" }] })).toThrow();
   });
 });

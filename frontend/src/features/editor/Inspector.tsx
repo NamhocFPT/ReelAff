@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, ArrowRight, Combine, Copy, ImagePlus, Plus, Scissors, Trash2, X } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Button } from "@/components/ui/Card";
 import { ActingPicker } from "@/features/acting/ActingPicker";
@@ -24,6 +24,7 @@ export function Inspector({
   onSave,
   onAction,
   onPickBackground,
+  extra,
 }: {
   scene: Scene;
   index: number;
@@ -35,6 +36,7 @@ export function Inspector({
   onSave: (edit: SceneEdit) => void;
   onAction: (a: "duplicate" | "split" | "merge" | "delete" | "left" | "right" | "clear-bg") => void;
   onPickBackground: () => void;
+  extra?: ReactNode;
 }) {
   const [custom, setCustom] = useState("");
   const caption = draft.caption ?? scene.caption;
@@ -64,7 +66,7 @@ export function Inspector({
       </div>
 
       <label className="block space-y-1">
-        <span className="text-xs text-muted">Chữ trên màn hình</span>
+        <span className="text-xs text-muted">Chữ trên màn hình · tự lưu sau 1,5 giây</span>
         <input
           aria-label="Chữ trên màn hình"
           className={input}
@@ -90,7 +92,7 @@ export function Inspector({
 
       <div className="grid grid-cols-2 gap-3">
         <label className="block space-y-1">
-          <span className="text-xs text-muted">Mẫu cảnh</span>
+          <span className="text-xs text-muted">Mẫu cảnh (bố cục khung hình)</span>
           <select aria-label="Mẫu cảnh" className={input} disabled={disabled} value={scene.template} onChange={(e) => onSave({ template: e.target.value as SceneTemplate })}>
             {TEMPLATES.filter((t) => templates.includes(t.id)).map((t) => (
               <option key={t.id} value={t.id}>
@@ -133,6 +135,8 @@ export function Inspector({
           onKeyUp={() => draft.duration != null && onSave({ duration: Math.round(draft.duration * 10) / 10 })}
         />
       </label>
+
+      {extra}
 
       <div className="space-y-2">
         <p className="text-xs text-muted">Nhãn dán ({stickers.length}/4)</p>
