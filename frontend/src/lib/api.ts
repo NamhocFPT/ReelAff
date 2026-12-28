@@ -6,7 +6,7 @@ import type { ReviewNhanhProps } from "@video/templates/ReviewNhanh/schema";
 
 import { ApiError } from "./api-error";
 import { startTask } from "./tasks";
-import type { ChannelReport, KeywordReport, NicheChannel, OutlierVideo, ResearchHistoryItem, ResearchMeta, ResearchOptions, ResearchVideo, ScriptScoreResult, VideoInsight, ImageGenOptions, ImageGenResult, ImageKind, TikTokPack, TrendOptions, TrendQuery, TrendResult, StudioAction, StudioBoard, StudioBulkResult, McpState, AssetLibraryData, AiUsage, Acting, BrandDna, BrandDnaState, DnaAnalysis, AiCommandResult, EditOp, EditorPresets, TimedWord, VariationResult, VideoVersionItem, AutopilotConfig, AutopilotData, AutopilotDigest, PlanItem, ActingCatalog, AiChoice, AiSettings, Aspect, AutoBatch, AutoInput, AutoRun, BatchInput, BrandKit, ChannelProfile, Character, CharacterInput, CharacterLibrary, CheckResponse, CheckResult, ContentLength, ContentSection, DashboardData, FreeformOptions, Idea, IdeasResult, IdeaStatus, Integration, MainContent, ManualProductInput, Offer, OfferPage, OfferSort, Onboarding, PostDraft, Product, Provider, QueueData, QueueItem, Reference, ReferenceApply, ReferenceLinkResult, ReportSummary, SaveResult, SceneEdit, ScriptsResult, Series, SeriesInput, SettingId, StockItem, StockProvider, Storyboard, User, Video, Workflow } from "./types";
+import type { ChannelReport, KeywordReport, NicheChannel, OutlierVideo, ResearchHistoryItem, ResearchMeta, ResearchOptions, ResearchVideo, ScriptScoreResult, VideoInsight, ImageGenOptions, ImageGenResult, ImageKind, TikTokPack, TrendOptions, TrendQuery, TrendResult, StudioAction, StudioBoard, StudioBulkResult, McpState, AssetLibraryData, AiUsage, Acting, BrandDna, BrandDnaState, DnaAnalysis, AiCommandResult, EditOp, EditorPresets, TimedWord, VariationResult, VideoVersionItem, AutopilotConfig, AutopilotData, AutopilotDigest, PlanItem, ActingCatalog, AiChoice, AiSettings, Aspect, AutoBatch, AutoInput, AutoRun, BatchInput, BrandKit, ChannelProfile, Character, CharacterInput, CharacterLibrary, CheckResponse, CheckResult, ContentLength, ContentSection, DashboardData, FreeformOptions, Idea, IdeasResult, IdeaStatus, Integration, MainContent, ManualProductInput, Offer, OfferPage, OfferSort, Onboarding, PostDraft, Product, Provider, QueueData, QueueItem, Reference, ReferenceApply, ReferenceLinkResult, ReportSummary, SaveResult, SceneEdit, ScriptsResult, Series, SeriesInput, SettingId, StockItem, StockProvider, Storyboard, User, Video, Workflow, RemixStyle } from "./types";
 
 export { ApiError } from "./api-error";
 
@@ -181,15 +181,17 @@ export const api = {
   referenceFromLink: (url: string, transcript = "") => startTask<ReferenceLinkResult>({ label: "Phân tích video mẫu", path: "/api/references/link", body: { url, transcript } }),
   referenceFromTranscript: (transcript: string, title = "", source_url = "") =>
     startTask<Reference>({ label: "Phân tích lời thoại mẫu", path: "/api/references/transcript", body: { transcript, title, source_url } }),
-  referenceFromUpload: (file: File, transcript = "") => {
+  referenceFromUpload: (file: File, transcript = "", ownFootage = false) => {
     const form = new FormData();
     form.append("file", file);
     if (transcript.trim()) form.append("transcript", transcript);
+    if (ownFootage) form.append("own_footage", "true");
     return requestForm<Reference>("/api/references/upload", form);
   },
   referenceFromVideo: (videoId: number) => startTask<Reference>({ label: "Phân tích video của tôi", path: `/api/references/own/${videoId}` }),
-  applyReference: (id: number, b: { mode: "structure" | "remix"; product_id?: number; topic?: string }) =>
-    startTask<ReferenceApply>({ label: b.mode === "remix" ? "Xoay mới nội dung" : "Viết theo cấu trúc mẫu", path: `/api/references/${id}/apply`, body: b }),
+  applyReference: (id: number, b: { mode: "structure" | "remix"; product_id?: number; topic?: string; style?: RemixStyle; prev?: string[]; regen?: number[] }) =>
+    startTask<ReferenceApply>({ label: b.regen?.length ? "Viết lại vài câu" : b.mode === "remix" ? "Xoay mới nội dung" : "Viết theo cấu trúc mẫu", path: `/api/references/${id}/apply`, body: b }),
+  footageVideo: (id: number, b: { narration: string[]; title?: string; caption?: string }) => request<Storyboard>("POST", `/api/references/${id}/footage-video`, b),
   writeMain: (b: { product_id?: number; topic?: string; idea_id?: number; notes?: string; length: ContentLength }) =>
     startTask<MainContent>({ label: "Viết nội dung chính", path: "/api/writer/main", body: b }),
   rewriteMain: (b: {

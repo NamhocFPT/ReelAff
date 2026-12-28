@@ -967,6 +967,8 @@ export interface Reference {
   provider: "gemini" | "claude" | "rules";
   note: string;
   video_id: number | null;
+  /** Video tự quay / có quyền dùng: được dùng lại cảnh quay */
+  own_footage?: boolean;
   created_at: string;
 }
 export type ReferenceLinkResult =
@@ -980,7 +982,12 @@ export interface ReferenceApply extends MainContent {
   /** Giữ đúng ý chính của mẫu (xoay mới) / đúng chủ đề mới (áp dụng cấu trúc) */
   fidelity?: { ok: boolean; score: number; coverage: number; missing: string[]; unverified: string[]; reason: string; checked_by: string; retried: boolean };
   core?: { topic: string; hook: string; payoff: string; facts: string[]; entities: string[]; teaser: string; hashtags: string[] };
+  style?: RemixStyle;
+  engagement?: { hook: number; curiosity: number; payoff: number; energy: number; note: string; score: number; source: number; ok: boolean; bland: string[]; retried: boolean; checked_by: string };
+  dna?: { hook_mechanism: string; hook_why: string; open_loops: { question: string; payoff: string }[]; twist: string; wow_facts: { fact: string; wow: number }[] };
+  regen?: number[];
 }
+export type RemixStyle = "close" | "balanced" | "creative";
 
 // Lái tự động
 export type PlanStatus = "planned" | "creating" | "review" | "approved" | "scheduled" | "published" | "skipped" | "failed";

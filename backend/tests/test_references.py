@@ -76,8 +76,13 @@ class FakeGemini:
         self.prompts.append(str(prompt))
         if self.error:
             raise self.error
+        from reelaff.references.engage import DNA, Engage
         from reelaff.references.fidelity import Core, Judge
 
+        if schema is DNA:
+            return DNA(hook_mechanism="câu hỏi")
+        if schema is Engage:
+            return Engage(hook=8, curiosity=8, payoff=8, energy=8)
         if schema is Core:
             return Core(topic="Ngủ trưa đúng cách", hook="Ngủ trưa sai làm bạn mệt hơn")
         if schema is Judge:

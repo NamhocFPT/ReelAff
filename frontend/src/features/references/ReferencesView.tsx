@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpenCheck, ClipboardList, Film, Link2, Repeat2, ShieldCheck, Sparkles, Target, Trash2, Upload, Wand2 } from "lucide-react";
+import { BookOpenCheck, ClipboardList, Film, Flame, Link2, Repeat2, ShieldCheck, Sparkles, Target, Trash2, Upload, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
@@ -11,7 +11,7 @@ import { LoadError, PageSkeleton } from "@/components/ui/PageState";
 import { DRAFT_KEY } from "@/features/freeform/FreeVideoForm";
 import { api } from "@/lib/api";
 import { useBgTask } from "@/lib/useBgTask";
-import type { Reference, ReferenceApply } from "@/lib/types";
+import type { Reference, ReferenceApply, RemixStyle } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
 const field = "w-full rounded-xl bg-surface-2 px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-primary/60";
@@ -46,6 +46,7 @@ function AddReference({ onAdded }: { onAdded: (r: Reference) => void }) {
   const [transcript, setTranscript] = useState("");
   const [title, setTitle] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [ownFootage, setOwnFootage] = useState(false);
   const [videoId, setVideoId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,6 +79,7 @@ function AddReference({ onAdded }: { onAdded: (r: Reference) => void }) {
         setTranscript("");
         setTitle("");
         setFile(null);
+        setOwnFootage(false);
         setNeeds(null);
       }
     } catch (e) {
@@ -98,7 +100,7 @@ function AddReference({ onAdded }: { onAdded: (r: Reference) => void }) {
         }
         return r;
       });
-    if (tab === "upload" && file) void run(() => api.referenceFromUpload(file, transcript));
+    if (tab === "upload" && file) void run(() => api.referenceFromUpload(file, transcript, ownFootage));
     if (tab === "transcript") void run(() => bg.run(() => api.referenceFromTranscript(transcript, title, url.trim())));
     if (tab === "own" && videoId) void run(() => bg.run(() => api.referenceFromVideo(Number(videoId))));
   }
@@ -152,7 +154,16 @@ function AddReference({ onAdded }: { onAdded: (r: Reference) => void }) {
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
               className="block w-full text-sm file:mr-3 file:rounded-full file:border-0 file:bg-surface-2 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-text"
             />
-            <span className="block text-xs text-muted">Máy đo thời lượng và số lần chuyển cảnh; Gemini (nếu có khoá) nghe lời thoại. File gốc xoá ngay sau khi phân tích.</span>
+            <span className="block text-xs text-muted">
+              Máy đo thời lượng và số lần chuyển cảnh; Gemini (nếu có khoá) nghe lời thoại. {ownFootage ? "File được giữ lại để bạn dùng lại cảnh quay." : "File gốc xoá ngay sau khi phân tích."}
+            </span>
+            <span className="flex items-start gap-2 pt-1 text-sm">
+              <input type="checkbox" aria-label="Video này do tôi quay / tôi có quyền sử dụng" checked={ownFootage} onChange={(e) => setOwnFootage(e.target.checked)} className="mt-1" />
+              <span>
+                <span className="font-medium">Video này do tôi quay / tôi có quyền sử dụng</span>
+                <span className="block text-xs text-muted">Cho phép dùng lại cảnh quay: cắt khung 9:16, zoom / lia, giọng và phụ đề mới.</span>
+              </span>
+            </span>
           </label>
         )}
         {tab === "transcript" && (
@@ -305,17 +316,25 @@ function ApplyPanel({ r, initialMode = "structure" }: { r: Reference; initialMod
   const [mode, setMode] = useState<"structure" | "remix">(initialMode);
   const [productId, setProductId] = useState("");
   const [topic, setTopic] = useState("");
-  const [busy, setBusy] = useState<"write" | "create" | null>(null);
+  const [style, setStyle] = useState<RemixStyle>("close");
+  const [pick, setPick] = useState<number[]>([]);
+  const [busy, setBusy] = useState<"write" | "create" | "footage" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [out, setOut] = useState<ReferenceApply | null>(null);
   const applyBg = useBgTask<ReferenceApply>(`refs:apply:${r.id}`, setOut, setError);
   const busyNow = busy ?? (applyBg.running ? "write" : null);
 
-  async function write() {
+  async function write(regen: number[] = []) {
     setBusy("write");
     setError(null);
     try {
-      setOut(await applyBg.run(() => api.applyReference(r.id, { mode, product_id: productId ? Number(productId) : undefined, topic: topic.trim() || undefined })));
+      const prev = regen.length && out ? out.narration : undefined;
+      setOut(
+        await applyBg.run(() =>
+          api.applyReference(r.id, { mode, style: mode === "remix" ? style : undefined, product_id: productId ? Number(productId) : undefined, topic: topic.trim() || undefined, prev, regen: regen.length ? regen : undefined }),
+        ),
+      );
+      setPick([]);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -332,6 +351,19 @@ function ApplyPanel({ r, initialMode = "structure" }: { r: Reference; initialMod
       /* bỏ qua */
     }
     router.push("/create?source=topic&mode=manual&count=one&step=2");
+  }
+
+  async function fromFootage() {
+    if (!out) return;
+    setBusy("footage");
+    setError(null);
+    try {
+      const sb = await api.footageVideo(r.id, { narration: out.narration, title: out.topic, caption: [out.caption, out.hashtags.map((h) => `#${h}`).join(" ")].filter(Boolean).join("\n\n") });
+      router.push(`/videos/${sb.video.id}`);
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(null);
+    }
   }
 
   async function createWithProduct() {
@@ -374,6 +406,29 @@ function ApplyPanel({ r, initialMode = "structure" }: { r: Reference; initialMod
             </button>
           ))}
         </div>
+        {mode === "remix" && (
+          <div role="radiogroup" aria-label="Mức bám mẫu" className="grid gap-2 sm:grid-cols-3">
+            {(
+              [
+                ["close", "Bám sát", "Giữ trọn mạch, mọi chi tiết, câu mở và twist — chỉ đổi lời, giọng, hình"],
+                ["balanced", "Cân bằng", "Giữ chủ đề, câu mở, sự thật hay nhất và twist; sắp xếp lại"],
+                ["creative", "Sáng tạo", "Góc kể mới trên cùng câu chuyện"],
+              ] as const
+            ).map(([key, label, hint]) => (
+              <button
+                key={key}
+                type="button"
+                role="radio"
+                aria-checked={style === key}
+                onClick={() => setStyle(key)}
+                className={`rounded-2xl border p-3 text-left transition ${style === key ? "border-primary bg-primary/8" : "border-border hover:bg-surface-2"}`}
+              >
+                <span className="block text-sm font-semibold">{label}</span>
+                <span className="block text-xs text-muted">{hint}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block space-y-1">
             <span className="text-sm font-medium">Sản phẩm (ảnh thật, có dòng công khai)</span>
@@ -408,6 +463,7 @@ function ApplyPanel({ r, initialMode = "structure" }: { r: Reference; initialMod
               </p>
             )}
             {out.fidelity && <FidelityBadge f={out.fidelity} mode={mode} topic={out.core?.topic ?? out.topic} />}
+            {out.engagement && <EngageBadge e={out.engagement} />}
             <p className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${out.originality.ok ? "bg-green/12 text-green" : "bg-amber/12 text-amber"}`}>
               <ShieldCheck size={14} />
               {out.originality.ok
@@ -415,11 +471,22 @@ function ApplyPanel({ r, initialMode = "structure" }: { r: Reference; initialMod
                 : `Còn đoạn giống lời gốc: “${out.originality.phrase}”`}
             </p>
             {out.originality.dropped.length > 0 && <p className="text-xs text-muted">Đã bỏ {out.originality.dropped.length} câu quá giống video gốc.</p>}
-            <ol className="list-decimal space-y-1 pl-5 text-sm">
+            <ol className="space-y-1 text-sm" aria-label="Lời đọc">
               {out.narration.map((l, i) => (
-                <li key={i}>{l}</li>
+                <li key={i} className={`flex items-start gap-2 rounded-lg px-1 py-0.5 ${out.regen?.includes(i) ? "bg-primary/8" : ""}`}>
+                  <input
+                    type="checkbox"
+                    aria-label={`Viết lại câu ${i + 1}`}
+                    checked={pick.includes(i)}
+                    onChange={(e) => setPick((p) => (e.target.checked ? [...p, i] : p.filter((x) => x !== i)))}
+                    className="mt-1 shrink-0"
+                  />
+                  <span className="w-5 shrink-0 text-right text-muted">{i + 1}.</span>
+                  <span className="min-w-0">{l}</span>
+                </li>
               ))}
             </ol>
+            <p className="text-xs text-muted">Sửa vài chỗ: tích các câu chưa ưng rồi bấm “Viết lại câu đã chọn” — các câu khác giữ nguyên.</p>
             <div>
               <p className="text-xs font-semibold text-muted">Caption</p>
               <p className="whitespace-pre-line text-sm">{out.caption}</p>
@@ -435,14 +502,27 @@ function ApplyPanel({ r, initialMode = "structure" }: { r: Reference; initialMod
                   <Wand2 size={16} /> Dùng trong Video tự do
                 </button>
               )}
+              {r.own_footage && (
+                <button type="button" onClick={() => void fromFootage()} disabled={busyNow !== null} className="rounded-full border border-primary px-4 py-2 text-sm font-semibold text-primary hover:bg-primary/8">
+                  <Film size={16} className="mr-1 inline" /> {busyNow === "footage" ? "Đang tạo..." : "Dùng lại cảnh quay của tôi"}
+                </button>
+              )}
+              <button type="button" onClick={() => void write(pick)} disabled={busyNow !== null || pick.length === 0} className="rounded-full border border-border px-4 py-2 text-sm font-semibold hover:bg-surface disabled:opacity-50">
+                Viết lại câu đã chọn{pick.length ? ` (${pick.length})` : ""}
+              </button>
               <button type="button" onClick={() => void write()} disabled={busyNow !== null} className="rounded-full border border-border px-4 py-2 text-sm font-semibold hover:bg-surface">
-                Viết lại
+                Viết lại cả bài
               </button>
             </div>
+            {r.own_footage ? (
+              <p className="text-xs text-muted">“Dùng lại cảnh quay của tôi”: video mới dùng chính cảnh quay bạn tải lên — cắt khung 9:16, zoom / lia chậm, giọng đọc và phụ đề mới.</p>
+            ) : (
+              <p className="text-xs text-muted">Video {r.source_kind === "youtube" ? "YouTube" : "này"} chỉ dùng để học nội dung. ReelAff không dùng lại hình của video người khác — lật hay cắt khung không làm thay đổi bản quyền. Muốn dùng lại cảnh quay: tải lên video do bạn quay và tích “tôi có quyền sử dụng”.</p>
+            )}
           </div>
         )}
         <p className="text-xs text-muted">
-          Chỉ dùng lại hình / tiếng / lời của video gốc khi bạn sở hữu hoặc được phép. ReelAff chỉ học cấu trúc và không bao giờ đưa cảnh quay gốc vào video của bạn.
+          ReelAff chỉ dùng lại cảnh quay khi đó là video bạn tự tải lên và xác nhận có quyền sử dụng; video của người khác chỉ dùng để học nội dung.
         </p>
       </div>
     </Card>
@@ -546,6 +626,24 @@ function FidelityBadge({ f, mode, topic }: { f: NonNullable<ReferenceApply["fide
           </ul>
         </div>
       )}
+    </div>
+  );
+}
+
+function EngageBadge({ e }: { e: NonNullable<ReferenceApply["engagement"]> }) {
+  const n = (x: number) => x.toLocaleString("vi-VN");
+  return (
+    <div className="space-y-1">
+      <p className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${e.ok ? "bg-green/12 text-green" : "bg-amber/12 text-amber"}`}>
+        <Flame size={14} aria-hidden />
+        Độ cuốn hút {n(e.score)}/10 (bản gốc {n(e.source)}/10)
+        {e.retried && <span className="font-normal opacity-80">· đã tự viết lại cho cuốn hút hơn</span>}
+      </p>
+      <p className="text-xs text-muted">
+        Mở đầu {e.hook} · Tò mò {e.curiosity} · Trả lời {e.payoff} · Năng lượng {e.energy}
+      </p>
+      {!e.ok && e.note && <p className="text-xs text-amber">{e.note}</p>}
+      {e.bland.length > 0 && <p className="text-xs text-amber">Còn câu sáo rỗng: {e.bland.map((b) => `“${b}”`).join(", ")}</p>}
     </div>
   );
 }

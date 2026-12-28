@@ -205,6 +205,8 @@ class Scene(SQLModel, table=True):
         None  # hoạt cảnh {action, setting, props, emotion, camera}; None = đứng nói
     )
     background_id: int | None = Field(default=None, foreign_key="stockasset.id")
+    # Dùng lại cảnh quay của chính bạn: hiện rõ cả khung (không làm mờ), bắt đầu từ giây này
+    footage_offset: float | None = None
     transition: str = "cut"  # chuyển cảnh khi vào cảnh này: cut | fade | slide | zoom | wipe
     text_style_json: str | None = None  # kiểu phụ đề {size, color, outline, position}
     approved: bool = False
@@ -493,6 +495,10 @@ class Reference(SQLModel, table=True):
     provider: str = "rules"  # gemini | claude | rules
     note: str = ""  # vì sao chỉ phân tích bằng luật / AI lỗi gì
     video_id: int | None = Field(default=None, foreign_key="video.id")
+    # Video do chính bạn quay / có quyền dùng: được giữ lại để dùng lại cảnh quay (cắt 9:16, zoom).
+    # Không bao giờ áp dụng cho link YouTube / video của người khác.
+    own_footage: bool = False
+    footage_asset_id: int | None = Field(default=None, foreign_key="stockasset.id")
     created_at: datetime = Field(default_factory=utcnow)
 
 

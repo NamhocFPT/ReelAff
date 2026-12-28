@@ -204,6 +204,7 @@ SNAPSHOT_FIELDS = (
     "stickers_json",
     "acting_json",
     "background_id",
+    "footage_offset",
     "audio_path",
     "audio_duration",
     "timing_json",

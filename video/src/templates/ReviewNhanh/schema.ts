@@ -77,6 +77,10 @@ export const backgroundSchema = z.object({
   duration: z.number().positive().nullish(),
   /** Máy chủ đã thu nhỏ + làm mờ sẵn (ffmpeg): bỏ bộ lọc blur CSS để dựng nhanh. */
   blurred: z.boolean().nullish(),
+  /** Cảnh quay của chính người dùng: hiện rõ cả khung (cắt theo tỉ lệ), zoom / lia chậm. */
+  footage: z.boolean().nullish(),
+  /** Bắt đầu từ giây này của clip. */
+  offset: z.number().min(0).nullish(),
 });
 
 export const mascotSchema = z.object({

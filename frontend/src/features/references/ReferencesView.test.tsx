@@ -142,6 +142,44 @@ describe("ReferencesView", () => {
     expect(screen.getByText("năm mươi lăm thế kỷ trước")).toBeInTheDocument();
   });
 
+  it("xoay mới Bám sát: huy hiệu cuốn hút, viết lại vài câu đã chọn, dùng lại cảnh quay của tôi", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const engagement = { hook: 9, curiosity: 8, payoff: 8, energy: 9, note: "", score: 8.6, source: 8.4, ok: true, bland: [], retried: true, checked_by: "gemini" };
+    routeFetch({
+      "GET /api/references": [{ ...REF, source_kind: "upload", own_footage: true }],
+      "GET /api/videos": [],
+      "GET /api/products": [],
+      "POST /api/references/7/apply": (init?: RequestInit) => {
+        const b = JSON.parse(String(init?.body ?? "{}"));
+        bodies.push(b);
+        return b.regen ? { ...APPLY, engagement, narration: ["Ngủ trưa kiểu này mới đúng!", "Câu mới cuốn hơn!"], regen: [1] } : { ...APPLY, engagement };
+      },
+      "POST /api/references/7/footage-video": { video: { id: 42 } },
+    });
+    render(<ReferencesView />);
+    await userEvent.click(await screen.findByRole("radio", { name: /Xoay mới nội dung/ }));
+    expect(screen.getByRole("radio", { name: /Bám sát/ })).toHaveAttribute("aria-checked", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Xoay mới nội dung" }));
+    expect(await screen.findByText(/Độ cuốn hút 8,6\/10 \(bản gốc 8,4\/10\)/)).toBeInTheDocument();
+    expect(bodies[0]).toMatchObject({ mode: "remix", style: "close" });
+    await userEvent.click(screen.getByRole("checkbox", { name: "Viết lại câu 2" }));
+    await userEvent.click(screen.getByRole("button", { name: /Viết lại câu đã chọn \(1\)/ }));
+    expect(await screen.findByText("Câu mới cuốn hơn!")).toBeInTheDocument();
+    expect(bodies[1]).toMatchObject({ regen: [1], prev: APPLY.narration });
+    await userEvent.click(screen.getByRole("button", { name: /Dùng lại cảnh quay của tôi/ }));
+    expect(push).toHaveBeenCalledWith("/videos/42");
+  });
+
+  it("video của người khác: không có nút dùng lại cảnh quay, có giải thích bản quyền", async () => {
+    routeFetch({ "GET /api/references": [REF], "GET /api/videos": [], "GET /api/products": [], "POST /api/references/7/apply": APPLY });
+    render(<ReferencesView />);
+    await userEvent.click(await screen.findByRole("radio", { name: /Xoay mới nội dung/ }));
+    await userEvent.click(screen.getByRole("radio", { name: /Sáng tạo/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Xoay mới nội dung" }));
+    expect(await screen.findByText(/lật hay cắt khung không làm thay đổi bản quyền/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Dùng lại cảnh quay/ })).toBeNull();
+  });
+
   it("áp dụng cấu trúc cần sản phẩm hoặc chủ đề", async () => {
     routeFetch({ "GET /api/references": [REF], "GET /api/videos": [], "GET /api/products": [] });
     render(<ReferencesView />);

@@ -112,7 +112,9 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
           <Sequence key={i} from={Math.round(s.start * fps)} durationInFrames={Math.max(1, Math.round(s.duration * fps))} name={`${i + 1}. ${template}`}>
             {s.audio ? <Audio src={resolveSrc(s.audio)} /> : null}
             <AbsoluteFill style={transitionStyle(i === 0 ? "cut" : s.transition, frame - Math.round(s.start * fps))}>
-            {s.acting ? (
+            {s.background?.footage ? (
+              <Background scene={s} accent={brand.accent} color={brand.color} setting={null} />
+            ) : s.acting ? (
               <ActingScene
                 acting={s.acting}
                 rig={brand}

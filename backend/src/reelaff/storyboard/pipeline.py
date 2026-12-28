@@ -253,7 +253,12 @@ class RemotionCli:
         for sc in props.get("scenes", []):
             bg = sc.get("background") or {}
             src = bg.get("src") or ""
-            if bg.get("kind") == "video" and src and not src.startswith(("data:", "http")):
+            if (
+                bg.get("kind") == "video"
+                and not bg.get("footage")  # cảnh quay của bạn giữ nét, không thu nhỏ + làm mờ
+                and src
+                and not src.startswith(("data:", "http"))
+            ):
                 clip = float(bg.get("duration") or sc.get("duration") or 6)
                 length = round(min(clip, float(sc.get("duration") or clip) + 0.5), 2)
                 name = f"bgp-{Path(src).stem[-24:]}-{int(length * 100)}.mp4"
@@ -448,7 +453,11 @@ def background_props(session: Session | None, scene: Scene, media_root: Path | N
         src = f"data:{mime};base64,{base64.b64encode(path.read_bytes()).decode()}"
     else:
         src = data_url(path)
-    return {"src": src, "kind": asset.kind, "duration": asset.duration}
+    out = {"src": src, "kind": asset.kind, "duration": asset.duration}
+    if scene.footage_offset is not None and asset.provider == "own":
+        # Cảnh quay của chính bạn: hiện rõ cả khung, cắt theo tỉ lệ video, zoom / lia chậm
+        out.update(footage=True, offset=scene.footage_offset)
+    return out
 
 
 def _kit(session: Session | None, user_id: int | None) -> BrandKit:

@@ -81,10 +81,32 @@ function useScene() {
 }
 
 /** Cảnh nền kho (video/ảnh) làm mờ + tối, hoặc nền gradient theo màu thương hiệu. */
+export const FootageBackground: React.FC<{ src: string; offset: number; duration: number; seed: number }> = ({ src, offset, duration, seed }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const p = Math.min(1, frame / Math.max(1, duration * fps));
+  const dir = seed % 2 === 0 ? 1 : -1;
+  return (
+    <AbsoluteFill data-testid="footage" style={{ backgroundColor: "#000" }}>
+      <Html5Video
+        src={resolveSrc(src)}
+        trimBefore={Math.round(offset * fps)}
+        muted
+        style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${1.06 + 0.08 * p}) translateX(${dir * (p - 0.5) * 3}%)` }}
+      />
+      <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(0,0,0,0.35), rgba(0,0,0,0) 20%, rgba(0,0,0,0) 70%, rgba(0,0,0,0.45))" }} />
+    </AbsoluteFill>
+  );
+};
+
 export const Background: React.FC<{ scene: TimedScene; accent: string; color?: string; setting?: Setting | null }> = ({ scene, accent, color = "#FAD85D", setting }) => {
   const { fps } = useVideoConfig();
   const bg = scene.background;
   const veil = <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(10,12,20,0.55), rgba(10,12,20,0.82))" }} />;
+  if (bg?.kind === "video" && bg.footage) {
+    // Cảnh quay của bạn: rõ nét, cắt khung theo tỉ lệ video, zoom + lia chậm (Ken Burns)
+    return <FootageBackground src={bg.src} offset={bg.offset ?? 0} duration={scene.duration} seed={Math.round(scene.start * 10)} />;
+  }
   if (bg?.kind === "video") {
     const clipFrames = Math.max(1, Math.round((bg.duration ?? scene.duration) * fps));
     return (

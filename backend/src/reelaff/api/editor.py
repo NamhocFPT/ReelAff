@@ -101,6 +101,7 @@ def duplicate_scene(
         acting_json=scene.acting_json,
         stickers_json=scene.stickers_json,
         background_id=scene.background_id,
+        footage_offset=scene.footage_offset,
         transition=scene.transition,
         text_style_json=scene.text_style_json,
     )

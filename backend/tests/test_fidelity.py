@@ -78,6 +78,12 @@ class Writer:
 
     def parse(self, system, prompt, schema, effort="medium"):
         self.prompts.append(str(prompt))
+        from reelaff.references.engage import DNA, Engage
+
+        if schema is DNA:
+            return DNA(hook_mechanism="ngôi 'bạn'")
+        if schema is Engage:
+            return Engage(hook=8, curiosity=8, payoff=8, energy=8)
         if schema is Core:
             return CORE
         if schema is Judge:

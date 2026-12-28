@@ -3,6 +3,7 @@
 
 import json
 import logging
+import re
 import secrets
 import shutil
 from pathlib import Path
@@ -26,7 +27,7 @@ from reelaff.api.deps import (
 from reelaff.api.ideas import _persona, owned_product
 from reelaff.api.storyboard import owned_video
 from reelaff.ideas.main_content import ai_main, rules_main
-from reelaff.models import IntegrationProvider, Reference, Scene, User
+from reelaff.models import IntegrationProvider, Reference, Scene, StockAsset, User
 from reelaff.references.analysis import (
     LINK_BLOCKED,
     MAX_RUN,
@@ -48,6 +49,23 @@ from reelaff.references.analysis import (
     structure_brief,
     transcribe_local,
     youtube_url,
+)
+from reelaff.references.engage import (
+    BLAND,
+    DNA,
+    MARGIN,
+    RULES,
+    Engage,
+    Style,
+    bland_hits,
+    extract_dna,
+    judge_engage,
+    merge_locked,
+    mode_notes,
+    regen_notes,
+    rules_dna,
+    rules_engage,
+    score,
 )
 from reelaff.references.fidelity import (
     Core,
@@ -104,6 +122,7 @@ def ref_out(r: Reference) -> dict:
         "provider": r.provider,
         "note": r.note,
         "video_id": r.video_id,
+        "own_footage": r.own_footage and r.footage_asset_id is not None,
         "created_at": r.created_at.isoformat(),
     }
 
@@ -329,6 +348,7 @@ def from_transcript(
 async def from_upload(
     file: Annotated[UploadFile, File(description="MP4 / MOV / WEBM, tối đa 200 MB")],
     transcript: Annotated[str, Form(max_length=20000)] = "",
+    own_footage: Annotated[bool, Form()] = False,
     user: User = Depends(current_user),
     session: Session = Depends(get_session),
     c: AppContext = Depends(ctx),
@@ -353,9 +373,40 @@ async def from_upload(
                 out.write(chunk)
         name = (file.filename or "video")[:120]
         # Chạy ngoài vòng sự kiện: trang khác vẫn tải được trong lúc phân tích (1–2 phút).
-        return await run_in_threadpool(_analyze_upload, path, name, transcript, user, session, c)
+        out = await run_in_threadpool(_analyze_upload, path, name, transcript, user, session, c)
+        if own_footage:
+            out = keep_own_footage(session, c, user, out["id"], path, name)
+        return out
     finally:
         path.unlink(missing_ok=True)  # không giữ video gốc: chỉ học cấu trúc
+
+
+def keep_own_footage(
+    session: Session, c: AppContext, user: User, ref_id: int, path: Path, name: str
+) -> dict:
+    """Bạn xác nhận video do mình quay / có quyền dùng -> giữ file để dùng lại cảnh quay."""
+    r = owned_ref(session, user, ref_id)
+    stock = Path(c.settings.data_dir) / "media" / "stock"
+    stock.mkdir(parents=True, exist_ok=True)
+    file_name = f"own-{user.id}-{r.id}-{secrets.token_hex(4)}{path.suffix.lower()}"
+    shutil.copyfile(path, stock / file_name)
+    asset = StockAsset(
+        user_id=user.id,
+        provider="own",
+        external_id=f"ref-{r.id}",
+        kind="video",
+        file_name=file_name,
+        duration=r.duration_s,
+        author="Video của bạn",
+        license="Bạn xác nhận có quyền sử dụng",
+        query=name[:80],
+    )
+    session.add(asset)
+    session.flush()
+    r.own_footage, r.footage_asset_id = True, asset.id
+    session.add(r)
+    session.commit()
+    return ref_out(r)
 
 
 def _analyze_upload(
@@ -452,12 +503,59 @@ class ApplyIn(BaseModel):
     mode: Literal["structure", "remix"] = "structure"
     product_id: int | None = None
     topic: str = Field(default="", max_length=160)
+    # Xoay mới: Bám sát (mặc định) | Cân bằng | Sáng tạo
+    style: Style = "close"
+    # Sửa vài chỗ: bản trước + chỉ số câu cần viết lại (các câu khác giữ nguyên)
+    prev: list[str] = Field(default_factory=list, max_length=20)
+    regen: list[int] = Field(default_factory=list, max_length=20)
 
     @model_validator(mode="after")
     def _need(self):
         if self.mode == "structure" and not self.product_id and not self.topic.strip():
             raise ValueError("Chọn sản phẩm hoặc nhập chủ đề để áp dụng cấu trúc")
         return self
+
+
+def _fixed(persona, content) -> tuple[str, ...]:
+    """Câu mở / câu kết cố định do máy thêm vào: không phải câu AI vừa viết lại."""
+    return (persona.opening or "", content.narration[-1] if content.narration else "")
+
+
+def ref_dna(session: Session, r: Reference, a: dict, llm) -> tuple[DNA, Engage, str]:
+    """ADN cuốn hút + điểm cuốn hút của bản gốc (AI rút một lần rồi lưu lại)."""
+    cached, sc = a.get("dna"), a.get("dna_score")
+    if (
+        isinstance(cached, dict)
+        and isinstance(sc, dict)
+        and (cached.get("_by") != "rules" or llm is None)
+    ):
+        try:
+            return (
+                DNA(**{k: v for k, v in cached.items() if k != "_by"}),
+                Engage(**sc),
+                cached.get("_by", "rules"),
+            )
+        except ValueError:
+            pass
+    dna = eng = None
+    by = "rules"
+    lines = [x for x in re.split(r"(?<=[.!?…])\s+|\n+", r.transcript) if x.strip()]
+    if llm is not None and r.transcript.strip():
+        try:
+            dna = extract_dna(llm, r.transcript, r.title)
+            eng = judge_engage(llm, lines)
+            by = llm.provider
+        except Exception as e:  # noqa: BLE001
+            log.warning("AI lỗi khi rút ADN cuốn hút: %s", e)
+            dna = eng = None
+    dna = dna or rules_dna(r.transcript, r.duration_s)
+    eng = eng or rules_engage(lines)
+    a["dna"] = {**dna.model_dump(), "_by": by}
+    a["dna_score"] = eng.model_dump()
+    r.analysis_json = json.dumps(a, ensure_ascii=False)
+    session.add(r)
+    session.commit()
+    return dna, eng, by
 
 
 def ref_core(session: Session, r: Reference, a: dict, llm) -> Core:
@@ -498,18 +596,35 @@ def apply_ref(
     product = owned_product(session, user, body.product_id) if body.product_id else None
     llm = ai_client(session, c, user)
     core = ref_core(session, r, a, llm)
+    dna, src_eng, _ = ref_dna(session, r, a, llm)
+    src_score = score(src_eng)
     struct_notes, angle = structure_brief(a, body.mode)
     if body.mode == "remix":
         # Xoay mới = CÙNG câu chuyện, lời mới: chủ đề cụ thể từ lõi, không phải chủ đề chung chung
         topic = body.topic.strip() or core.topic or a.get("topic") or r.title
-        notes = remix_notes(core, "remix") + "\n\n" + struct_notes
+        notes = (
+            mode_notes(core, dna, body.style, r.transcript)
+            + "\n\n"
+            + remix_notes(core, "remix")
+            + "\n\n"
+            + struct_notes
+        )
         angle = f"Kể lại đúng câu chuyện “{core.topic}”, mở bằng điểm tò mò: {core.hook}"
         target = core
     else:
         topic = body.topic.strip() or (a.get("topic") or r.title)
         subject = product.name if product else topic
-        notes = struct_notes + "\n\n" + remix_notes(core, "structure", subject)
+        notes = (
+            struct_notes
+            + "\n\n"
+            + remix_notes(core, "structure", subject)
+            + "\n\n"
+            + RULES.format(mech=dna.hook_mechanism, bland=", ".join(BLAND[:10]))
+        )
         target = Core(topic=subject, hook=core.hook)
+    regen = sorted({i for i in body.regen if 0 <= i < len(body.prev)}) if body.prev else []
+    if regen:
+        notes += "\n\n" + regen_notes(body.prev, regen)
     length = length_for(r.duration_s)
     persona = _persona(session, user)
     orig = Originality()
@@ -518,9 +633,12 @@ def apply_ref(
     fid: Fidelity | None = None
     judged = None
     retried = False
+    eng: Engage | None = None
+    eng_retried = False
+    eng_by = "rules"
     if llm is not None:
         feedback = ""
-        for _attempt in range(3):
+        for _attempt in range(4):
             try:
                 content = ai_main(
                     llm, persona, product, topic, notes + feedback, length, "auto", angle
@@ -555,6 +673,29 @@ def apply_ref(
                     + f"Viết lại, giữ đúng chủ đề “{target.topic}”."
                 )
                 continue
+            # Độ cuốn hút: không được nhạt hơn bản gốc quá 1 điểm, không câu sáo rỗng
+            lines = (
+                merge_locked(body.prev, content.narration, regen, _fixed(persona, content))
+                if regen
+                else content.narration
+            )
+            bland = bland_hits(lines)
+            try:
+                eng, eng_by = judge_engage(llm, lines), llm.provider
+            except Exception:  # noqa: BLE001
+                eng = None
+            weak = eng is not None and score(eng) < src_score - MARGIN
+            if (weak or bland) and not eng_retried:
+                eng_retried = True
+                feedback = (
+                    "\nBản trước CHƯA CUỐN HÚT"
+                    + (f" ({score(eng):g}/10, bản gốc {src_score:g}/10)" if eng else "")
+                    + (f": {eng.note}" if eng and eng.note else "")
+                    + (f". Bỏ câu sáo rỗng: {', '.join(bland)}" if bland else "")
+                    + f". Mở bằng cú móc kiểu {dna.hook_mechanism} trong 3 giây, câu ngắn, cụ thể, "
+                    "giữ mọi câu hỏi treo và kết bằng cú twist."
+                )
+                continue
             break
     if content is None:
         # Mẫu dự phòng chỉ dựng khung chung từ chủ đề / sản phẩm: ghi chú cấu trúc là chỉ dẫn
@@ -563,6 +704,10 @@ def apply_ref(
         content.note = (
             "Mẫu dự phòng – khung chung, chưa áp dụng đúng cấu trúc mẫu. "
             "Thêm khoá Gemini để AI viết theo cấu trúc"
+        )
+    if regen:  # câu đã khoá giữ y nguyên
+        content.narration = merge_locked(
+            body.prev, content.narration, regen, _fixed(persona, content)
         )
     # Lần cuối: bỏ câu nào vẫn trùng >= 8 từ với lời gốc
     content.narration, orig.dropped = drop_copied(content.narration, r.transcript)
@@ -581,9 +726,24 @@ def apply_ref(
             content.cta,
             content.hashtags,
         )
+    bland = bland_hits(content.narration)
+    if eng is None:
+        eng, eng_by = rules_engage(content.narration), "rules"
     out = content.out()
     return {
         **out,
+        "style": body.style,
+        "engagement": {
+            **eng.model_dump(),
+            "score": score(eng),
+            "source": src_score,
+            "ok": score(eng) >= src_score - MARGIN and not bland,
+            "bland": bland,
+            "retried": eng_retried,
+            "checked_by": eng_by,
+        },
+        "dna": dna.model_dump(),
+        "regen": regen,
         "ai_error": ai_error,
         "has_key": llm is not None,
         "mode": body.mode,
@@ -606,3 +766,62 @@ def cleanup_tmp(data_dir: str) -> None:
     folder = Path(data_dir) / "media" / "references"
     if folder.exists():
         shutil.rmtree(folder, ignore_errors=True)
+
+
+class FootageIn(BaseModel):
+    narration: list[str] = Field(min_length=1, max_length=14)
+    title: str = Field(default="", max_length=120)
+    caption: str = Field(default="", max_length=1000)
+    speed: float = Field(default=1.0, ge=0.5, le=2.0)
+
+
+WPS_VI = 3.2  # từ / giây khi đọc
+
+
+@router.post("/{ref_id}/footage-video", status_code=status.HTTP_201_CREATED)
+def footage_video(
+    ref_id: int,
+    body: FootageIn,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+    c: AppContext = Depends(ctx),
+) -> dict:
+    """Video mới từ cảnh quay CỦA CHÍNH BẠN: lời mới + giọng mới + phụ đề, cảnh quay cắt khung
+    9:16, zoom / lia chậm. Chỉ cho video bạn tải lên và xác nhận có quyền dùng."""
+    from reelaff.api.storyboard import CreateVideoIn, build_video, storyboard_out
+    from reelaff.storyboard.split import strip_links
+
+    r = owned_ref(session, user, ref_id)
+    asset = session.get(StockAsset, r.footage_asset_id) if r.footage_asset_id else None
+    if not r.own_footage or asset is None or asset.user_id != user.id:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Chỉ dùng lại được cảnh quay của video bạn tự tải lên và xác nhận có quyền sử dụng. "
+            "Video YouTube / của người khác chỉ dùng để học nội dung (bản quyền: lật, cắt khung "
+            "không làm thay đổi điều đó).",
+        )
+    lines = [strip_links(x).strip() for x in body.narration if x.strip()]
+    video, product = build_video(
+        session,
+        c,
+        user,
+        CreateVideoIn(
+            script="\n".join(lines),
+            title=(body.title or r.title or "Video từ cảnh quay của bạn")[:120],
+            caption=body.caption,
+            topic=(r.title or "")[:120],
+        ),
+    )
+    clip = float(asset.duration or r.duration_s or 0)
+    scenes = session.exec(
+        select(Scene).where(Scene.video_id == video.id).order_by(Scene.position)
+    ).all()
+    at = 0.0
+    for sc in scenes:
+        sc.background_id = asset.id
+        sc.acting_json = None
+        sc.footage_offset = round(at % clip, 2) if clip > 1 else 0.0
+        at += max(1.5, len(sc.narration.split()) / WPS_VI) * body.speed
+        session.add(sc)
+    session.commit()
+    return storyboard_out(session, video, product)
