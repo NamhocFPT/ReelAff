@@ -37,7 +37,7 @@ describe("Sidebar", () => {
       within(screen.getByRole("group", { name: group }))
         .getAllByRole("link")
         .map((a) => a.getAttribute("aria-label"));
-    expect(names("Tạo video")).toEqual(["Xưởng sản xuất", "Tạo video", "Lái tự động", "Ý tưởng", "Video mẫu"]);
+    expect(names("Tạo video")).toEqual(["Xưởng sản xuất", "Tạo video", "Lái tự động", "Xu hướng", "Ý tưởng", "Video mẫu"]);
     expect(names("Kho & đăng")).toEqual(["Kho video", "Hàng đợi đăng", "Báo cáo"]);
     expect(names("Tài nguyên")).toEqual(["Sản phẩm", "Nhân vật & chuỗi", "Kho tài nguyên", "Thư viện cảnh"]);
     expect(screen.getByRole("link", { name: "Tạo video mới" })).toHaveAttribute("href", "/create");

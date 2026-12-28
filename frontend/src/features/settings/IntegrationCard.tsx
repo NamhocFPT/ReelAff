@@ -69,6 +69,15 @@ export const PROVIDER_COPY: Record<
     help: "Tạo miễn phí ở aistudio.google.com/apikey (khoá mới bắt đầu bằng AQ., khoá cũ bắt đầu bằng AIza; khoá vừa tạo cần ~1 phút để kích hoạt). Gói miễn phí có giới hạn số lần gọi mỗi phút / mỗi ngày.",
     keyOnly: true,
   },
+  youtube: {
+    title: "YouTube Data API (xu hướng)",
+    subtitle: "Chỉ đọc video thịnh hành công khai ở Việt Nam để học và xoay mới nội dung. Không tải video.",
+    idLabel: "",
+    secretLabel: "API key",
+    helpUrl: "https://console.cloud.google.com/apis/library/youtube.googleapis.com",
+    help: "Google Cloud → chọn dự án → bật \"YouTube Data API v3\" → Credentials → Create credentials → API key (thường bắt đầu bằng AIza). Miễn phí 10.000 đơn vị/ngày: xem thịnh hành tốn 1, tìm theo từ khoá tốn 101.",
+    keyOnly: true,
+  },
 };
 
 /** Kiểm tra nhanh trên trình duyệt trước khi gửi (backend vẫn kiểm tra lại). */

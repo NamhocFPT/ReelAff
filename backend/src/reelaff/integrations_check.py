@@ -467,3 +467,45 @@ def check_gemini(llm) -> CheckResult:
             {"label": "Thời gian phản hồi", "value": f"{ms} ms"},
         ],
     )
+
+
+YT_KEY_HELP = (
+    "console.cloud.google.com → chọn dự án → APIs & Services → Library → bật "
+    '"YouTube Data API v3" → Credentials → Create credentials → API key.'
+)
+
+
+def check_youtube(http: httpx.Client, api_key: str) -> CheckResult:
+    """Lấy 1 video thịnh hành ở VN (tốn 1 đơn vị hạn mức)."""
+    from reelaff.trends.youtube import DAILY_QUOTA, YouTubeClient, YouTubeError
+
+    start = time.perf_counter()
+    try:
+        YouTubeClient(api_key, http).check()
+    except YouTubeError as e:
+        hint = {
+            "invalid_key": f"Kiểm tra lại khoá (thường bắt đầu bằng AIza). Tạo khoá: {YT_KEY_HELP}",
+            "api_disabled": "Mở console.cloud.google.com → APIs & Services → Library → "
+            "YouTube Data API v3 → Enable, đợi 1–2 phút rồi kiểm tra lại.",
+            "quota": "Đợi tới khi hạn mức reset, hoặc xin thêm hạn mức trong Google Cloud.",
+            "forbidden": "Trong Credentials, bỏ giới hạn ứng dụng của khoá hoặc cho phép "
+            "YouTube Data API v3.",
+        }.get(e.code, "Thử lại sau ít phút.")
+        ok = e.code == "quota"
+        return CheckResult(
+            ok, "warning" if ok else "error", str(e), hint, e.code, e.raw, _ms(start)
+        )
+    ms = _ms(start)
+    return CheckResult(
+        True,
+        "ok",
+        "Kết nối YouTube Data API thành công",
+        latency_ms=ms,
+        details=[
+            {
+                "label": "Hạn mức mặc định",
+                "value": f"{DAILY_QUOTA:,} đơn vị/ngày".replace(",", "."),
+            },
+            {"label": "Thời gian phản hồi", "value": f"{ms} ms"},
+        ],
+    )

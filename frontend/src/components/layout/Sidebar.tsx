@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, BookOpenCheck, Bot, CalendarClock, ChevronsLeft, ChevronsRight, CircleHelp, Clapperboard, Factory, FolderOpen, LayoutDashboard, LayoutTemplate, Lightbulb, Plus, Settings, ShoppingBag, Users, Wand2, X, type LucideIcon } from "lucide-react";
+import { BarChart3, BookOpenCheck, Bot, CalendarClock, ChevronsLeft, ChevronsRight, CircleHelp, Clapperboard, Factory, FolderOpen, LayoutDashboard, LayoutTemplate, Lightbulb, Plus, Settings, ShoppingBag, TrendingUp, Users, Wand2, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
@@ -28,6 +28,7 @@ export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
       { href: "/studio", label: "Xưởng sản xuất", icon: Factory },
       { href: "/create", label: "Tạo video", icon: Wand2 },
       { href: "/autopilot", label: "Lái tự động", icon: Bot },
+      { href: "/trends", label: "Xu hướng", icon: TrendingUp },
       { href: "/ideas", label: "Ý tưởng", icon: Lightbulb },
       { href: "/references", label: "Video mẫu", icon: BookOpenCheck },
     ],

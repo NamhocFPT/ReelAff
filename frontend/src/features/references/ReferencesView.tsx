@@ -299,10 +299,10 @@ function AnalysisPanel({ r }: { r: Reference }) {
 }
 
 /** Viết nội dung mới: áp dụng cấu trúc cho sản phẩm / chủ đề, hoặc xoay mới chủ đề gốc. */
-function ApplyPanel({ r }: { r: Reference }) {
+function ApplyPanel({ r, initialMode = "structure" }: { r: Reference; initialMode?: "structure" | "remix" }) {
   const products = useApi(api.products);
   const router = useRouter();
-  const [mode, setMode] = useState<"structure" | "remix">("structure");
+  const [mode, setMode] = useState<"structure" | "remix">(initialMode);
   const [productId, setProductId] = useState("");
   const [topic, setTopic] = useState("");
   const [busy, setBusy] = useState<"write" | "create" | null>(null);
@@ -448,9 +448,9 @@ function ApplyPanel({ r }: { r: Reference }) {
   );
 }
 
-export function ReferencesView() {
+export function ReferencesView({ initialId = null, initialMode = "structure" }: { initialId?: number | null; initialMode?: "structure" | "remix" } = {}) {
   const list = useApi(api.references);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(initialId);
   if (list.error) return <LoadError error={list.error} onRetry={list.reload} />;
   if (list.loading || !list.data) return <PageSkeleton cards={2} />;
   const refs = list.data;
@@ -505,7 +505,7 @@ export function ReferencesView() {
             <Card title={selected.title}>
               <AnalysisPanel r={selected} />
             </Card>
-            <ApplyPanel key={selected.id} r={selected} />
+            <ApplyPanel key={selected.id} r={selected} initialMode={selected.id === initialId ? initialMode : "structure"} />
           </>
         ) : (
           <Card>

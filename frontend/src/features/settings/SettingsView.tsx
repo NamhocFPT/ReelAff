@@ -354,7 +354,8 @@ function ConnSummary({ provider }: { provider: "facebook" | "shopee" }) {
 function initialTab(param: string | null, welcome: boolean): SettingsTab {
   if (isTab(param)) return param;
   if (welcome) return "connections";
-  return resolveSection(typeof window !== "undefined" ? window.location.hash : "")?.tab ?? "account";
+  // #mục được xử lý sau khi gắn trang (effect bên dưới) để HTML máy chủ và trình duyệt khớp nhau
+  return "account";
 }
 
 function SettingsBody() {
@@ -539,6 +540,10 @@ function SettingsBody() {
                 Không bắt buộc: có khoá Claude thì Vẹt lên ý tưởng, viết kịch bản, chia cảnh bằng AI. Phí tính theo token trên tài khoản Anthropic của bạn.
               </p>
               {card("anthropic")}
+            </Section>
+            <Section id="youtube">
+              <p className="mb-3 text-sm text-muted">Không bắt buộc: thêm khoá để trang Xu hướng lấy video YouTube đang hot ở Việt Nam (API chính thức, miễn phí trong hạn mức).</p>
+              {card("youtube")}
             </Section>
           </div>
 

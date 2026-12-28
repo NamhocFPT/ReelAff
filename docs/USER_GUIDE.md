@@ -111,6 +111,9 @@ Bộ hẹn giờ chạy cùng backend, kiểm tra mỗi 30 giây:
   cột) để Duyệt & xếp lịch, Trả lại, Bỏ lịch, Lưu trữ, Xoá cùng lúc. **Duyệt nhanh**: xem từng video, bấm
   **S** duyệt & xếp vào giờ vàng trống, **A** chỉ duyệt, **R** trả lại (ghi lý do), **E** mở trình chỉnh sửa,
   ←/→ chuyển video, Esc đóng.
+- **Xu hướng** (`/trends`): thêm khoá YouTube Data API (Cài đặt → Kết nối → YouTube, miễn phí 10.000 đơn vị/ngày).
+  Xem video thịnh hành ở VN hoặc tìm theo từ khoá, bấm **Phân tích** rồi **Xoay mới cho Vẹt** / **Cho sản phẩm**.
+  Mẫu đã phân tích được Lái tự động dùng làm chủ đề. Kết quả giữ 6 giờ để đỡ tốn hạn mức.
 
 - **Lái tự động** (`/autopilot`): đặt số video/ngày, tỉ lệ sản phẩm / nội dung tự do, giờ chạy.
   Bấm **Lập kế hoạch tuần** rồi **Chạy**. Mỗi ngày nó tự tạo video tới bước Chờ duyệt. Ở Tổng quan có thẻ

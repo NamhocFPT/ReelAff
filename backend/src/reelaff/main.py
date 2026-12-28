@@ -38,6 +38,7 @@ from reelaff.api import (
 from reelaff.api import autopilot as autopilot_api
 from reelaff.api import mcp as mcp_api
 from reelaff.api import studio as studio_api
+from reelaff.api import trends as trends_api
 from reelaff.api.deps import AppContext
 from reelaff.auto import process_auto_job, recover_runs
 from reelaff.bgtasks import TaskRunner, recover_tasks
@@ -308,6 +309,7 @@ def create_app(
         assets,
         mcp_api,
         studio_api,
+        trends_api,
     ):
         app.include_router(module.router)
     return app

@@ -20,6 +20,7 @@ from reelaff.integrations_check import (
     check_gemini,
     check_shopee,
     check_stock,
+    check_youtube,
 )
 from reelaff.models import Integration, IntegrationProvider, User, utcnow
 from reelaff.security import mask
@@ -33,6 +34,7 @@ KEY_ONLY = (
     IntegrationProvider.PIXABAY,
     IntegrationProvider.ANTHROPIC,
     IntegrationProvider.GEMINI,
+    IntegrationProvider.YOUTUBE,
 )
 
 
@@ -171,6 +173,8 @@ def run_check(
     if provider == IntegrationProvider.GEMINI:
         return check_gemini(c.gemini_factory(secret))
     http = c.http_factory()
+    if provider == IntegrationProvider.YOUTUBE:
+        return check_youtube(http, secret)
     if provider in KEY_ONLY:
         return check_stock(http, provider.value, secret)
     if provider == IntegrationProvider.SHOPEE:

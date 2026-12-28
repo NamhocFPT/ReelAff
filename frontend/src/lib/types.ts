@@ -22,7 +22,51 @@ export type CoreProvider = "facebook" | "shopee";
 export type StockProvider = "pexels" | "pixabay";
 /** Claude (Anthropic): khoá để Vẹt lên ý tưởng / viết kịch bản. */
 export type AiProvider = "anthropic" | "gemini";
-export type Provider = CoreProvider | StockProvider | AiProvider;
+/** Nguồn xu hướng qua API chính thức (chỉ đọc). */
+export type TrendProvider = "youtube";
+export type Provider = CoreProvider | StockProvider | AiProvider | TrendProvider;
+
+export interface TrendVideo {
+  video_id: string;
+  title: string;
+  channel: string;
+  published_at: string;
+  views: number;
+  likes: number;
+  comments: number;
+  duration_s: number;
+  views_per_hour: number;
+  thumb_url: string;
+  url: string;
+  is_short: boolean;
+}
+
+export interface TrendResult {
+  items: TrendVideo[];
+  cached: boolean;
+  fetched_at: string;
+  units_used: number;
+  units_today: number;
+  daily_quota: number;
+}
+
+export interface TrendOptions {
+  connected: boolean;
+  categories: { id: string; label: string }[];
+  units_today: number;
+  daily_quota: number;
+  cost: { popular: number; search: number };
+  cache_hours: number;
+}
+
+export interface TrendQuery {
+  mode: "popular" | "search";
+  q?: string;
+  category?: string;
+  days?: number;
+  shorts?: boolean;
+  refresh?: boolean;
+}
 
 export type CheckStatus = "ok" | "warning" | "error";
 

@@ -30,6 +30,7 @@ export const SECTIONS: SettingsSection[] = [
   { id: "claude-desktop", tab: "connections", title: "Claude Desktop (MCP)", keywords: "claude desktop mcp mã truy cập token tự động hoá điều khiển" },
   { id: "gemini", tab: "connections", title: "Gemini (Google AI Studio)", keywords: "gemini google ai studio khoá api miễn phí free" },
   { id: "anthropic", tab: "connections", title: "Claude (Anthropic)", keywords: "claude ai anthropic khoá api ý tưởng kịch bản" },
+  { id: "youtube", tab: "connections", title: "YouTube (xu hướng)", keywords: "youtube xu hướng trend thịnh hành data api khoá google cloud" },
   { id: "queue", tab: "publishing", title: "Hàng đợi đăng", keywords: "số reel mỗi ngày khoảng cách giờ tạm dừng lịch" },
   { id: "rules", tab: "publishing", title: "Quy tắc cứng", keywords: "luật bình luận đầu tiên duyệt giới hạn" },
   { id: "pexels", tab: "video", title: "Pexels", keywords: "cảnh nền video ảnh miễn phí stock" },

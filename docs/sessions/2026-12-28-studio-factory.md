@@ -21,3 +21,18 @@ giờ riêng; không có duyệt bằng phím; lỗi nằm rải từng trang; �
 (Duyệt & xếp lịch, Chỉ duyệt, Trả lại kèm lý do, Bỏ lịch, Lưu trữ, Xoá), tự làm mới khi có việc chạy.
 **Duyệt nhanh**: xem video + caption + bình luận đầu; S / A / R / E / ←→ / Esc. Video của Lái tự động
 vào đúng giờ của ô; video khác vào giờ vàng trống gần nhất, theo giới hạn/ngày. Người vẫn phải bấm duyệt.
+
+## B. Nguồn xu hướng (chỉ API chính thức)
+
+- **YouTube Data API v3**: khoá riêng trong Cài đặt → Kết nối → YouTube (mã hoá, kiểm tra 1 đơn vị trước khi lưu,
+  không bao giờ ghi khoá vào lỗi). Trang **Xu hướng** (`/trends`): thịnh hành VN theo danh mục
+  (`videos.list chart=mostPopular`, 1 đơn vị) và tìm theo từ khoá trong 1/3/7/30 ngày
+  (`search.list order=viewCount` + `videos.list`, 101 đơn vị), lọc video ≤ 60 giây, xếp theo lượt xem/giờ.
+  Kết quả giữ 6 giờ (`TrendCache`), thanh hạn mức đếm đơn vị đã tiêu theo ngày giờ Thái Bình Dương.
+- Mỗi video: **Phân tích** (luồng Video mẫu sẵn có, Gemini đọc link, chạy nền) → **Xoay mới cho Vẹt** /
+  **Cho sản phẩm** mở thẳng Video mẫu với chế độ tương ứng. Lái tự động vốn lấy các mẫu đã phân tích làm
+  chủ đề nội dung tự do, nên xu hướng đã phân tích tự vào kế hoạch tuần (bộ chống trùng lời vẫn chạy).
+- **Shopee đang bán chạy**: nối sẵn tới Sản phẩm với `sort=sales&top=1` (productOfferV2, cần tài khoản đã duyệt).
+- **Google Trends**: API chính thức vẫn là bản alpha, chỉ cấp cho người nộp đơn được duyệt → chưa làm.
+- **TikTok / Facebook / Instagram**: không có API xu hướng chính thức cho mục đích này → giữ đường dán lời thoại.
+- Sửa kèm: Cài đặt mở bằng `#mục` (vd. `/settings#youtube`) bị lệch HTML máy chủ/trình duyệt và hiện sai tab.

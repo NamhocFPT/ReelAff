@@ -26,7 +26,13 @@ const SORTS: { value: OfferSort; label: string }[] = [
 export function ProductsView() {
   const params = useSearchParams();
   const initialQ = params.get("q") ?? "";
-  const [query, setQuery] = useState({ keyword: initialQ, sort: "commission" as OfferSort, top: false, page: 1 });
+  const initialSort = params.get("sort");
+  const [query, setQuery] = useState({
+    keyword: initialQ,
+    sort: (["relevance", "sales", "commission", "price_asc", "price_desc"].includes(initialSort ?? "") ? initialSort : "commission") as OfferSort,
+    top: params.get("top") === "1",
+    page: 1,
+  });
   const [savingId, setSavingId] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 

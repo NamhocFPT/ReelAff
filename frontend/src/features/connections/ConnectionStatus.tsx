@@ -14,6 +14,7 @@ export const PROVIDER_NAME: Record<Provider, string> = {
   pixabay: "Pixabay",
   anthropic: "Claude (Anthropic)",
   gemini: "Gemini (Google AI Studio)",
+  youtube: "YouTube Data API",
 };
 
 const BADGE: Record<Health, { label: string; cls: string; Icon: typeof CheckCircle2; spin?: boolean }> = {

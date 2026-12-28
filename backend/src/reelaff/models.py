@@ -256,6 +256,7 @@ class IntegrationProvider(StrEnum):
     PIXABAY = "pixabay"
     ANTHROPIC = "anthropic"  # khoá Claude để Vẹt lên ý tưởng / viết kịch bản (chỉ cần API key)
     GEMINI = "gemini"  # khoá Gemini (Google AI Studio, có gói miễn phí) — chỉ cần API key
+    YOUTUBE = "youtube"  # YouTube Data API v3 (Google Cloud) — chỉ đọc video thịnh hành công khai
 
 
 class Integration(SQLModel, table=True):
@@ -548,6 +549,18 @@ class VideoVersion(SQLModel, table=True):
     label: str = ""
     snapshot_json: str = "[]"
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class TrendCache(SQLModel, table=True):
+    """Kết quả xu hướng đã lấy (giữ 6 giờ để tiết kiệm hạn mức) và số đơn vị hạn mức đã tiêu."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    source: str = Field(default="youtube", index=True)
+    key: str = Field(index=True)  # vd. popular:VN:26 | search:VN:7:1:<từ khoá>
+    payload_json: str = "[]"
+    units: int = 0
+    fetched_at: datetime = Field(default_factory=utcnow, index=True)
 
 
 class AiUsage(SQLModel, table=True):
