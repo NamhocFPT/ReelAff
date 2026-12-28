@@ -7,7 +7,8 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
 from sqlmodel import Session, select
 
-from reelaff.api.deps import current_user, get_session
+from reelaff.api.deps import AppContext, ai_client, ctx, current_user, get_session
+from reelaff.brand_dna import BrandDna
 from reelaff.ideas.persona import DEFAULT_PILLARS
 from reelaff.models import BrandKit, User, utcnow
 from reelaff.tts.engine import PRESET_VOICES
@@ -199,3 +200,160 @@ def save_channel(
     session.commit()
     session.refresh(kit)
     return channel_out(kit)
+
+
+# ------------------------------------------------------------------ Brand DNA (có phiên bản)
+
+MAX_DNA_VERSIONS = 30
+
+
+class DnaSaveIn(BaseModel):
+    dna: BrandDna
+    note: str = Field(default="", max_length=120)
+    source: str = Field(default="manual", pattern="^(manual|analysis)$")
+
+
+class DnaAnalyzeIn(BaseModel):
+    posts: str = Field(min_length=40, max_length=30000)
+
+
+def _dna_versions(session: Session, user: User) -> list:
+    from reelaff.models import BrandDnaVersion
+
+    return list(
+        session.exec(
+            select(BrandDnaVersion)
+            .where(BrandDnaVersion.user_id == user.id)
+            .order_by(BrandDnaVersion.id.desc())
+        ).all()
+    )
+
+
+def _dna_out(session: Session, user: User) -> dict:
+    from reelaff.brand_dna import describe_dna, parse_dna
+
+    kit = get_kit(session, user)
+    dna = parse_dna(kit.dna_json)
+    return {
+        "active": dna.model_dump() if dna else None,
+        "active_version_id": kit.dna_version_id,
+        "prompt_preview": describe_dna(dna),
+        "versions": [
+            {
+                "id": v.id,
+                "number": v.number,
+                "source": v.source,
+                "note": v.note,
+                "created_at": v.created_at,
+            }
+            for v in _dna_versions(session, user)
+        ],
+    }
+
+
+def _activate(session: Session, user: User, version) -> None:
+    kit = get_kit(session, user)
+    kit.dna_json = version.data_json
+    kit.dna_version_id = version.id
+    kit.updated_at = utcnow()
+    session.add(kit)
+
+
+@router.get("/dna")
+def read_dna(user: User = Depends(current_user), session: Session = Depends(get_session)):
+    return _dna_out(session, user)
+
+
+@router.put("/dna")
+def save_dna(
+    body: DnaSaveIn, user: User = Depends(current_user), session: Session = Depends(get_session)
+):
+    """Lưu thành phiên bản mới và bật luôn bản này."""
+    from reelaff.models import BrandDnaVersion
+
+    versions = _dna_versions(session, user)
+    data = body.dna.model_dump_json()
+    if versions and versions[0].data_json == data and get_kit(session, user).dna_json == data:
+        return _dna_out(session, user)
+    v = BrandDnaVersion(
+        user_id=user.id,
+        number=(versions[0].number + 1) if versions else 1,
+        source=body.source,
+        note=body.note.strip(),
+        data_json=data,
+    )
+    session.add(v)
+    session.flush()
+    _activate(session, user, v)
+    for old in versions[MAX_DNA_VERSIONS - 1 :]:
+        session.delete(old)
+    session.commit()
+    return _dna_out(session, user)
+
+
+@router.post("/dna/versions/{version_id}/activate")
+def activate_dna(
+    version_id: int, user: User = Depends(current_user), session: Session = Depends(get_session)
+):
+    from fastapi import HTTPException
+
+    from reelaff.models import BrandDnaVersion
+
+    v = session.get(BrandDnaVersion, version_id)
+    if v is None or v.user_id != user.id:
+        raise HTTPException(404, "Không tìm thấy phiên bản này")
+    _activate(session, user, v)
+    session.commit()
+    return _dna_out(session, user)
+
+
+@router.post("/dna/off")
+def dna_off(user: User = Depends(current_user), session: Session = Depends(get_session)):
+    """Tạm không dùng Brand DNA trong prompt (các phiên bản vẫn còn)."""
+    kit = get_kit(session, user)
+    kit.dna_json, kit.dna_version_id = None, None
+    session.add(kit)
+    session.commit()
+    return _dna_out(session, user)
+
+
+@router.post("/dna/analyze")
+def analyze_dna(
+    body: DnaAnalyzeIn,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+    c: AppContext = Depends(ctx),
+):
+    """Đọc các bài/caption CỦA BẠN (dán vào) -> Brand DNA NHÁP. Chưa lưu gì."""
+    from reelaff.ai.llm import AIError
+    from reelaff.brand_dna import BrandDna, heuristic_dna, split_posts
+    from reelaff.ledger import estimate
+
+    draft, stats = heuristic_dna(body.posts)
+    posts = split_posts(body.posts)
+    if not posts:
+        from fastapi import HTTPException
+
+        raise HTTPException(422, "Chưa đọc được bài nào. Dán mỗi bài cách nhau một dòng trống.")
+    llm = ai_client(session, c, user)
+    if llm is None:
+        return {"dna": draft.model_dump(), "stats": stats, "source": "rules", "estimate": None}
+    sample = "\n\n---\n\n".join(posts)[:12000]
+    est = estimate(llm.provider, len(sample) + 1500, 800)
+    system = (
+        "Bạn phân tích giọng văn của một Fanpage tiếng Việt từ các bài chính chủ của họ. "
+        "Rút ra Brand DNA: tone_words (≤8 tính từ), vocabulary (≤20 từ/cụm từ đặc trưng họ hay "
+        "dùng), banned (từ nên tránh: khẳng định tuyệt đối, hứa hẹn quá mức), hook_styles (≤6 "
+        "kiểu câu mở, mô tả ngắn + ví dụ), cta_styles (≤6 kiểu kêu gọi), emoji (none|light|heavy), "
+        "sentence_length (short|medium|long), notes (≤300 ký tự). Không chép nguyên câu dài, "
+        "không đưa link, không bịa điều không có trong bài."
+    )
+    try:
+        dna = llm.parse(system, f"Các bài:\n{sample}", BrandDna, effort="low")
+    except AIError:
+        return {"dna": draft.model_dump(), "stats": stats, "source": "rules", "estimate": None}
+    dna = BrandDna.model_validate(dna.model_dump())
+    # giữ kết quả đếm làm gợi ý khi AI để trống
+    if not dna.vocabulary:
+        dna.vocabulary = draft.vocabulary
+    return {"dna": dna.model_dump(), "stats": stats, "source": llm.provider, "estimate": est}

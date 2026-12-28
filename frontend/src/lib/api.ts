@@ -6,7 +6,7 @@ import type { ReviewNhanhProps } from "@video/templates/ReviewNhanh/schema";
 
 import { ApiError } from "./api-error";
 import { startTask } from "./tasks";
-import type { Acting, AiCommandResult, EditOp, EditorPresets, TimedWord, VariationResult, VideoVersionItem, AutopilotConfig, AutopilotData, AutopilotDigest, PlanItem, ActingCatalog, AiChoice, AiSettings, Aspect, AutoBatch, AutoInput, AutoRun, BatchInput, BrandKit, ChannelProfile, Character, CharacterInput, CharacterLibrary, CheckResponse, CheckResult, ContentLength, ContentSection, DashboardData, FreeformOptions, Idea, IdeasResult, IdeaStatus, Integration, MainContent, ManualProductInput, Offer, OfferPage, OfferSort, Onboarding, PostDraft, Product, Provider, QueueData, QueueItem, Reference, ReferenceApply, ReferenceLinkResult, ReportSummary, SaveResult, SceneEdit, ScriptsResult, Series, SeriesInput, SettingId, StockItem, StockProvider, Storyboard, User, Video, Workflow } from "./types";
+import type { Acting, BrandDna, BrandDnaState, DnaAnalysis, AiCommandResult, EditOp, EditorPresets, TimedWord, VariationResult, VideoVersionItem, AutopilotConfig, AutopilotData, AutopilotDigest, PlanItem, ActingCatalog, AiChoice, AiSettings, Aspect, AutoBatch, AutoInput, AutoRun, BatchInput, BrandKit, ChannelProfile, Character, CharacterInput, CharacterLibrary, CheckResponse, CheckResult, ContentLength, ContentSection, DashboardData, FreeformOptions, Idea, IdeasResult, IdeaStatus, Integration, MainContent, ManualProductInput, Offer, OfferPage, OfferSort, Onboarding, PostDraft, Product, Provider, QueueData, QueueItem, Reference, ReferenceApply, ReferenceLinkResult, ReportSummary, SaveResult, SceneEdit, ScriptsResult, Series, SeriesInput, SettingId, StockItem, StockProvider, Storyboard, User, Video, Workflow } from "./types";
 
 export { ApiError } from "./api-error";
 
@@ -353,6 +353,13 @@ export const api = {
   startBatch: (body: BatchInput) => request<AutoBatch>("POST", "/api/auto/batches", body),
   cancelBatch: (id: string) => request<AutoBatch>("POST", `/api/auto/batches/${id}/cancel`),
   approveBatch: (id: string, schedule: boolean) => request<AutoBatch>("POST", `/api/auto/batches/${id}/approve`, { schedule }),
+
+  // Brand DNA
+  brandDna: () => request<BrandDnaState>("GET", "/api/brand/dna"),
+  saveDna: (dna: BrandDna, note: string, source: "manual" | "analysis") => request<BrandDnaState>("PUT", "/api/brand/dna", { dna, note, source }),
+  activateDna: (id: number) => request<BrandDnaState>("POST", `/api/brand/dna/versions/${id}/activate`),
+  dnaOff: () => request<BrandDnaState>("POST", "/api/brand/dna/off"),
+  analyzeDna: (posts: string) => request<DnaAnalysis>("POST", "/api/brand/dna/analyze", { posts }),
 
   // Trình chỉnh sửa nâng cao
   editorPresets: () => request<EditorPresets>("GET", "/api/editor/presets"),

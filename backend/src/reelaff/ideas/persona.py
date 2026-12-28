@@ -22,6 +22,8 @@ class Persona:
     mascot_desc: str = "một chú vẹt hoạt hình"
     mascot_style: str = ""
     extra: dict = field(default_factory=dict)
+    # Brand DNA (đoạn mô tả sẵn để chèn vào prompt)
+    dna_text: str = ""
 
     def describe(self) -> str:
         """Đoạn mô tả kênh đưa vào prompt."""
@@ -40,6 +42,8 @@ class Persona:
             lines.append(f"Tính cách / cách nói của người dẫn: {self.mascot_style}")
         if self.avoid_words:
             lines.append(f"Từ KHÔNG được dùng: {', '.join(self.avoid_words)}")
+        if self.dna_text:
+            lines.append(self.dna_text)
         return "\n".join(lines)
 
 
@@ -53,14 +57,21 @@ def persona_of(kit) -> Persona:
         pillars = tuple(p for p in json.loads(kit.pillars_json or "[]") if str(p).strip())
     except (TypeError, ValueError):
         pillars = ()
+    from reelaff.brand_dna import describe_dna, parse_dna
+
+    dna = parse_dna(getattr(kit, "dna_json", None))
+    avoid = split_words(kit.avoid_words or "")
+    if dna is not None:
+        avoid = tuple(dict.fromkeys(avoid + tuple(dna.banned)))
     return Persona(
+        dna_text=describe_dna(dna),
         page_name=kit.page_name or "Vẹt Biết Hết",
         mascot_name=kit.mascot_name or "Vẹt",
         tone=kit.tone,
         audience=kit.audience,
         opening=kit.opening,
         closing=kit.closing,
-        avoid_words=split_words(kit.avoid_words or ""),
+        avoid_words=avoid,
         pillars=pillars or DEFAULT_PILLARS,
         target_seconds=kit.target_seconds or 18,
         default_voice=kit.default_voice or "",

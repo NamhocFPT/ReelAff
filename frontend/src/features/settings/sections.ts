@@ -10,7 +10,7 @@ export interface SettingsSection {
 
 export const TABS: { key: SettingsTab; label: string; hint: string }[] = [
   { key: "account", label: "Tài khoản", hint: "Tên hiển thị, mật khẩu" },
-  { key: "brand", label: "Kênh & thương hiệu", hint: "Hồ sơ kênh, linh vật, màu" },
+  { key: "brand", label: "Kênh & thương hiệu", hint: "Hồ sơ kênh, Brand DNA, linh vật" },
   { key: "connections", label: "Kết nối", hint: "Fanpage, Shopee, AI (Gemini / Claude)" },
   { key: "publishing", label: "Đăng bài", hint: "Số Reel/ngày, khoảng cách, luật" },
   { key: "video", label: "Video", hint: "Kho cảnh nền Pexels / Pixabay" },
@@ -21,6 +21,7 @@ export const SECTIONS: SettingsSection[] = [
   { id: "profile", tab: "account", title: "Hồ sơ", keywords: "tên hiển thị email tài khoản" },
   { id: "password", tab: "account", title: "Đổi mật khẩu", keywords: "mật khẩu password bảo mật đăng xuất" },
   { id: "channel", tab: "brand", title: "Hồ sơ kênh", keywords: "fanpage giọng văn câu mở đầu câu kết khán giả chủ đề từ cấm giọng đọc độ dài" },
+  { id: "brand-dna", tab: "brand", title: "Brand DNA", keywords: "brand dna giọng văn cá tính phân tích bài từ cấm emoji câu mở kêu gọi palette phiên bản" },
   { id: "brand-kit", tab: "brand", title: "Bộ nhận diện", keywords: "linh vật vẹt màu chính màu phụ logo" },
   { id: "facebook", tab: "connections", title: "Fanpage Facebook", keywords: "facebook page token graph api reels đăng" },
   { id: "shopee", tab: "connections", title: "Shopee Affiliate", keywords: "shopee app id secret link tiếp thị hoa hồng sub id" },

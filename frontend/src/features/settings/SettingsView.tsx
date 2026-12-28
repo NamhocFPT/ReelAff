@@ -23,6 +23,7 @@ import { useApi } from "@/lib/useApi";
 
 import { DirtyProvider, UnsavedBadge, useDirty, useDirtyMap } from "./dirty";
 import { AiProviderCard } from "./AiProviderCard";
+import { BrandDnaCard } from "./BrandDnaCard";
 import { IntegrationCard } from "./IntegrationCard";
 import { isTab, resolveSection, searchSections, settingsHref, TABS, type SettingsTab } from "./sections";
 
@@ -502,6 +503,9 @@ function SettingsBody() {
           <div {...panel("brand")}>
             <Section id="channel">
               <ChannelProfileCard />
+            </Section>
+            <Section id="brand-dna">
+              <BrandDnaCard />
             </Section>
             <Section id="brand-kit">
               <BrandKitCard />

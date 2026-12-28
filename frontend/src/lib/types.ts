@@ -893,3 +893,28 @@ export interface VariationResult {
   options: { narration?: string; caption?: string; acting?: Acting; transition?: Transition }[];
   estimate: AiEstimate;
 }
+
+// Brand DNA
+export interface BrandDna {
+  tone_words: string[];
+  vocabulary: string[];
+  banned: string[];
+  hook_styles: string[];
+  cta_styles: string[];
+  emoji: "none" | "light" | "heavy";
+  sentence_length: "short" | "medium" | "long";
+  palette: string[];
+  notes: string;
+}
+export interface BrandDnaState {
+  active: BrandDna | null;
+  active_version_id: number | null;
+  prompt_preview: string;
+  versions: { id: number; number: number; source: "manual" | "analysis"; note: string; created_at: string }[];
+}
+export interface DnaAnalysis {
+  dna: BrandDna;
+  stats: { posts: number; sentences: number; avg_words_per_sentence: number; emoji_per_post: number; top_hashtags: string[] };
+  source: string;
+  estimate: AiEstimate | null;
+}

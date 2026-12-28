@@ -379,7 +379,7 @@ def ai_command(
     system = (
         f"Bạn là biên tập viên video ngắn của Fanpage “{persona.page_name}”, "
         f"người dẫn tên đúng là “{persona.mascot_name}” (không đổi tên). "
-        f"Giọng văn: {persona.tone}. "
+        f"Giọng văn: {persona.tone}. {persona.dna_text}\n"
         "Sửa phân cảnh theo yêu cầu, chỉ trả về những cảnh cần đổi. "
         "Trung thực: không bịa tính năng, "
         "không hứa hẹn, không chèn link. Lời đọc mỗi cảnh ngắn gọn (tối đa ~25 từ). "
@@ -470,7 +470,7 @@ def variations(
     persona = persona_of(get_kit(session, user))
     system = (
         f"Viết lại lời đọc + chữ trên màn hình cho một cảnh video ngắn của “{persona.page_name}”, "
-        f"người dẫn tên “{persona.mascot_name}”. Giọng văn: {persona.tone}. "
+        f"người dẫn tên “{persona.mascot_name}”. Giọng văn: {persona.tone}. {persona.dna_text}\n"
         "Trung thực, không link, "
         "mỗi phương án khác hẳn nhau về cách mở câu. Lời đọc ≤ 25 từ, chữ trên màn hình ≤ 8 từ."
     )

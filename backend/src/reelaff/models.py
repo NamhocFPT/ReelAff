@@ -337,7 +337,22 @@ class BrandKit(SQLModel, table=True):
     queue_paused: bool = False
     # Nhà cung cấp AI mặc định: auto (Gemini nếu có khoá, không thì Claude) | gemini | claude
     ai_provider: str = "auto"
+    # Brand DNA đang dùng (bản sao của BrandDnaVersion đang bật), đưa vào mọi prompt AI
+    dna_json: str | None = None
+    dna_version_id: int | None = None
     updated_at: datetime = Field(default_factory=utcnow)
+
+
+class BrandDnaVersion(SQLModel, table=True):
+    """Mỗi lần lưu Brand DNA là một phiên bản; có thể bật lại bản cũ."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    number: int = 1
+    source: str = "manual"  # manual | analysis
+    note: str = ""
+    data_json: str
+    created_at: datetime = Field(default_factory=utcnow)
 
 
 class StockAsset(SQLModel, table=True):

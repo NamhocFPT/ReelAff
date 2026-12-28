@@ -82,7 +82,7 @@ export function BrandKitCard() {
       {!loaded ? (
         <Skeleton className="h-48" />
       ) : (
-        <form onSubmit={onSubmit} className="grid gap-6 md:grid-cols-[180px_1fr]" aria-busy={!loaded}>
+        <form onSubmit={onSubmit} className="grid gap-6 lg:grid-cols-[180px_minmax(0,1fr)] [&>*]:min-w-0" aria-busy={!loaded}>
           <div
             className="grid place-items-center rounded-2xl bg-surface-2 p-4"
             data-testid="mascot-preview"
