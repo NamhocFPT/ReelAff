@@ -15,6 +15,7 @@ import { useApi } from "@/lib/useApi";
 import { VideoStepper } from "@/features/workflow/VideoStepper";
 
 import { FreeVideoSettings } from "./FreeVideoSettings";
+import { TikTokExport } from "./TikTokExport";
 import { PostDraftCard } from "./PostDraftCard";
 import { SceneCard, type SceneActions } from "./SceneCard";
 
@@ -221,6 +222,7 @@ export function StoryboardView({ videoId, pollMs = POLL_MS }: { videoId: number;
               <Download size={16} /> Tải video xuống
             </a>
           )}
+          {video.download_url && video.status !== "rendering" && <TikTokExport videoId={video.id} />}
           {["pending_review", "approved", "scheduled"].includes(video.status) && (
             <Link href={`/queue?video=${video.id}`} className="inline-flex items-center gap-2 rounded-full bg-surface-2 px-4 py-2 text-sm text-amber hover:brightness-125">
               <Sparkles size={16} /> {video.status === "pending_review" ? "Duyệt video" : video.status === "approved" ? "Lên lịch đăng" : "Xem hàng đợi đăng"}

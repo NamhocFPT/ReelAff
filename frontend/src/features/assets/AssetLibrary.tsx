@@ -8,6 +8,7 @@ import { CardActions, CardGrid, cardBtn, cardBtnPrimary, cardIconBtn } from "@/c
 import { Skeleton } from "@/components/ui/Feedback";
 import { LoadError } from "@/components/ui/PageState";
 import { useToast } from "@/components/ui/Toast";
+import { ImageGenCard } from "@/features/aiimage/ImageGenCard";
 import { CharacterPreview } from "@/features/characters/CharacterStudio";
 import { api } from "@/lib/api";
 import type { AssetItem, AssetKind, AssetLibraryData, CharacterInput } from "@/lib/types";
@@ -217,6 +218,7 @@ export function AssetLibrary() {
 
   return (
     <div className="space-y-5">
+      <ImageGenCard onCreated={() => void state.reload()} />
       <Card>
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
           <label className="relative block">

@@ -41,6 +41,36 @@ export interface TrendVideo {
   is_short: boolean;
 }
 
+export type ImageKind = "background" | "cover" | "character";
+
+export interface ImageGenOptions {
+  connected: boolean;
+  kinds: { id: ImageKind; label: string; aspect: string }[];
+  model: string;
+  vnd_per_image: number;
+  budget: { spent_vnd: number; cap_vnd: number; hard_stop: boolean; over: boolean; warning: boolean };
+}
+
+export interface ImageGenResult {
+  asset: { id: number; kind: ImageKind; title: string; url: string; width: number; height: number };
+  vnd: number;
+  budget: ImageGenOptions["budget"];
+}
+
+export interface TikTokPack {
+  video_id: number;
+  title: string;
+  download_url: string;
+  file_name: string;
+  caption: string;
+  hashtags: string[];
+  affiliate: boolean;
+  ai_images: boolean;
+  ai_label: boolean;
+  checklist: string[];
+  note: string;
+}
+
 export interface TrendResult {
   items: TrendVideo[];
   cached: boolean;

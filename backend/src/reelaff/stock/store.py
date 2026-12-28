@@ -12,7 +12,7 @@ from reelaff.stock.providers import StockError, StockItem
 
 MAX_VIDEO_BYTES = 25 * 1024 * 1024  # video nền nhỏ (540–720p) thường 2–10 MB
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
-SAFE_NAME = re.compile(r"^(pexels|pixabay)-[a-z0-9]+-[a-f0-9]{8}\.(mp4|jpg|png|webp)$")
+SAFE_NAME = re.compile(r"^(pexels|pixabay|gemini)-[a-z0-9]+-[a-f0-9]{8}\.(mp4|jpg|png|webp)$")
 ALLOWED_HOSTS = (
     "pexels.com",
     "pixabay.com",
@@ -109,6 +109,8 @@ def download(
 
 
 def credit_line(asset: StockAsset) -> str:
+    if asset.provider == "gemini":
+        return "Ảnh AI · Gemini"
     source = "Pexels" if asset.provider == "pexels" else "Pixabay"
     who = f"{asset.author} / " if asset.author else ""
     return f"{who}{source}"

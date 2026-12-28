@@ -85,6 +85,16 @@
 - [x] 2026-12-25 Hoạt cảnh: nhân vật diễn theo lời nói (26 hành động, 15 bối cảnh, 20 đạo cụ tự vẽ, hiệu ứng, máy quay); AI + luật từ khoá chọn khi chia cảnh, chống lặp; chọn ở Phân cảnh / trình chỉnh sửa / Thư viện cảnh.
 - [ ] Sau này: ảnh nền minh hoạ do AI vẽ cho từng cảnh (chưa làm).
 
+## Xưởng sản xuất, xu hướng, AI đa dạng nội dung (2026-12-28)
+
+- [x] Xưởng sản xuất (`/studio`): bảng 6 cột, thao tác hàng loạt, Duyệt nhanh bằng phím (S/A/R/E).
+- [x] Xu hướng YouTube Data API v3 (thịnh hành VN, tìm theo từ khoá, Shorts, nhớ 6 giờ, đồng hồ hạn mức).
+- [x] Tạo ảnh AI Gemini (cảnh nền / nhân vật / ảnh bìa), chặn sản phẩm–thương hiệu–người thật, ghi sổ chi phí.
+- [x] Gói "Xuất cho TikTok" (video, caption bỏ link, ≤5 hashtag, nhắc nhãn AI / tiết lộ quảng cáo). Không tự đăng.
+- [ ] Veo (tuỳ chọn, trả phí): đoạn mở đầu 3–5 giây, ước tính 0,05–0,12 USD/giây, chỉ cảnh không có sản phẩm.
+- [ ] Google Trends API: chờ hết alpha (hiện chỉ cấp cho người nộp đơn được duyệt).
+- [ ] Không làm: giọng đọc trả phí, nhạc AI, người ảo — Vẹt + VieNeu đã là nét riêng của kênh.
+
 ## Studio tự động (yêu cầu 2026-12-28, học từ OpenCreative — ADR 0002)
 
 - [x] Lái tự động: kế hoạch tuần, tự tạo video tới Chờ duyệt, xếp lịch sau khi duyệt, thẻ "Hôm nay cần duyệt" (c60b746)

@@ -36,3 +36,16 @@ vào đúng giờ của ô; video khác vào giờ vàng trống gần nhất, t
 - **Google Trends**: API chính thức vẫn là bản alpha, chỉ cấp cho người nộp đơn được duyệt → chưa làm.
 - **TikTok / Facebook / Instagram**: không có API xu hướng chính thức cho mục đích này → giữ đường dán lời thoại.
 - Sửa kèm: Cài đặt mở bằng `#mục` (vd. `/settings#youtube`) bị lệch HTML máy chủ/trình duyệt và hiện sai tab.
+
+## C. Thêm AI để đa dạng nội dung
+
+- **Tạo ảnh Gemini** (`gemini-3.1-flash-image`, ~0,067 USD ≈ 1.750đ/ảnh 1K theo các bảng giá tổng hợp 12/2026 —
+  chưa đọc được trang giá chính thức, cần đối chiếu): cảnh nền 9:16, ảnh bìa 9:16, nhân vật 1:1. Lời nhắc do máy
+  chủ dựng (phong cách phẳng + màu Brand), chặn từ khoá sản phẩm/thương hiệu/người thật trước khi gọi AI. Ảnh lưu
+  như cảnh nền (`StockAsset provider=gemini`, ghi công "Ảnh AI · Gemini") nên dùng lại được cho mọi cảnh. Mỗi ảnh
+  ghi `AiUsage`; ngân sách cứng chặn trước khi gọi. Gói miễn phí / chưa bật billing → báo rõ (402), không tính tiền.
+- **Xuất cho TikTok**: `GET /api/videos/{id}/tiktok` → link tải, caption bỏ URL, ≤ 5 hashtag (tag kênh + chủ đề),
+  danh sách nhắc bật nhãn "Nội dung do AI tạo" (+ "Tiết lộ nội dung" với video sản phẩm). Không đăng tự động.
+- ROADMAP: Veo mở đầu 3–5 giây (tuỳ chọn trả phí); không làm giọng trả phí / nhạc AI / người ảo.
+- Sửa kèm: Kho tài nguyên hiện "pending_review" thô thay vì "Chờ duyệt".
+- Chưa thử thật: chưa có khoá YouTube và dự án Gemini có billing trên máy này → chỉ test giả lập.

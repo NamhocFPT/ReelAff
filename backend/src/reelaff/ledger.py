@@ -99,6 +99,7 @@ FEATURE_LABELS: list[tuple[str, str]] = [
     ("/api/scenes", "Trình chỉnh sửa"),
     ("/api/brand/dna", "Brand DNA"),
     ("/api/characters/generate", "Tạo nhân vật"),
+    ("/api/images", "Tạo ảnh AI"),
     ("/api/auto", "Tự động tạo video"),
     ("/api/autopilot", "Lái tự động"),
     ("background", "Chạy nền (Lái tự động, lịch)"),

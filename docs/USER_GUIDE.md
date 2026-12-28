@@ -114,6 +114,11 @@ Bộ hẹn giờ chạy cùng backend, kiểm tra mỗi 30 giây:
 - **Xu hướng** (`/trends`): thêm khoá YouTube Data API (Cài đặt → Kết nối → YouTube, miễn phí 10.000 đơn vị/ngày).
   Xem video thịnh hành ở VN hoặc tìm theo từ khoá, bấm **Phân tích** rồi **Xoay mới cho Vẹt** / **Cho sản phẩm**.
   Mẫu đã phân tích được Lái tự động dùng làm chủ đề. Kết quả giữ 6 giờ để đỡ tốn hạn mức.
+- **Tạo ảnh AI** (Kho tài nguyên): Gemini vẽ cảnh nền, nhân vật hoặc ảnh bìa theo màu kênh, khoảng 1.750đ/ảnh,
+  ghi vào Sổ chi phí AI và dừng khi vượt ngân sách (nếu bật). Không vẽ sản phẩm/logo/người thật. Cần bật thanh toán
+  cho dự án Google của khoá Gemini (tạo ảnh không có gói miễn phí). Ảnh nằm trong "Cảnh nền" để dùng cho cảnh.
+- **Xuất cho TikTok** (trang Phân cảnh, khi video đã dựng): tải video 9:16, chép caption đã bỏ link và gom hashtag,
+  làm theo danh sách: bật "Nội dung do AI tạo" (và "Tiết lộ nội dung" với video sản phẩm). ReelAff không tự đăng TikTok.
 
 - **Lái tự động** (`/autopilot`): đặt số video/ngày, tỉ lệ sản phẩm / nội dung tự do, giờ chạy.
   Bấm **Lập kế hoạch tuần** rồi **Chạy**. Mỗi ngày nó tự tạo video tới bước Chờ duyệt. Ở Tổng quan có thẻ

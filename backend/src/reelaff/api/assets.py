@@ -53,6 +53,7 @@ STATUS_LABEL = {
     "draft": "Nháp",
     "rendering": "Đang dựng",
     "ready": "Chờ duyệt",
+    "pending_review": "Chờ duyệt",
     "approved": "Đã duyệt",
     "scheduled": "Đã lên lịch",
     "published": "Đã đăng",
