@@ -27,6 +27,7 @@ export const SECTIONS: SettingsSection[] = [
   { id: "shopee", tab: "connections", title: "Shopee Affiliate", keywords: "shopee app id secret link tiếp thị hoa hồng sub id" },
   { id: "ai-provider", tab: "connections", title: "AI viết nội dung", keywords: "ai nhà cung cấp gemini claude tự động ý tưởng kịch bản mặc định" },
   { id: "ai-cost", tab: "connections", title: "Chi phí AI", keywords: "chi phí ai ngân sách tiền token sổ budget giới hạn tháng" },
+  { id: "claude-desktop", tab: "connections", title: "Claude Desktop (MCP)", keywords: "claude desktop mcp mã truy cập token tự động hoá điều khiển" },
   { id: "gemini", tab: "connections", title: "Gemini (Google AI Studio)", keywords: "gemini google ai studio khoá api miễn phí free" },
   { id: "anthropic", tab: "connections", title: "Claude (Anthropic)", keywords: "claude ai anthropic khoá api ý tưởng kịch bản" },
   { id: "queue", tab: "publishing", title: "Hàng đợi đăng", keywords: "số reel mỗi ngày khoảng cách giờ tạm dừng lịch" },

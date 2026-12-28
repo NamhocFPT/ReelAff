@@ -26,6 +26,7 @@ import { AiProviderCard } from "./AiProviderCard";
 import { BrandDnaCard } from "./BrandDnaCard";
 import { IntegrationCard } from "./IntegrationCard";
 import { AiCostCard } from "./AiCostCard";
+import { McpCard } from "./McpCard";
 import { isTab, resolveSection, searchSections, settingsHref, TABS, type SettingsTab } from "./sections";
 
 const RULES = [
@@ -458,10 +459,10 @@ function SettingsBody() {
       {params.get("welcome") && <Notice kind="success">Tạo tài khoản thành công! Bước tiếp theo: gắn Fanpage (bắt buộc để tự đăng) và Shopee Affiliate bên dưới.</Notice>}
       <Readiness data={onboarding.data} onPick={pickSection} />
 
-      <div className="grid gap-6 md:grid-cols-[220px_1fr]">
-        <aside className="min-w-0 space-y-3 md:sticky md:top-[88px] md:self-start">
+      <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
+        <aside className="min-w-0 space-y-3 lg:sticky lg:top-[88px] lg:self-start">
           <SettingsSearch onPick={pickSection} />
-          <div role="tablist" aria-label="Nhóm cài đặt" aria-orientation="vertical" data-allow-hscroll className="flex gap-1 overflow-x-auto pb-1 md:flex-col md:overflow-visible">
+          <div role="tablist" aria-label="Nhóm cài đặt" aria-orientation="vertical" data-allow-hscroll className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
             {TABS.map((t) => (
               <button
                 key={t.key}
@@ -471,13 +472,13 @@ function SettingsBody() {
                 aria-selected={tab === t.key}
                 aria-controls={`panel-${t.key}`}
                 onClick={() => goTo(t.key)}
-                className={`flex shrink-0 items-center justify-between gap-2 rounded-2xl px-4 py-2.5 text-left text-sm transition md:w-full ${
+                className={`flex shrink-0 items-center justify-between gap-2 rounded-2xl px-4 py-2.5 text-left text-sm transition lg:w-full ${
                   tab === t.key ? "bg-primary font-semibold text-on-accent" : "text-muted hover:bg-surface hover:text-text"
                 }`}
               >
                 <span>
                   {t.label}
-                  <span className={`hidden text-xs font-normal md:block ${tab === t.key ? "text-on-accent/90" : "text-muted"}`}>{t.hint}</span>
+                  <span className={`hidden text-xs font-normal lg:block ${tab === t.key ? "text-on-accent/90" : "text-muted"}`}>{t.hint}</span>
                 </span>
                 {dirtyTabs.has(t.key) && (
                   <span className="size-2 shrink-0 rounded-full bg-amber" title="Có thay đổi chưa lưu">
@@ -525,6 +526,9 @@ function SettingsBody() {
             </Section>
             <Section id="ai-cost">
               <AiCostCard />
+            </Section>
+            <Section id="claude-desktop">
+              <McpCard />
             </Section>
             <Section id="gemini">
               <p className="mb-3 text-sm text-muted">Không bắt buộc, có gói miễn phí: dán khoá từ Google AI Studio để AI tự lên ý tưởng và tự động tạo video.</p>

@@ -10,7 +10,7 @@ from sqlmodel import Session, select
 
 from reelaff.config import Settings
 from reelaff.integrations_check import explain_shopee
-from reelaff.models import AuthSession, Integration, IntegrationProvider, User
+from reelaff.models import AuthSession, Integration, IntegrationProvider, User, utcnow
 from reelaff.products.shopee import ShopeeApiError
 from reelaff.security import LoginRateLimiter, SecretBox, token_digest
 
@@ -70,7 +70,40 @@ def current_user(request: Request, session: Session = Depends(get_session)) -> U
             "Phiên đăng nhập đã hết hạn",
             headers={"Set-Cookie": f"{SESSION_COOKIE}=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax"},
         )
+    auth = request.headers.get("authorization", "")
+    if auth.lower().startswith("bearer "):
+        return _token_user(request, session, auth[7:].strip())
     raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Bạn cần đăng nhập")
+
+
+def _token_user(request: Request, session: Session, token: str) -> User:
+    """Mã truy cập Claude Desktop: chỉ từ máy này (127.0.0.1) và chỉ các API trong danh sách."""
+    from reelaff.mcp_access import LOOPBACK, token_allowed
+    from reelaff.models import ApiToken
+
+    host = request.client.host if request.client else ""
+    if host not in LOOPBACK:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Mã truy cập chỉ dùng được trên chính máy này"
+        )
+    row = session.exec(select(ApiToken).where(ApiToken.token_hash == token_digest(token))).first()
+    if row is None or row.revoked_at is not None:
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED, "Mã truy cập không đúng hoặc đã bị thu hồi"
+        )
+    if not token_allowed(request.method, request.url.path):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Claude Desktop chỉ được xem và tạo video tới bước Duyệt; "
+            "duyệt, lên lịch, đăng và xoá phải làm trong ReelAff.",
+        )
+    user = session.get(User, row.user_id)
+    if user is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Mã truy cập không còn hiệu lực")
+    row.last_used_at = utcnow()
+    session.add(row)
+    session.commit()
+    return user
 
 
 @dataclass

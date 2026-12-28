@@ -36,6 +36,7 @@ from reelaff.api import (
     writer,
 )
 from reelaff.api import autopilot as autopilot_api
+from reelaff.api import mcp as mcp_api
 from reelaff.api.deps import AppContext
 from reelaff.auto import process_auto_job, recover_runs
 from reelaff.bgtasks import TaskRunner, recover_tasks
@@ -304,6 +305,7 @@ def create_app(
         editor_pro,
         ai_usage,
         assets,
+        mcp_api,
     ):
         app.include_router(module.router)
     return app

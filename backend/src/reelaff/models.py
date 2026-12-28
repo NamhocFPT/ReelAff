@@ -591,3 +591,17 @@ class AssetMeta(SQLModel, table=True):
     use_count: int = 0
     last_used_at: datetime | None = None
     updated_at: datetime = Field(default_factory=utcnow)
+
+
+class ApiToken(SQLModel, table=True):
+    """Mã truy cập cho Claude Desktop (MCP cục bộ). Chỉ lưu bản băm; chỉ dùng từ chính máy này
+    và chỉ cho các thao tác an toàn (xem, tạo video tới bước Duyệt) — không duyệt, không đăng."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    name: str = "Claude Desktop"
+    token_hash: str = Field(index=True)
+    prefix: str = ""  # vài ký tự đầu để nhận ra mã
+    created_at: datetime = Field(default_factory=utcnow)
+    last_used_at: datetime | None = None
+    revoked_at: datetime | None = None

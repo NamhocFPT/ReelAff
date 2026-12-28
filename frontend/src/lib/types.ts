@@ -665,6 +665,22 @@ export interface AssetLibraryData {
   tags: { tag: string; count: number }[];
 }
 
+export interface McpToken {
+  id: number;
+  name: string;
+  prefix: string;
+  created_at: string;
+  last_used_at: string | null;
+}
+
+export interface McpState {
+  tokens: McpToken[];
+  server: { command: string; args: string[]; url: string };
+  tools: string[];
+  blocked: string;
+  created?: McpToken & { token: string };
+}
+
 export interface AiUsageBucket {
   key: string;
   label: string;

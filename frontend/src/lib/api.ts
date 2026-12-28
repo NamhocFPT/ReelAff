@@ -6,7 +6,7 @@ import type { ReviewNhanhProps } from "@video/templates/ReviewNhanh/schema";
 
 import { ApiError } from "./api-error";
 import { startTask } from "./tasks";
-import type { AssetLibraryData, AiUsage, Acting, BrandDna, BrandDnaState, DnaAnalysis, AiCommandResult, EditOp, EditorPresets, TimedWord, VariationResult, VideoVersionItem, AutopilotConfig, AutopilotData, AutopilotDigest, PlanItem, ActingCatalog, AiChoice, AiSettings, Aspect, AutoBatch, AutoInput, AutoRun, BatchInput, BrandKit, ChannelProfile, Character, CharacterInput, CharacterLibrary, CheckResponse, CheckResult, ContentLength, ContentSection, DashboardData, FreeformOptions, Idea, IdeasResult, IdeaStatus, Integration, MainContent, ManualProductInput, Offer, OfferPage, OfferSort, Onboarding, PostDraft, Product, Provider, QueueData, QueueItem, Reference, ReferenceApply, ReferenceLinkResult, ReportSummary, SaveResult, SceneEdit, ScriptsResult, Series, SeriesInput, SettingId, StockItem, StockProvider, Storyboard, User, Video, Workflow } from "./types";
+import type { McpState, AssetLibraryData, AiUsage, Acting, BrandDna, BrandDnaState, DnaAnalysis, AiCommandResult, EditOp, EditorPresets, TimedWord, VariationResult, VideoVersionItem, AutopilotConfig, AutopilotData, AutopilotDigest, PlanItem, ActingCatalog, AiChoice, AiSettings, Aspect, AutoBatch, AutoInput, AutoRun, BatchInput, BrandKit, ChannelProfile, Character, CharacterInput, CharacterLibrary, CheckResponse, CheckResult, ContentLength, ContentSection, DashboardData, FreeformOptions, Idea, IdeasResult, IdeaStatus, Integration, MainContent, ManualProductInput, Offer, OfferPage, OfferSort, Onboarding, PostDraft, Product, Provider, QueueData, QueueItem, Reference, ReferenceApply, ReferenceLinkResult, ReportSummary, SaveResult, SceneEdit, ScriptsResult, Series, SeriesInput, SettingId, StockItem, StockProvider, Storyboard, User, Video, Workflow } from "./types";
 
 export { ApiError } from "./api-error";
 
@@ -361,6 +361,9 @@ export const api = {
     request<{ tags: string[]; favorite: boolean }>("PUT", `/api/assets/${kind}/${encodeURIComponent(ref)}`, b),
   useStockAsset: (assetId: number, sceneId: number) => request<{ ok: boolean }>("POST", `/api/assets/stock/${assetId}/use`, { scene_id: sceneId }),
   useMusicAsset: (sourceVideoId: number, videoId: number) => request<{ ok: boolean }>("POST", `/api/assets/music/${sourceVideoId}/use`, { video_id: videoId }),
+  mcpState: () => request<McpState>("GET", "/api/claude-desktop"),
+  createMcpToken: (name: string) => request<McpState>("POST", "/api/claude-desktop/tokens", { name }),
+  revokeMcpToken: (id: number) => request<McpState>("DELETE", `/api/claude-desktop/tokens/${id}`),
   aiUsage: () => request<AiUsage>("GET", "/api/ai/usage"),
   saveAiBudget: (b: { monthly_vnd: number; warn_percent: number; hard_stop: boolean }) => request<AiUsage>("PUT", "/api/ai/budget", b),
 
