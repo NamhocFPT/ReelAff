@@ -5,6 +5,7 @@ import json
 import re
 import shutil
 import unicodedata
+from dataclasses import replace as dc_replace
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -52,6 +53,7 @@ from reelaff.models import (
 )
 from reelaff.products.images import image_url, images_of
 from reelaff.storyboard import acting as acting_mod
+from reelaff.storyboard.host_names import find_other, swap_name
 from reelaff.storyboard.pipeline import (
     ASSEMBLE_JOB,
     BUSY,
@@ -437,6 +439,42 @@ def allowed_templates(affiliate: bool) -> list[str]:
     ]
 
 
+def other_names(session: Session, user_or_id, host, guest, kit) -> list[str]:
+    """Tên các nhân vật KHÁC người dẫn (và bạn diễn) mà lời đọc không nên tự xưng."""
+    uid = user_or_id if isinstance(user_or_id, int) else user_or_id.id
+    chars = session.exec(select(Character).where(Character.user_id == uid)).all()
+    skip = {
+        host.name if host else "",
+        guest.name if guest else "",
+        (kit.friend_name if kit else ""),
+    }
+    names = {ch.name for ch in chars} | {kit.mascot_name if kit else "", "Vẹt"}
+    return sorted({n for n in names if n and n not in skip}, key=len, reverse=True)
+
+
+def name_hints(session: Session, video: Video, scenes: list[Scene]) -> dict:
+    """Cảnh có lời đọc nhắc tên nhân vật khác người dẫn -> gợi ý câu thay (không gọi AI)."""
+    host = session.get(Character, video.host_id) if video.host_id else None
+    if host is None:
+        return {}
+    guest = session.get(Character, video.guest_id) if video.guest_id else None
+    kit = session.exec(select(BrandKit).where(BrandKit.user_id == video.user_id)).first()
+    others = other_names(session, video.user_id, host, guest, kit)
+    page = (kit.page_name if kit else "") or ""
+    out = {}
+    for sc in scenes:
+        if sc.speaker == "friend":
+            continue
+        found = find_other(sc.narration, host.name, others, page)
+        if found:
+            out[str(sc.id)] = {
+                "found": found,
+                "host": host.name,
+                "suggestion": swap_name(sc.narration, host.name, others, page),
+            }
+    return out
+
+
 def _host_out(session: Session, video: Video) -> dict:
     host = session.get(Character, video.host_id) if video.host_id else None
     return {
@@ -490,6 +528,7 @@ def storyboard_out(session: Session, video: Video, product: Product | None) -> d
         },
         "scenes": [scene_out(s, session) for s in scenes],
         "summary": summarize(scenes),
+        "name_hints": name_hints(session, video, scenes),
         "voices": list(PRESET_VOICES),
         "settings": [{"id": k, "label": v} for k, v in SETTINGS.items()],
         "templates": allowed_templates(affiliate),
@@ -623,6 +662,15 @@ def build_video(
         )
         title = body.title or body.topic.strip() or "Video nội dung tự do"
     use_friend = (body.use_friend or guest is not None) and product is None
+    # Người dẫn được chọn sau khi kịch bản đã viết: câu tự xưng gọi đúng tên người dẫn
+    if not (body.host_id or (series and series.host_id)):
+        others = other_names(session, user, host, guest, kit)
+        page_name = (kit.page_name if kit else "") or ""
+        drafts = [
+            dc_replace(d, narration=swap_name(d.narration, host.name, others, page_name))
+            for d in drafts
+        ]
+        body.script = swap_name(body.script, host.name, others, page_name)
     if not drafts:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Kịch bản chưa có câu nào")
     video = Video(

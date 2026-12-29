@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
-import type { MascotPose, ProductImage, Scene, SceneEdit, SceneTemplate, StockItem } from "@/lib/types";
+import type { MascotPose, ProductImage, Scene, SceneEdit, SceneTemplate, StockItem, NameHint } from "@/lib/types";
 
 import { ActingPicker } from "@/features/acting/ActingPicker";
 
@@ -123,6 +123,7 @@ export function SceneCard({
   templates,
   friendName,
   hostName,
+  nameHint,
 }: {
   scene: Scene;
   index: number;
@@ -141,6 +142,8 @@ export function SceneCard({
   friendName?: string | null;
   /** Tên người dẫn thật của video (Que, Vẹt Vàng…) */
   hostName?: string;
+  /** Lời đọc nhắc tên nhân vật khác người dẫn */
+  nameHint?: NameHint | null;
 }) {
   const busy = isBusy(scene.status);
   const disabled = locked || busy;
@@ -198,6 +201,22 @@ export function SceneCard({
         )}
 
         <InlineText label="Lời đọc" multiline maxLength={400} value={scene.narration} disabled={disabled} onSave={(v) => v && actions.edit(scene.id, { narration: v })} />
+        {nameHint && (
+          <div role="note" className="space-y-1.5 rounded-xl border border-amber/40 bg-amber/10 p-2.5 text-xs">
+            <p>
+              Lời đọc nhắc tới <b>{nameHint.found}</b>, nhưng người dẫn là <b>{nameHint.host}</b>.
+            </p>
+            <p className="text-muted">Gợi ý: “{nameHint.suggestion}”</p>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => actions.edit(scene.id, { narration: nameHint.suggestion })}
+              className="inline-flex h-8 items-center rounded-full bg-primary px-3 font-semibold text-on-accent disabled:opacity-50"
+            >
+              Dùng câu gợi ý (chỉ đọc lại cảnh này)
+            </button>
+          </div>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           <TemplatePicker
             label={`Mẫu cảnh ${index + 1}`}

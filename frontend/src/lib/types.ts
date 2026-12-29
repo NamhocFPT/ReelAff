@@ -622,6 +622,8 @@ export interface Storyboard {
     rebuild_pending?: boolean;
   };
   scenes: Scene[];
+  /** Cảnh có lời đọc nhắc tên nhân vật khác người dẫn: gợi ý câu thay (không gọi AI). */
+  name_hints?: Record<string, NameHint>;
   summary: StoryboardSummary;
   voices: string[];
   settings: { id: SettingId; label: string }[];
@@ -1295,4 +1297,10 @@ export interface AiCallEstimate {
   calls_max: number;
   vnd_max: number;
   count?: number;
+}
+
+export interface NameHint {
+  found: string;
+  host: string;
+  suggestion: string;
 }

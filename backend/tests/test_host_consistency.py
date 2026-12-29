@@ -177,3 +177,47 @@ def test_key_check_is_logged(auth_client):
     with Session(auth_client.app.state.engine) as s:
         rows = s.exec(select(AiUsage).where(AiUsage.feature == "settings:check")).all()
     assert len(rows) == 1 and rows[0].vnd > 0
+
+
+def test_host_name_swap_rules():
+    from reelaff.storyboard.host_names import find_other, swap_name
+
+    page = "Vẹt Biết Hết"
+    assert swap_name("Vẹt Vàng đây! Lịch sử có nhầm lẫn?", "Que", ["Vẹt"], page) == (
+        "Que đây! Lịch sử có nhầm lẫn?"
+    )
+    # tên Fanpage giữ nguyên, không bị coi là người dẫn
+    t = "Theo dõi Vẹt Biết Hết để xem thêm nha!"
+    assert find_other(t, "Que", ["Vẹt"], page) == "" and swap_name(t, "Que", ["Vẹt"], page) == t
+    assert find_other("Vẹt Vàng đây!", "Que", ["Vẹt"], page) == "Vẹt Vàng"
+
+
+def test_new_video_greeting_uses_chosen_host(auth_client):
+    from tests.test_style_pick import STORY
+
+    sb = create_free(
+        auth_client, script="Vẹt Vàng đây! " + STORY, topic="Nghề hầu vua", preset="auto"
+    )
+    v = sb["video"]
+    assert v["host_species"] == "stickman"
+    first = sb["scenes"][0]["narration"]
+    assert "Vẹt Vàng" not in first and first.startswith(v["host_name"])
+    assert sb["name_hints"] == {}
+
+
+def test_old_draft_gets_hint_not_rewrite(auth_client):
+    from tests.test_style_pick import STORY
+
+    sb = create_free(auth_client, script=STORY, topic="Nghề hầu vua", preset="auto")
+    vid, sid = sb["video"]["id"], sb["scenes"][0]["id"]
+    assert sb["video"]["host_species"] == "stickman"
+    with Session(auth_client.app.state.engine) as s:
+        sc = s.get(Scene, sid)
+        sc.narration = "Vẹt Vàng đây! " + sc.narration
+        s.add(sc)
+        s.commit()
+    data = auth_client.get(f"/api/videos/{vid}/storyboard").json()
+    hint = data["name_hints"][str(sid)]
+    assert hint["found"] == "Vẹt Vàng" and hint["host"] == data["video"]["host_name"]
+    assert data["scenes"][0]["narration"].startswith("Vẹt Vàng")  # không tự đổi
+    assert hint["suggestion"].startswith(hint["host"] + " đây!")

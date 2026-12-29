@@ -232,7 +232,7 @@ export function StoryboardView({ videoId, pollMs = POLL_MS }: { videoId: number;
 
       <section id="scenes" className="scroll-mt-[260px] space-y-3" aria-label="Danh sách cảnh">
         {scenes.map((s, i) => (
-          <SceneCard key={s.id} scene={s} index={i} count={scenes.length} hostName={video.host_name} productImage={video.product_image} images={video.product_images} locked={locked} requeueLocked={pending || video.status === "rendering"} actions={actions} templates={data.templates} friendName={video.use_friend && !video.affiliate ? video.friend_name : null} />
+          <SceneCard key={s.id} scene={s} index={i} count={scenes.length} hostName={video.host_name} nameHint={data.name_hints?.[String(s.id)] ?? null} productImage={video.product_image} images={video.product_images} locked={locked} requeueLocked={pending || video.status === "rendering"} actions={actions} templates={data.templates} friendName={video.use_friend && !video.affiliate ? video.friend_name : null} />
         ))}
         <Button onClick={() => void run(() => api.addScene(video.id, scenes[scenes.length - 2]?.id))} disabled={locked || scenes.length >= 8}>
           <Plus size={16} /> Thêm cảnh
