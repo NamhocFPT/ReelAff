@@ -81,6 +81,10 @@ def default_claude_factory():
     """
 
     def make(api_key: str):
+        from reelaff.ai.guard import real_ai_blocked
+
+        if real_ai_blocked():  # test / chạy thử: không tốn tiền khoá thật
+            return None
         import anthropic
         import httpx2
 
@@ -98,6 +102,10 @@ def default_gemini_factory(settings: Settings):
     """Gemini (SDK google-genai) dùng kho chứng chỉ của hệ điều hành như các client khác."""
 
     def make(api_key: str):
+        from reelaff.ai.guard import real_ai_blocked
+
+        if real_ai_blocked():  # test / chạy thử: không tốn tiền khoá thật
+            return None
         from google import genai
         from google.genai import types
 

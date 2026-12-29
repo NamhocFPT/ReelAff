@@ -17,12 +17,18 @@ from sqlmodel import Session, select
 
 log = logging.getLogger("reelaff.ledger")
 
-# VND cho 1 triệu token (đầu vào, đầu ra) — ước tính, tỉ giá ~26.000đ/USD
-PRICES_VND_PER_MTOK: dict[str, tuple[float, float]] = {
-    "claude": (4.0 * 26000, 20.0 * 26000),
-    "gemini": (0.3 * 26000, 2.5 * 26000),
-    "rules": (0.0, 0.0),
-}
+USD_VND = 26000  # tỉ giá ước tính
+PRICE_SOURCE = "https://ai.google.dev/gemini-api/docs/pricing (gói trả phí, Standard)"
+PRICE_CHECKED = "2026-12-29"
+# (nhà cung cấp, model, hiệu lực từ ngày, USD / 1 triệu token vào, USD / 1 triệu token ra kể cả
+# phần "suy nghĩ"). Model chưa có trong bảng: lấy giá model mặc định của nhà cung cấp.
+PRICE_TABLE: list[tuple[str, str, str, float, float]] = [
+    ("gemini", "gemini-3.8-flash", "2000-01-01", 0.75, 3.75),
+    ("gemini", "gemini-3.8-flash", "2027-01-01", 1.50, 7.50),
+    ("gemini", "gemini-3.5-flash-lite", "2000-01-01", 0.30, 2.50),
+    ("claude", "claude-opus-5-5", "2000-01-01", 4.0, 20.0),
+]
+DEFAULT_MODEL = {"gemini": "gemini-3.8-flash", "claude": "claude-opus-5-5"}
 CHARS_PER_TOKEN = 3.0  # tiếng Việt có dấu: khoảng 3 ký tự / token
 
 
@@ -30,9 +36,59 @@ def tokens_of(text: str) -> int:
     return max(1, int(len(text) / CHARS_PER_TOKEN))
 
 
-def cost_vnd(provider: str, input_tokens: int, output_tokens: int) -> float:
-    pin, pout = PRICES_VND_PER_MTOK.get(provider, PRICES_VND_PER_MTOK["gemini"])
-    return round((input_tokens * pin + output_tokens * pout) / 1_000_000, 2)
+def price_usd(provider: str, model: str = "", when: datetime | None = None) -> tuple[float, float]:
+    """Giá (vào, ra) USD / 1 triệu token đang hiệu lực vào thời điểm `when`."""
+    if provider == "rules":
+        return 0.0, 0.0
+    day = (when or datetime.now()).strftime("%Y-%m-%d")
+    known = {m for p, m, *_ in PRICE_TABLE if p == provider}
+    name = model.removeprefix("models/") if model else ""
+    if name not in known:
+        name = DEFAULT_MODEL.get(provider, "gemini-3.8-flash")
+        provider = provider if provider in DEFAULT_MODEL else "gemini"
+    rows = sorted(r for r in PRICE_TABLE if r[0] == provider and r[1] == name and r[2] <= day)
+    _, _, _, pin, pout = rows[-1]
+    return pin, pout
+
+
+def cost_vnd(
+    provider: str,
+    input_tokens: int,
+    output_tokens: int,
+    model: str = "",
+    when: datetime | None = None,
+) -> float:
+    pin, pout = price_usd(provider, model, when)
+    return round((input_tokens * pin + output_tokens * pout) * USD_VND / 1_000_000, 2)
+
+
+def price_list(when: datetime | None = None) -> list[dict]:
+    """Bảng giá hiển thị (VND / 1 triệu token) kèm ngày hiệu lực."""
+    return [
+        {
+            "provider": p,
+            "model": m,
+            "from": d,
+            "input_per_mtok": round(i * USD_VND),
+            "output_per_mtok": round(o * USD_VND),
+        }
+        for p, m, d, i, o in PRICE_TABLE
+    ]
+
+
+def reprice(session: Session) -> int:
+    """Tính lại chi phí ước tính của các dòng cũ theo bảng giá hiện hành (từ token đã ghi)."""
+    from reelaff.models import AiUsage
+
+    n = 0
+    for r in session.exec(select(AiUsage).where(AiUsage.ok == True)).all():  # noqa: E712
+        v = cost_vnd(r.provider, r.input_tokens, r.output_tokens, r.model, r.created_at)
+        if abs(v - r.vnd) > 0.005:
+            r.vnd = v
+            session.add(r)
+            n += 1
+    session.commit()
+    return n
 
 
 def estimate(provider: str, prompt_chars: int, output_tokens: int = 1500) -> dict:
@@ -84,6 +140,7 @@ CACHE_TTL = timedelta(hours=6)
 MEDIA_TOKENS = 3000  # ước tính cho một video YouTube / file khi nhà cung cấp không báo số token
 
 FEATURE_LABELS: list[tuple[str, str]] = [
+    ("settings:check", "Kiểm tra khoá AI"),
     ("/api/writer", "Viết nội dung chính"),
     ("/api/products/:id/ideas", "Ý tưởng từ sản phẩm"),
     ("/api/topics/ideas", "Ý tưởng theo chủ đề"),
@@ -184,6 +241,7 @@ class MeteredLLM:
         from reelaff.models import AiUsage, utcnow
 
         usage = getattr(self._inner, "last_usage", None)
+        model = getattr(self._inner, "last_model", "") or self.model or ""
         if usage:
             tin, tout = int(usage[0] or 0), int(usage[1] or 0)
         else:
@@ -199,7 +257,8 @@ class MeteredLLM:
                         feature=FEATURE.get(),
                         input_tokens=tin,
                         output_tokens=tout,
-                        vnd=cost_vnd(self.provider, tin, tout) if ok else 0,
+                        model=model,
+                        vnd=cost_vnd(self.provider, tin, tout, model) if ok else 0,
                         ok=ok,
                         idempotency_key=key,
                         result_json=out.model_dump_json() if (ok and key and out) else None,

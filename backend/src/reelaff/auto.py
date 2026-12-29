@@ -494,7 +494,9 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
             idea_id=saved_idea.id,
             caption=st.get("caption") or None,
             title=idea.hook[:120] or None,
-            host_id=host.id,
+            # Người dẫn bạn / chuỗi chọn thì giữ; còn lại để build_video chọn CÙNG LÚC với phong
+            # cách theo kịch bản đã viết (tránh "Tự chọn: Người que" mà cảnh vẫn là Vẹt)
+            host_id=host.id if (run.host_id or run.preset == "stickman_story") else None,
             guest_id=guest.id if guest else None,
             series_id=series.id if series else None,
             use_friend=bool(guest),
@@ -530,6 +532,7 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
     _save(session, run)
 
 
+PLAIN_LOOKS = ("whiteboard", "mono")
 PHOTO_TEMPLATES = ("san_pham", "diem_noi_bat", "so_sanh", "cta", "classic")
 
 
@@ -539,6 +542,8 @@ def _auto_backgrounds(session: Session, c, user, run: AutoRun, video: Video, pro
     mode = run.stock_mode or "auto"
     if mode == "off":
         return ""
+    if video.look in PLAIN_LOOKS:  # bảng trắng / tối giản: nền video kho làm vỡ phong cách
+        return "Không gắn nền video kho (phong cách bảng trắng / tối giản) — vẫn chọn tay được"
     from reelaff.api.stock import refresh_credits
     from reelaff.stock.auto_pick import auto_backgrounds
 

@@ -58,6 +58,10 @@ def _fold(text: str) -> str:
 
 # Luật từ khoá (đã bỏ dấu). Thứ tự = ưu tiên khi nhiều từ cùng khớp.
 _KEYWORDS: list[tuple[str, str]] = [
+    ("gate_fall", r"hu[ct] (sap|do|tung) cong|cong (chinh |phu )?(do|sap)|pha cong"),
+    ("vehicle_arrive", r"xe tang|xe boc thep|lao toi|tien vao|doan xe|thiet giap"),
+    ("raise_flag", r"cam co|keo co|la co|treo co"),
+    ("point_map", r"ban do|chien dich|mat tran|vi tri|toa do|tien quan"),
     (
         "sunbathe",
         r"phoi nang|tam nang|nang som|vitamin d|bai bien|di bien|kem chong nang|chong nang",
@@ -66,10 +70,10 @@ _KEYWORDS: list[tuple[str, str]] = [
     ("late", r"tre gio|di muon|den muon|voi vang|chay voi|tre hen|bao thuc"),
     ("jog", r"chay bo|di bo|the duc|cardio|van dong|chay quanh"),
     ("lift", r"tap ta|\bgym\b|ta tay|co bap|tap luyen|tap the hinh|hiep"),
-    ("umbrella", r"\bmua\b|troi mua|uot|\bo\b|cai du|ao mua"),
+    ("umbrella", r"troi mua|con mua|mua to|uot sung|cai o\b|cai du|ao mua"),
     ("cook", r"nau an|nau|\bchien\b|\bluoc\b|cong thuc|vao bep|xao"),
     ("eat", r"\ban\b|bua sang|bua trua|bua toi|mon an|do an|an vat|ngon mieng"),
-    ("drink", r"uong|nuoc loc|khat|binh nuoc|giu nhiet|ca phe|tra sua|hai lit"),
+    ("drink", r"\buong\b|nuoc loc|khat|binh nuoc|giu nhiet|ca phe|tra sua|hai lit"),
     ("bath", r"\btam\b|goi dau|xa phong|sua tam|duong da|cham soc da|rua mat"),
     ("clean", r"don dep|lau nha|quet nha|ve sinh|giat do|lau chui|sach se"),
     ("study", r"hoc bai|on thi|\bthi\b|kien thuc|ghi nho|hoc sinh|sinh vien|tu vung"),
@@ -97,6 +101,26 @@ _BY_ROLE: dict[SceneRole, tuple[str, ...]] = {
     SceneRole.CTA: ("celebrate", "phone", "laugh"),
 }
 _ROTATION = ("think", "laugh", "celebrate", "phone", "read", "surprised")
+
+# Chuyện chiến tranh, cái chết, thảm hoạ, lịch sử / sự kiện quốc gia: không cười đùa, ăn uống,
+# phơi nắng — chỉ hành động trung tính / nghiêm túc.
+_SERIOUS = re.compile(
+    r"chien tranh|chien dich|chien si|nguoi linh|bo doi|xe tang|hy sinh|tu tran|tu vong|"
+    r"\bchet\b|qua doi|xu tu|tham hoa|dong dat|song than|lu lut|bao lu|tai nan|tham sat|"
+    r"khung bo|giai phong|thong nhat|khang chien|30/4|30 thang 4|quoc gia|lich su|"
+    r"tuong niem|liet si|nan nhan|bom|dan duoc"
+)
+SERIOUS_OK = tuple(a for a, spec in ACTIONS.items() if spec.get("serious")) + (
+    "think",
+    "read",
+    "surprised",
+    "sad",
+)
+_SERIOUS_ROTATION = ("tell", "point_map", "think", "read", "surprised")
+
+
+def is_serious(text: str) -> bool:
+    return bool(_SERIOUS.search(_fold(text)))
 
 
 def keyword_actions(text: str) -> list[str]:
@@ -144,6 +168,11 @@ def _candidates(text: str, role: SceneRole, product_hero: bool, ai: dict | None)
     return [a for a in dict.fromkeys(cands) if a in ACTIONS]
 
 
+def _serious_only(cands: list[str]) -> list[str]:
+    keep = [a for a in cands if a in SERIOUS_OK]
+    return keep + [a for a in _SERIOUS_ROTATION if a in ACTIONS and a not in keep]
+
+
 def direct(scenes: list[dict], has_product: bool) -> list[dict | None]:
     """Chọn hoạt cảnh cho cả video.
 
@@ -153,6 +182,7 @@ def direct(scenes: list[dict], has_product: bool) -> list[dict | None]:
     if not ACTIONS:
         return [None] * len(scenes)
     cameras = ("zoom_in", "pan_right", "zoom_out", "pan_left")
+    serious = is_serious(" ".join(str(s.get("narration") or "") for s in scenes))
     out: list[dict | None] = []
     candidates: list[list[str]] = []
     prev: str | None = None
@@ -169,17 +199,22 @@ def direct(scenes: list[dict], has_product: bool) -> list[dict | None]:
         )
         text = " ".join(str(s.get(k) or "") for k in ("narration", "caption", "visual"))
         cands = _candidates(text, SceneRole(s.get("role") or SceneRole.PRODUCT), hero, ai)
+        if serious:
+            cands = _serious_only(cands)
         candidates.append(cands)
         action = next((a for a in cands if a != prev), cands[0])
         chosen = dict(ai) if ai and ai["action"] == action else {"action": action}
         chosen.setdefault("camera", cameras[i % len(cameras)])
         out.append(chosen)
         prev = action
-    return _ensure_variety(out, candidates)
+    return _ensure_variety(out, candidates, rotation=_SERIOUS_ROTATION if serious else _ROTATION)
 
 
 def _ensure_variety(
-    out: list[dict | None], candidates: list[list[str]], minimum: int = 3
+    out: list[dict | None],
+    candidates: list[list[str]],
+    minimum: int = 3,
+    rotation: tuple[str, ...] = _ROTATION,
 ) -> list[dict | None]:
     """Ít nhất `minimum` hành động khác nhau khi đủ cảnh; không lặp hai cảnh liền nhau."""
     idx = [i for i, a in enumerate(out) if a]
@@ -195,7 +230,7 @@ def _ensure_variety(
         alt = next(
             (
                 a
-                for a in candidates[i] + list(_ROTATION)
+                for a in candidates[i] + list(rotation)
                 if a not in used and a not in neighbours and a in ACTIONS
             ),
             None,
@@ -207,7 +242,11 @@ def _ensure_variety(
 
 
 def suggest_again(
-    scene: dict, neighbours: list[str], has_product: bool, current: str | None
+    scene: dict,
+    neighbours: list[str],
+    has_product: bool,
+    current: str | None,
+    serious: bool = False,
 ) -> dict:
     """Nút "Gợi ý lại": hành động khác hành động hiện tại và cảnh kề bên."""
     template = SceneTemplate(scene.get("template") or SceneTemplate.CLASSIC)
@@ -217,6 +256,8 @@ def suggest_again(
     text = " ".join(str(scene.get(k) or "") for k in ("narration", "caption", "visual"))
     cands = _candidates(text, SceneRole(scene.get("role") or SceneRole.PRODUCT), hero, None)
     pool = cands + [a for a in ACTIONS if a not in cands and (hero or a not in PRODUCT_ACTIONS)]
+    if serious:
+        pool = _serious_only(pool)
     nxt = next((a for a in pool if a != current and a not in neighbours), None)
     if nxt is None:
         nxt = next((a for a in pool if a != current), current or "think")

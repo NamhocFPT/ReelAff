@@ -148,6 +148,8 @@ def make_llm(c: AppContext, provider: str, secret: str):
     if not c.claude_factory:
         return None
     client = c.claude_factory(secret)
+    if client is None:  # bị chặn khi chạy thử (ai/guard.py)
+        return None
     return client if is_llm(client) else ClaudeLLM(client, c.settings.claude_model)
 
 

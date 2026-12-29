@@ -127,6 +127,7 @@ class GeminiLLM:
         self.json_retries = json_retries
         self.sleep = sleep
         self.last_usage: tuple[int, int] | None = None  # cộng dồn các lần thử trong một parse
+        self.last_model = ""  # model đã thật sự trả lời (chính hoặc dự phòng) — để tính đúng giá
 
     def _call(self, model: str, system: str, prompt, schema: type[BaseModel]) -> str:
         from google.genai import types
@@ -141,6 +142,7 @@ class GeminiLLM:
                 temperature=0.8,
             ),
         )
+        self.last_model = model
         meta = getattr(response, "usage_metadata", None)
         tin = getattr(meta, "prompt_token_count", None)
         if isinstance(tin, int):

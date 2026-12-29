@@ -168,10 +168,15 @@ def run_check(
     c: AppContext, provider: IntegrationProvider, public_id: str, secret: str
 ) -> CheckResult:
     """Gọi API thật một lần (nhẹ nhất có thể)."""
-    if provider == IntegrationProvider.ANTHROPIC:
-        return check_anthropic(c.claude_factory(secret))
-    if provider == IntegrationProvider.GEMINI:
-        return check_gemini(c.gemini_factory(secret))
+    if provider in (IntegrationProvider.ANTHROPIC, IntegrationProvider.GEMINI):
+        make = c.claude_factory if provider == IntegrationProvider.ANTHROPIC else c.gemini_factory
+        client = make(secret) if make else None
+        if client is None:
+            from reelaff.ai.guard import BLOCKED_MESSAGE
+
+            return CheckResult(ok=False, status="warning", message=BLOCKED_MESSAGE)
+        check = check_anthropic if provider == IntegrationProvider.ANTHROPIC else check_gemini
+        return check(client)
     http = c.http_factory()
     if provider == IntegrationProvider.YOUTUBE:
         return check_youtube(http, secret)
@@ -197,6 +202,42 @@ def _store(row: Integration, r: CheckResult) -> None:
         )
 
 
+AI_PROVIDERS = (IntegrationProvider.ANTHROPIC, IntegrationProvider.GEMINI)
+
+
+def logged_check(
+    session: Session,
+    c: AppContext,
+    user: User,
+    provider: IntegrationProvider,
+    public_id: str,
+    secret: str,
+) -> CheckResult:
+    """Kiểm tra kết nối; kiểm khoá AI cũng tốn một lệnh nhỏ -> ghi vào Sổ chi phí AI."""
+    from reelaff.ai.guard import BLOCKED_MESSAGE
+
+    result = run_check(c, provider, public_id, secret)
+    if provider in AI_PROVIDERS and result.message != BLOCKED_MESSAGE:
+        from reelaff.ledger import cost_vnd, month_key
+        from reelaff.models import AiUsage
+
+        name = "gemini" if provider == IntegrationProvider.GEMINI else "claude"
+        session.add(
+            AiUsage(
+                user_id=user.id,
+                month=month_key(utcnow()),
+                provider=name,
+                feature="settings:check",
+                input_tokens=1,
+                output_tokens=4,
+                vnd=cost_vnd(name, 1, 4) if result.ok else 0,
+                ok=result.ok,
+            )
+        )
+        session.commit()
+    return result
+
+
 @router.get("")
 def list_integrations(
     user: User = Depends(current_user),
@@ -211,11 +252,12 @@ def test_credentials(
     provider: IntegrationProvider,
     body: CredentialsIn,
     user: User = Depends(current_user),
+    session: Session = Depends(get_session),
     c: AppContext = Depends(ctx),
 ) -> CheckOut:
     """Thử khoá mà KHÔNG lưu."""
     public_id = require_id(provider, body.public_id)
-    return CheckOut(**run_check(c, provider, public_id, body.secret).to_dict())
+    return CheckOut(**logged_check(session, c, user, provider, public_id, body.secret).to_dict())
 
 
 @router.put("/{provider}")
@@ -227,7 +269,7 @@ def save_integration(
     c: AppContext = Depends(ctx),
 ) -> SaveOut:
     public_id = require_id(provider, body.public_id)
-    result = run_check(c, provider, public_id, body.secret)
+    result = logged_check(session, c, user, provider, public_id, body.secret)
     if not result.ok and not body.force:
         return SaveOut(
             saved=False,
@@ -273,7 +315,7 @@ def check_integration(
     creds = load_credentials(session, c, user, provider)
     if creds is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Chưa nhập thông tin kết nối")
-    result = run_check(c, provider, creds.public_id, creds.secret)
+    result = logged_check(session, c, user, provider, creds.public_id, creds.secret)
     row = _row(session, user, provider)
     if row:
         _store(row, result)

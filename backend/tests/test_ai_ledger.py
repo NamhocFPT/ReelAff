@@ -55,7 +55,7 @@ def test_every_ai_call_is_recorded_with_real_tokens(auth_client):
 
 
 def test_budget_warning_and_hard_stop(auth_client):
-    connect_fake_ai(auth_client, FakeLLM(usage=(2_000_000, 0)))  # ~15.600đ một lần
+    connect_fake_ai(auth_client, FakeLLM(usage=(800_000, 0)))  # ~15.600đ một lần (Flash 0,75 USD)
     b = auth_client.put("/api/ai/budget", json={"monthly_vnd": 20000, "warn_percent": 50}).json()
     assert b["cap_vnd"] == 20000 and not b["warning"]
     auth_client.post("/api/characters/generate", json={"description": "bạn cáo"})

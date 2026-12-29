@@ -35,9 +35,11 @@ def test_classify_and_pick():
 def test_auto_preset_on_create_and_override(auth_client):
     sb = create_free(auth_client, script=STORY, topic="Nghề hầu vua", preset="auto")["video"]
     assert sb["look"] == "whiteboard" and sb["sfx"] is True
+    # dòng lý do dựng từ giá trị đã lưu: phong cách + người dẫn thật
     assert sb["style_reason"].startswith(
-        "Tự chọn: Người que bảng trắng, nhịp kể chuyện, không nhạc"
+        "Tự chọn: Bảng trắng vẽ tay, người dẫn Que, nhịp kể chuyện, không nhạc"
     )
+    assert sb["host_species"] == "stickman" and sb["style_mismatch"] == ""
     assert sb["style_reason"].endswith("vì nội dung kể chuyện / lịch sử")
     with Session(auth_client.app.state.engine) as s:
         assert s.get(Character, s.get(Video, sb["id"]).host_id).species == "stickman"

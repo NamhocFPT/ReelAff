@@ -50,6 +50,7 @@ Shopee Open API: `docs/SHOPEE_OPEN_API.md`.
 | 8 | **Không commit bí mật**. Chỉ `.env.example` với giá trị giả. `.env`, token, cookie, file model nằm ngoài git. |
 | 9 | Nội dung review trung thực: không bịa tính năng, không hứa hẹn sai, không dùng hình/tên người thật khi chưa được phép. |
 | 10 | Code gọi Claude dùng SDK chính thức `anthropic`, model mặc định `claude-opus-5-5` (cấu hình qua `CLAUDE_MODEL`). |
+| 11 | **Không gọi AI trả phí khi phát triển / kiểm thử.** Không dùng khoá Gemini / Claude đã lưu của người dùng để test (chia cảnh, Xoay mới, phân tích mẫu, chấm điểm, tạo ảnh, chạy thử đầu-cuối). Dùng mock, dữ liệu ghi sẵn, giọng đọc và bộ dựng cục bộ (miễn phí). Guard: `ai/guard.py` — pytest luôn chặn; máy chủ chạy thử đặt `REELAFF_NO_REAL_AI=1`; chỉ gọi thật với `REELAFF_ALLOW_REAL_AI=1` khi người dùng đồng ý trả phí. Việc chỉ kiểm được bằng gọi thật: báo việc đó + chi phí ước tính để người dùng quyết. |
 
 ## 4. Stack & bản đồ thư mục
 

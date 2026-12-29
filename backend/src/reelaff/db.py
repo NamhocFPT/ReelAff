@@ -23,6 +23,17 @@ def init_db(engine) -> None:
     add_missing_columns(engine)
     relax_not_null(engine)
     backfill_owners(engine)
+    reprice_ledger(engine)
+
+
+def reprice_ledger(engine) -> None:
+    """Chi phí AI là ước tính: tính lại theo bảng giá hiện hành mỗi lần khởi động (từ token)."""
+    from sqlmodel import Session
+
+    from reelaff.ledger import reprice
+
+    with Session(engine) as s:
+        reprice(s)
 
 
 def _default_literal(col) -> str | None:

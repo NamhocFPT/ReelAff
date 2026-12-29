@@ -603,6 +603,7 @@ class AiUsage(SQLModel, table=True):
     user_id: int = Field(foreign_key="user.id", index=True)
     month: str = Field(index=True)  # YYYY-MM
     provider: str = "gemini"  # gemini | claude
+    model: str = ""  # model thật đã trả lời (vd gemini-3.8-flash); trống = dòng cũ chưa ghi
     feature: str = ""  # vd "auto:script", "editor:ai", "writer"
     input_tokens: int = 0
     output_tokens: int = 0

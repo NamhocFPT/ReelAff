@@ -23,6 +23,20 @@ LOOK_LABEL = {
     "paint": "Màu vẽ tay",
 }
 
+# Tên phong cách HÌNH (không kèm người dẫn) — dòng lý do ghép với người dẫn thật đã lưu
+LOOK_PLAIN = {
+    "color": "Màu",
+    "whiteboard": "Bảng trắng vẽ tay",
+    "mono": "Tối giản trắng đen",
+    "paint": "Màu vẽ tay",
+}
+
+
+def style_line(look: str, host_name: str, host_chosen: bool) -> str:
+    """Dòng mô tả dựng TỪ GIÁ TRỊ ĐÃ LƯU, nên không bao giờ nói khác cảnh đang dùng."""
+    who = f"người dẫn {host_name}" + (" (bạn chọn)" if host_chosen else "")
+    return f"{LOOK_PLAIN.get(look, look)}, {who}"
+
 
 def _fold(text: str) -> str:
     s = unicodedata.normalize("NFD", text.lower().replace("đ", "d"))

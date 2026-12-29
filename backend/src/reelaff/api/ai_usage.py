@@ -9,7 +9,14 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
 from reelaff.api.deps import current_user, get_session
-from reelaff.ledger import PRICES_VND_PER_MTOK, budget_state, feature_label, month_key
+from reelaff.ledger import (
+    PRICE_CHECKED,
+    PRICE_SOURCE,
+    budget_state,
+    feature_label,
+    month_key,
+    price_list,
+)
 from reelaff.models import AiBudget, AiUsage, User, utcnow
 
 router = APIRouter(prefix="/api/ai", tags=["ai-usage"])
@@ -61,11 +68,9 @@ def _usage(session: Session, user: User) -> dict:
             }
             for r in rows[:20]
         ],
-        "prices": {
-            k: {"input_per_mtok": v[0], "output_per_mtok": v[1]}
-            for k, v in PRICES_VND_PER_MTOK.items()
-            if k != "rules"
-        },
+        "prices": price_list(),
+        "price_checked": PRICE_CHECKED,
+        "price_source": PRICE_SOURCE,
     }
 
 

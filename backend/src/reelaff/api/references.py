@@ -508,6 +508,9 @@ class ApplyIn(BaseModel):
     # Sửa vài chỗ: bản trước + chỉ số câu cần viết lại (các câu khác giữ nguyên)
     prev: list[str] = Field(default_factory=list, max_length=20)
     regen: list[int] = Field(default_factory=list, max_length=20)
+    # Số lần AI tự viết lại khi bản đầu lạc ý / trùng lời gốc / chưa cuốn hút. Mỗi lần thêm
+    # ~3 lần gọi AI (viết + chấm ý chính + chấm cuốn hút) nên mặc định chỉ 1.
+    max_rewrites: int = Field(default=1, ge=0, le=3)
 
     @model_validator(mode="after")
     def _need(self):
@@ -581,6 +584,20 @@ def ref_core(session: Session, r: Reference, a: dict, llm) -> Core:
     return core
 
 
+@router.get("/{ref_id}/estimate")
+def estimate_ref(
+    ref_id: int,
+    count: int = 1,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+    c: AppContext = Depends(ctx),
+) -> dict:
+    """Trước khi bấm: tối đa bao nhiêu lần gọi AI, tốn tối đa bao nhiêu (ước tính), x số video."""
+    e = apply_estimate(session, c, user, owned_ref(session, user, ref_id))
+    n = max(1, min(count, 20))
+    return {**e, "calls_max": e["calls_max"] * n, "vnd_max": e["vnd_max"] * n, "count": n}
+
+
 @router.post("/{ref_id}/apply")
 def apply_ref(
     ref_id: int,
@@ -592,6 +609,27 @@ def apply_ref(
     """Viết nội dung MỚI theo giọng kênh: dùng cấu trúc / kỹ thuật của mẫu, không chép lời gốc.
     Chế độ tự động (không xưng đã dùng, không bịa thông tin), có dòng công khai nếu là sản phẩm."""
     return write_from_ref(session, c, user, owned_ref(session, user, ref_id), body)
+
+
+CALLS_PER_TRY = 3  # viết + chấm giữ ý chính + chấm độ cuốn hút
+
+
+def apply_estimate(session: Session, c: AppContext, user: User, r: Reference, rewrites: int = 1):
+    """Số lần gọi AI tối đa và chi phí tối đa (ước tính) cho một lần Viết từ mẫu."""
+    from reelaff.ledger import cost_vnd
+
+    llm = ai_client(session, c, user)
+    if llm is None:
+        return {"has_key": False, "calls_max": 0, "vnd_max": 0.0}
+    a = json.loads(r.analysis_json or "{}")
+    first = sum(
+        1
+        for k in ("core", "dna")
+        if not (isinstance(a.get(k), dict) and a[k].get("_by") != "rules")
+    )
+    calls = first + CALLS_PER_TRY * (1 + rewrites)
+    per = cost_vnd(llm.provider, 3000, 900, getattr(llm, "model", ""))  # một lần gọi lớn nhất
+    return {"has_key": True, "calls_max": calls, "vnd_max": round(calls * per)}
 
 
 def write_from_ref(
@@ -645,7 +683,7 @@ def write_from_ref(
     eng_by = "rules"
     if llm is not None:
         feedback = ""
-        for _attempt in range(4):
+        for _attempt in range(1 + body.max_rewrites):
             try:
                 content = ai_main(
                     llm, persona, product, topic, notes + feedback, length, "auto", angle

@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlmodel import Session, select
 
-from reelaff.api.deps import AppContext, claude_client, ctx, current_user, get_session
+from reelaff.api.deps import AppContext, ai_client, claude_client, ctx, current_user, get_session
 from reelaff.characters import (
     apply_series,
     default_host,
@@ -35,6 +35,7 @@ from reelaff.jobs.queue import JobQueue
 from reelaff.models import (
     AssetMeta,
     BrandKit,
+    Character,
     Idea,
     MascotPose,
     Product,
@@ -76,7 +77,13 @@ from reelaff.storyboard.split import (
     split_script,
     strip_links,
 )
-from reelaff.storyboard.style_pick import PACING_LABEL, StylePick, music_has_mood, pick_style
+from reelaff.storyboard.style_pick import (
+    PACING_LABEL,
+    StylePick,
+    music_has_mood,
+    pick_style,
+    style_line,
+)
 from reelaff.tts.engine import PRESET_VOICES
 
 router = APIRouter(prefix="/api", tags=["storyboard"])
@@ -430,6 +437,16 @@ def allowed_templates(affiliate: bool) -> list[str]:
     ]
 
 
+def _host_out(session: Session, video: Video) -> dict:
+    host = session.get(Character, video.host_id) if video.host_id else None
+    return {
+        "host_id": video.host_id,
+        "host_name": host.name if host else "",
+        "host_species": host.species if host else "",
+        "style_mismatch": style_mismatch(session, video),
+    }
+
+
 def storyboard_out(session: Session, video: Video, product: Product | None) -> dict:
     scenes = ordered_scenes(session, video.id)
     affiliate = has_affiliate(video, product)
@@ -459,6 +476,7 @@ def storyboard_out(session: Session, video: Video, product: Product | None) -> d
             "look": video.look,
             "sfx": video.sfx,
             "style_reason": video.style_reason,
+            **_host_out(session, video),
             "status": video.status,
             "script_text": video.script_text,
             "split_source": video.split_source,
@@ -479,7 +497,24 @@ def storyboard_out(session: Session, video: Video, product: Product | None) -> d
 
 
 def _splitter(c: AppContext, session: Session, user: User):
-    return c.splitter_factory(claude_client(session, c, user)) if c.splitter_factory else None
+    # AI theo lựa chọn ở Cài đặt (Gemini hoặc Claude), không chỉ Claude
+    if not c.splitter_factory:
+        return None
+    return c.splitter_factory(ai_client(session, c, user) or claude_client(session, c, user))
+
+
+def _free_drafts(session, c, user, script: str, friend: str, use_friend: bool, page: str):
+    """Video tự do: chia theo câu (giữ nguyên lời bạn); AI chọn hoạt cảnh khi có khoá.
+    Nguồn: "rules" hoặc "rules+gemini" / "rules+claude" — tiêu đề Phân cảnh nói đúng cái đã dùng."""
+    from reelaff.storyboard.acting_ai import ai_acting
+
+    drafts = split_free(script, friend, use_friend, page)
+    llm = ai_client(session, c, user)
+    acts = ai_acting(llm, [d.narration for d in drafts]) if llm is not None else None
+    if not acts:
+        return drafts, "rules"
+    drafts = [dataclasses.replace(d, acting=a) for d, a in zip(drafts, acts, strict=True)]
+    return drafts, f"rules+{getattr(llm, 'provider', 'ai')}"
 
 
 def _split_for(session, c, user, video: Video, product: Product | None, script: str):
@@ -488,7 +523,7 @@ def _split_for(session, c, user, video: Video, product: Product | None, script: 
     kit = session.exec(select(BrandKit).where(BrandKit.user_id == user.id)).first()
     friend = (kit.friend_name if kit else "") or "Mây"
     page = (kit.page_name if kit else "") or "Vẹt Biết Hết"
-    return split_free(script, friend, video.use_friend, page), "rules"
+    return _free_drafts(session, c, user, script, friend, video.use_friend, page)
 
 
 # ---------- Tạo / chia lại ----------
@@ -583,8 +618,9 @@ def build_video(
     else:
         page = (kit.page_name if kit else "") or "Vẹt Biết Hết"
         friend_name = guest.name if guest else friend_name
-        drafts = split_free(body.script, friend_name, body.use_friend or bool(guest), page)
-        source = "rules"
+        drafts, source = _free_drafts(
+            session, c, user, body.script, friend_name, body.use_friend or bool(guest), page
+        )
         title = body.title or body.topic.strip() or "Video nội dung tự do"
     use_friend = (body.use_friend or guest is not None) and product is None
     if not drafts:
@@ -640,7 +676,8 @@ def build_video(
         session.add(_scene_from_draft(video.id, i, d, a))
     if body.preset == "auto" and pick is not None:
         session.flush()
-        parts = [pick.label]
+        chosen = bool(body.host_id or (series and series.host_id))
+        parts = [style_line(video.look, host.name, chosen)]
         if not video.pacing:  # chuỗi / bạn chưa đặt nhịp -> áp mẫu nhịp theo loại nội dung
             apply_pacing(session, video, pick.pacing)
             parts.append(f"nhịp {PACING_LABEL[pick.pacing].lower()}")
@@ -841,7 +878,8 @@ def suggest_scene_acting(
         "template": scene.template,
         "asset": scene.asset,
     }
-    return acting_mod.suggest_again(row, neighbours, product is not None, current)
+    serious = acting_mod.is_serious(" ".join(s.narration for s in scenes) + " " + video.title)
+    return acting_mod.suggest_again(row, neighbours, product is not None, current, serious)
 
 
 # ---------- Sửa cảnh ----------
@@ -1189,3 +1227,96 @@ def download(
     stamp = (video.created_at or utcnow()).strftime("%Y%m%d")
     filename = f"{ascii_slug(product.name if product else video.title)}-{stamp}-v{video.id}.mp4"
     return FileResponse(path, media_type="video/mp4", filename=filename)
+
+
+# ---------- Phong cách & người dẫn khớp nhau ----------
+
+PLAIN_LOOKS = ("whiteboard", "mono")
+
+
+def restyle_reason(reason: str, line: str) -> str:
+    """Thay phần "phong cách, người dẫn" ở đầu dòng lý do, giữ nhịp / nhạc / vì sao."""
+    import re as _re
+
+    if not reason.startswith("Tự chọn"):
+        return f"Tự chọn: {line}"
+    return _re.sub(
+        r"^Tự chọn: .*?(?=, (?:nhịp|không nhạc|nhạc|giữ nhạc)| – |$)",
+        f"Tự chọn: {line}",
+        reason,
+        count=1,
+    )[:500]
+
+
+def style_mismatch(session: Session, video: Video) -> str:
+    """Lý do phong cách nói một đằng, cảnh dùng một nẻo (vd "Tự chọn: Người que" mà người dẫn
+    là Vẹt). Rỗng = khớp."""
+    host = session.get(Character, video.host_id) if video.host_id else None
+    if video.look in PLAIN_LOOKS and host is not None and host.species != "stickman":
+        if (video.style_reason or "").startswith("Tự chọn"):
+            return f"Phong cách bảng trắng / tối giản nhưng người dẫn đang là {host.name}"
+    return ""
+
+
+@router.post("/videos/{video_id}/apply-style")
+def apply_style(
+    video_id: int,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """ "Áp dụng người dẫn này cho mọi cảnh": đưa người dẫn, hoạt cảnh và cảnh nền về đúng phong
+    cách đã chọn. Lưu một phiên bản trước; giữ lời đọc, chữ trên màn hình, giọng."""
+    from reelaff.editor_tools import snapshot_of
+    from reelaff.models import StockAsset, VideoVersion
+    from reelaff.storyboard.pipeline import scene_acting
+
+    video, product = owned_video(session, user, video_id)
+    scenes = ensure_editable(session, video)  # đã duyệt / đã lên lịch / đang dựng -> 409
+    old_host = session.get(Character, video.host_id) if video.host_id else None
+    session.add(
+        VideoVersion(
+            video_id=video.id,
+            label=f"Trước khi áp phong cách (người dẫn cũ: {old_host.name if old_host else '—'})"[
+                :60
+            ],
+            snapshot_json=snapshot_of(scenes),
+        )
+    )
+    changed = {"host": False, "acting": 0, "backgrounds": 0}
+    if video.look in PLAIN_LOOKS and (old_host is None or old_host.species != "stickman"):
+        video.host_id = stickman_host(session, user).id
+        changed["host"] = True
+    serious = acting_mod.is_serious(" ".join(s.narration for s in scenes) + " " + video.title)
+    rows = [
+        {
+            "narration": s.narration,
+            "caption": s.caption,
+            "visual": s.visual,
+            "role": s.role,
+            "template": s.template,
+            "asset": s.asset,
+        }
+        for s in scenes
+    ]
+    fresh = acting_mod.direct(rows, product is not None)
+    for s, new in zip(scenes, fresh, strict=True):
+        cur = scene_acting(s)
+        bad = cur is not None and serious and cur["action"] not in acting_mod.SERIOUS_OK
+        if new is not None and (cur is None or bad):
+            keep = {k: v for k, v in (cur or {}).items() if k == "camera"}
+            s.acting_json = json.dumps({**new, **keep}, ensure_ascii=False)
+            changed["acting"] += 1
+        if video.look in PLAIN_LOOKS and s.background_id:
+            asset = session.get(StockAsset, s.background_id)
+            if asset is not None:  # nền video / ảnh kho làm vỡ phong cách bảng trắng
+                s.background_id = None
+                changed["backgrounds"] += 1
+        session.add(s)
+    host = session.get(Character, video.host_id)
+    video.style_reason = restyle_reason(
+        video.style_reason, style_line(video.look, host.name, False)
+    )
+    _back_to_draft(video)
+    session.add(video)
+    session.commit()
+    return {"changed": changed, "storyboard": storyboard_out(session, video, product)}
