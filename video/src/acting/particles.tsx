@@ -57,8 +57,9 @@ export const ParticleLayer: React.FC<{ kind: Particles; t: number; head: { x: nu
         </g>
       );
     case "question":
+      // Ngang tầm đầu, bên cạnh — không bay lên vùng chữ phía trên
       return (
-        <text x={x + 120} y={y - 80 + Math.sin(t * 3) * 14} fontSize={150} fontWeight={900} fill={accent} stroke="#FFFFFF" strokeWidth={6}>
+        <text data-testid="mark-question" x={x + 150} y={y + 60 + Math.sin(t * 3) * 10} fontSize={150} fontWeight={900} fill={accent} stroke="#FFFFFF" strokeWidth={6}>
           ?
         </text>
       );

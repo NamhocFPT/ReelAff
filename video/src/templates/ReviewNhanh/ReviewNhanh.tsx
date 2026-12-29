@@ -1,5 +1,6 @@
 import { AbsoluteFill, Audio, Loop, Sequence, spring, useCurrentFrame, useVideoConfig } from "remotion";
 
+import { fitSubtitle } from "../../acting/layout";
 import { ActingScene } from "../../acting/ActingScene";
 import { duckGain, sfxCues, voiceSpans } from "../../acting/sfx";
 import { Background, type Brand, hasOwnTitle, LAYOUTS, resolveSrc, shortLine, Stickers } from "./scenes";
@@ -101,7 +102,11 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
   const sub = current?.textStyle ?? null;
   // Cảnh có nhân vật diễn đứng giữa khung: chữ "giữa màn hình" sẽ đè lên người dẫn,
   // nên đưa lên khoảng trống phía trên đầu (lựa chọn của bạn vẫn giữ nguyên trong dữ liệu).
-  const subPos = sub?.position === "middle" && (current?.acting || boardLook) ? "top" : (sub?.position ?? "bottom");
+  const acted = Boolean(current?.acting || boardLook);
+  const subPos = sub?.position === "middle" && acted ? "top" : (sub?.position ?? "bottom");
+  const subSize = 70 * u * (sub?.size ?? 1);
+  // Cảnh có nhân vật: chữ nằm trọn vùng trống trên đầu / dưới chân, dài quá thì thu nhỏ
+  const fit = acted ? fitSubtitle(lineWords.map((w) => w.text).join(" "), subPos, subSize, { width, height }, 70 * u, 18 * u) : null;
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#111827", fontFamily: "Inter, 'Segoe UI', sans-serif" }}>
@@ -167,11 +172,12 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
         data-testid="karaoke"
         style={{
           position: "absolute",
-          ...(subPos === "top" ? { top: height * 0.2 } : subPos === "middle" ? { top: height * 0.45 } : { bottom: height * 0.11 }),
+          ...(fit ? { top: fit.top } : subPos === "top" ? { top: height * 0.2 } : subPos === "middle" ? { top: height * 0.45 } : { bottom: height * 0.11 }),
           width: "100%",
           padding: `0 ${70 * u}px`,
           textAlign: "center",
-          fontSize: 70 * u * (sub?.size ?? 1),
+          fontSize: fit ? fit.size : subSize,
+          ...(fit?.place === "band" ? { background: boardLook ? "rgba(255,255,255,0.92)" : "rgba(17,24,39,0.72)", paddingTop: 6 * u, paddingBottom: 6 * u } : {}),
           fontWeight: 900,
           lineHeight: 1.2,
           // Bảng trắng / trắng đen: chữ mực đậm trên nền sáng, không viền đen

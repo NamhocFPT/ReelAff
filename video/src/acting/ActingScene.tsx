@@ -14,6 +14,7 @@ import { boardSchedule, figureReveal, wordsShown } from "./board";
 import { SettingDefs } from "../templates/ReviewNhanh/settings";
 import { actionSpec } from "./catalog";
 import { cameraAt, motionAt } from "./motion";
+import { marksCeilingSvg } from "./layout";
 import { ParticleLayer } from "./particles";
 import { PropArt } from "./props";
 import { FLOOR, StageArt } from "./stages";
@@ -177,6 +178,10 @@ export const ActingScene: React.FC<{
       <svg width={width} height={height} viewBox={`0 ${vbY} 1080 ${vbH}`} preserveAspectRatio="xMidYMid slice">
         <SettingDefs accent={rig.accent} />
         <defs>
+          {/* Dấu hiệu (?, Zzz, nốt nhạc...) không lên vùng chữ phía trên đầu */}
+          <clipPath id="marks-clip">
+            <rect x={-200} y={marksCeilingSvg({ width, height })} width={1480} height={4000} />
+          </clipPath>
           <filter id="board-ink" colorInterpolationFilters="sRGB">
             <feColorMatrix type="saturate" values="0" />
             <feComponentTransfer>
@@ -254,7 +259,7 @@ export const ActingScene: React.FC<{
             </g>
           ))}
           {(!sched || t > sched.textFrom) && (
-            <g filter={inkFilter}>
+            <g filter={inkFilter} clipPath="url(#marks-clip)">
               <ParticleLayer kind={spec.particles} t={t} head={head} accent={rig.accent} />
             </g>
           )}
