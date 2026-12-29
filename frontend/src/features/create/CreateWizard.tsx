@@ -21,6 +21,7 @@ import { useApi } from "@/lib/useApi";
 
 import type { Brief, ContentLength } from "@/lib/types";
 
+import { MusicLibraryButton } from "../music/MusicPicker";
 import { briefOf, bodyFor, castOf, flowQuery, parseFlow, SOURCE_INFO, WIZARD_STEPS, type Count, type Flow, type Mode, type Source, presetFor } from "./flow";
 import { CastDrawer, castLabel, Drawer, REWRITE_INFO, SamplePanel } from "./Pickers";
 
@@ -187,6 +188,12 @@ function SourceStep({ flow, set }: { flow: Flow; set: (p: Partial<Flow>) => void
                 text={flow.source === "draft" ? "Bản nháp giữ phong cách cũ (đổi trong Phân cảnh)." : "Người que vẽ tay trên bảng trắng, từng nét hiện theo lời, có hiệu ứng âm thanh."}
               />
             </div>
+            {flow.style === "auto" && (
+              <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
+                Nhạc nền chọn theo nội dung từ thư viện nhạc (chuyện nghiêm túc không dùng nhạc vui); bật/tắt và nghe thử trong
+                <MusicLibraryButton label="Thư viện nhạc" />
+              </p>
+            )}
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             <div>

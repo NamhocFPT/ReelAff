@@ -39,6 +39,7 @@ from reelaff.api import autopilot as autopilot_api
 from reelaff.api import brief as brief_api
 from reelaff.api import images as images_api
 from reelaff.api import mcp as mcp_api
+from reelaff.api import music as music_api
 from reelaff.api import research as research_api
 from reelaff.api import studio as studio_api
 from reelaff.api import tiktok as tiktok_api
@@ -258,6 +259,17 @@ def create_app(
                 target=scheduler_loop, args=(app.state.ctx, stop), daemon=True, name="scheduler"
             )
             sched.start()
+
+            def _seed_music() -> None:  # 24 bản nhạc tự tạo (chỉ tạo bản còn thiếu, vài giây)
+                from reelaff.music.library import seed_generated
+
+                try:
+                    with Session(engine) as session:
+                        seed_generated(session, pipeline.media_root)
+                except Exception:  # noqa: BLE001
+                    log.exception("Không tạo được nhạc nền tự tạo")
+
+            threading.Thread(target=_seed_music, daemon=True, name="music-seed").start()
         yield
         stop.set()
         app.state.tasks.shutdown()
@@ -331,6 +343,7 @@ def create_app(
         research_api,
         brief_api,
         voices_api,
+        music_api,
     ):
         app.include_router(module.router)
     return app

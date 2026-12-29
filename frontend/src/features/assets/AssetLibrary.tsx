@@ -1,5 +1,6 @@
 "use client";
 
+import { MusicLibraryButton } from "../music/MusicPicker";
 import { BookOpen, Film, Music, Search, Star, Tag } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -236,6 +237,15 @@ export function AssetLibrary() {
   return (
     <div className="space-y-5">
       <ImageGenCard onCreated={() => void state.reload()} />
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-semibold">Thư viện nhạc nền</p>
+            <p className="text-sm text-muted">6 danh sách theo tâm trạng: nghe thử, nghe cùng giọng đọc, yêu thích, danh sách riêng, tải bài của bạn lên.</p>
+          </div>
+          <MusicLibraryButton label="Mở thư viện nhạc" />
+        </div>
+      </Card>
       <Card>
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
           <label className="relative block">

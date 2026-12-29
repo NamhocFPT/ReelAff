@@ -72,7 +72,13 @@ class PublishingService:
         if self.media_root and not path.exists():
             raise PublishRefusedError("Không tìm thấy file video đã dựng. Dựng lại rồi thử lại.")
 
-        fb_id = self.publisher.publish_reel(path, video.post_caption or video.caption)
+        from reelaff.music.library import with_music_credit
+
+        # Ghi công nhạc CC BY luôn có trong mô tả (xoá tay cũng được gắn lại lúc đăng)
+        text = video.post_caption or video.caption or ""
+        if video.music_credit:
+            text = with_music_credit(text, video.music_credit)
+        fb_id = self.publisher.publish_reel(path, text)
         # Ghi ngay: nếu bình luận lỗi thì KHÔNG đăng lại Reel lần nữa
         video.fb_video_id = fb_id
         video.fb_post_url = reel_url(fb_id)

@@ -35,7 +35,7 @@ router = APIRouter(prefix="/api", tags=["stock"])
 Provider = Literal["pexels", "pixabay"]
 Kind = Literal["video", "image"]
 CREDIT_PREFIX = "Cảnh nền: "
-_CREDIT_BLOCK = re.compile(r"\n*Cảnh nền: [^\n]*$")
+_CREDIT_BLOCK = re.compile(r"(?m)\n*^Cảnh nền: [^\n]*$")
 
 
 class PickIn(BaseModel):
@@ -81,12 +81,14 @@ def refresh_credits(session: Session, video: Video) -> None:
         line = credit_line(asset) if asset else None
         if line and line not in credits:
             credits.append(line)
-    base = _CREDIT_BLOCK.sub("", video.caption or "").rstrip()
+    from reelaff.music.library import with_music_credit
+
+    base = _CREDIT_BLOCK.sub("", with_music_credit(video.caption or "", "")).rstrip()
     if credits:
         block = CREDIT_PREFIX + ", ".join(credits)
-        video.caption = f"{base}\n\n{block}" if base else block
-    else:
-        video.caption = base
+        base = f"{base}\n\n{block}" if base else block
+    # dòng ghi công nhạc luôn ở cuối cùng
+    video.caption = with_music_credit(base, video.music_credit)
     session.add(video)
 
 

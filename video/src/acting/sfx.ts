@@ -67,6 +67,14 @@ export function voiceSpans(scenes: DuckScene[]): [number, number][] {
   return out;
 }
 
+/** Nhạc nền vào dần đầu video (0.6 giây) và nhỏ dần hết ở cuối (1.5 giây). */
+export function musicFade(t: number, total: number, fadeIn = 0.6, fadeOut = 1.5): number {
+  if (total <= 0) return 0;
+  const a = Math.min(1, Math.max(0, t / fadeIn));
+  const b = Math.min(1, Math.max(0, (total - t) / fadeOut));
+  return Math.min(a, b);
+}
+
 /** Hệ số âm lượng nhạc nền: nhỏ lại (0.4) khi có lời, lên dần trong 0.3 giây quanh chỗ nói. */
 export function duckGain(spans: [number, number][], t: number, low = 0.4, ramp = 0.3): number {
   let g = 1;

@@ -24,6 +24,7 @@ import { EditorTour, useTourSeen } from "./EditorTour";
 import { Inspector } from "./Inspector";
 import { applyDrafts, type SceneDraft, withOrigin } from "./props";
 import { type Clip, Timeline } from "./Timeline";
+import { MusicLibraryButton } from "../music/MusicPicker";
 
 const typing = (el: EventTarget | null) => el instanceof HTMLElement && (["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || el.isContentEditable);
 
@@ -421,6 +422,17 @@ export function EditorView({ videoId, pollMs = 3000 }: { videoId: number; pollMs
           onUpload: (f) => void runLogged(() => api.uploadMusic(video.id, f), "Thêm nhạc nền"),
           onVolume: (v) => void run(() => api.setMusicVolume(video.id, v)),
           onRemove: () => void runLogged(() => api.deleteMusic(video.id), "Bỏ nhạc nền"),
+          credit: video.music_credit ?? "",
+          library: (
+            <MusicLibraryButton
+              videoId={video.id}
+              currentId={video.music_track_id ?? null}
+              voice={video.voice ?? undefined}
+              disabled={locked}
+              label={video.music_name ? "Đổi bài" : "Chọn từ thư viện nhạc"}
+              onUsed={() => void run(() => api.storyboard(video.id), "Đã đổi nhạc nền")}
+            />
+          ),
         }}
       />
       </div>

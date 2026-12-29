@@ -2,7 +2,7 @@ import { AbsoluteFill, Audio, Loop, Sequence, spring, useCurrentFrame, useVideoC
 
 import { fitSubtitle } from "../../acting/layout";
 import { ActingScene } from "../../acting/ActingScene";
-import { duckGain, sfxCues, voiceSpans } from "../../acting/sfx";
+import { duckGain, musicFade, sfxCues, voiceSpans } from "../../acting/sfx";
 import { Background, type Brand, hasOwnTitle, LAYOUTS, resolveSrc, shortLine, Stickers } from "./scenes";
 import {
   activeIndex,
@@ -113,7 +113,7 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
       {voiceAudio && !scenes?.length ? <Audio src={resolveSrc(voiceAudio)} /> : null}
       {music ? (
         <Loop durationInFrames={Math.max(1, Math.round(total * fps))}>
-          <Audio src={resolveSrc(music)} volume={(f) => musicVolume * duckGain(spans, f / fps)} loop />
+          <Audio src={resolveSrc(music)} volume={(f) => musicVolume * duckGain(spans, f / fps) * musicFade(f / fps, total)} loop />
         </Loop>
       ) : null}
 

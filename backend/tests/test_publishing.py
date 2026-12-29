@@ -110,3 +110,17 @@ def test_service_enforces_daily_limit(session):
     with pytest.raises(PublishRefusedError):
         svc.publish(v.id)
     assert pub.reels == []
+
+
+def test_publish_appends_music_credit_even_if_caption_edited(session):
+    from reelaff.music.library import kevin_credit
+
+    pub = FakePublisher()
+    v = _add(session, VideoStatus.APPROVED)
+    v.music_credit = kevin_credit("Bài CC")
+    v.post_caption = "Caption tôi tự sửa, không có ghi công"
+    session.add(v)
+    session.commit()
+    PublishingService(session, pub, PublishPolicy(), clock=lambda: NOW).publish(v.id)
+    assert pub.reels[0][1].endswith("Nhạc: " + kevin_credit("Bài CC"))
+    assert pub.reels[0][1].startswith("Caption tôi tự sửa")

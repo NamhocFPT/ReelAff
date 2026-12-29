@@ -6,7 +6,7 @@ import type { ReviewNhanhProps } from "@video/templates/ReviewNhanh/schema";
 
 import { ApiError } from "./api-error";
 import { startTask } from "./tasks";
-import type { Brief, ChannelReport, KeywordReport, NicheChannel, OutlierVideo, ResearchHistoryItem, ResearchMeta, ResearchOptions, ResearchVideo, ScriptScoreResult, VideoInsight, ImageGenOptions, ImageGenResult, ImageKind, TikTokPack, TrendOptions, TrendQuery, TrendResult, StudioAction, StudioBoard, StudioBulkResult, McpState, AssetLibraryData, AiUsage, Acting, BrandDna, BrandDnaState, DnaAnalysis, AiCommandResult, EditOp, EditorPresets, TimedWord, VariationResult, VideoVersionItem, AutopilotConfig, AutopilotData, AutopilotDigest, PlanItem, ActingCatalog, AiChoice, AiSettings, Aspect, AutoBatch, AutoInput, AutoRun, BatchInput, BrandKit, ChannelProfile, Character, CharacterInput, CharacterLibrary, CheckResponse, CheckResult, ContentLength, ContentSection, DashboardData, FreeformOptions, Idea, IdeasResult, IdeaStatus, Integration, MainContent, ManualProductInput, Offer, OfferPage, OfferSort, Onboarding, PostDraft, Product, Provider, QueueData, QueueItem, Reference, ReferenceApply, ReferenceLinkResult, ReportSummary, SaveResult, SceneEdit, ScriptsResult, Series, SeriesInput, SettingId, StockItem, StockProvider, Storyboard, User, Video, Workflow, RemixStyle, Preset, Look, AiCallEstimate, VoiceCatalog, VoicePreview } from "./types";
+import type { Brief, ChannelReport, KeywordReport, NicheChannel, OutlierVideo, ResearchHistoryItem, ResearchMeta, ResearchOptions, ResearchVideo, ScriptScoreResult, VideoInsight, ImageGenOptions, ImageGenResult, ImageKind, TikTokPack, TrendOptions, TrendQuery, TrendResult, StudioAction, StudioBoard, StudioBulkResult, McpState, AssetLibraryData, AiUsage, Acting, BrandDna, BrandDnaState, DnaAnalysis, AiCommandResult, EditOp, EditorPresets, TimedWord, VariationResult, VideoVersionItem, AutopilotConfig, AutopilotData, AutopilotDigest, PlanItem, ActingCatalog, AiChoice, AiSettings, Aspect, AutoBatch, AutoInput, AutoRun, BatchInput, BrandKit, ChannelProfile, Character, CharacterInput, CharacterLibrary, CheckResponse, CheckResult, ContentLength, ContentSection, DashboardData, FreeformOptions, Idea, IdeasResult, IdeaStatus, Integration, MainContent, ManualProductInput, Offer, OfferPage, OfferSort, Onboarding, PostDraft, Product, Provider, QueueData, QueueItem, Reference, ReferenceApply, ReferenceLinkResult, ReportSummary, SaveResult, SceneEdit, ScriptsResult, Series, SeriesInput, SettingId, StockItem, StockProvider, Storyboard, User, Video, Workflow, RemixStyle, Preset, Look, AiCallEstimate, VoiceCatalog, VoicePreview, MusicLibrary, MusicListId, MusicMix, MusicTrack } from "./types";
 
 export { ApiError } from "./api-error";
 
@@ -340,6 +340,26 @@ export const api = {
   },
   setMusicVolume: (videoId: number, volume: number) => request<Storyboard>("PATCH", `/api/videos/${videoId}/music`, { volume }),
   deleteMusic: (videoId: number) => request<Storyboard>("DELETE", `/api/videos/${videoId}/music`),
+  musicLibrary: () => request<MusicLibrary>("GET", "/api/music"),
+  musicPref: (trackId: number, pref: { favorite?: boolean; banned?: boolean }) => request<MusicTrack>("PUT", `/api/music/${trackId}/pref`, pref),
+  musicSettings: (auto_music: boolean) => request<{ auto_music: boolean }>("PUT", "/api/music/settings", { auto_music }),
+  musicMix: (trackId: number, voice: string, volume?: number) =>
+    request<MusicMix>("POST", `/api/music/${trackId}/mix-preview`, { voice, ...(volume != null ? { volume } : {}) }),
+  useMusicTrack: (videoId: number, trackId: number | null) => request<Storyboard>("POST", `/api/videos/${videoId}/music-track`, { track_id: trackId }),
+  createMusicList: (name: string, track_ids: number[]) => request<{ id: number; name: string; track_ids: number[] }>("POST", "/api/music/lists", { name, track_ids }),
+  updateMusicList: (id: number, name: string, track_ids: number[]) =>
+    request<{ id: number; name: string; track_ids: number[] }>("PUT", `/api/music/lists/${id}`, { name, track_ids }),
+  deleteMusicList: (id: number) => request<void>("DELETE", `/api/music/lists/${id}`),
+  uploadMusicTrack: (file: File, meta: { title: string; list_id: MusicListId; rights: boolean; artist?: string; source_url?: string }) => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("title", meta.title);
+    form.append("list_id", meta.list_id);
+    form.append("rights", String(meta.rights));
+    if (meta.artist) form.append("artist", meta.artist);
+    if (meta.source_url) form.append("source_url", meta.source_url);
+    return requestForm<MusicTrack>("/api/music/upload", form);
+  },
   rebuild: (videoId: number) => request<Storyboard>("POST", `/api/videos/${videoId}/rebuild`),
   splitScene: (id: number) => request<Storyboard>("POST", `/api/scenes/${id}/split`),
   mergeNext: (id: number) => request<Storyboard>("POST", `/api/scenes/${id}/merge-next`),

@@ -44,7 +44,7 @@ export function Timeline({
   onSelect: (id: number) => void;
   onReorder: (ids: number[]) => void;
   playerRef: RefObject<PlayerRef | null>;
-  music: { name: string; volume: number; onUpload: (f: File) => void; onVolume: (v: number) => void; onRemove: () => void };
+  music: { name: string; volume: number; onUpload: (f: File) => void; onVolume: (v: number) => void; onRemove: () => void; library?: React.ReactNode; credit?: string };
   disabled: boolean;
 }) {
   const [t, setT] = useState(0);
@@ -141,7 +141,7 @@ export function Timeline({
             })}
           </ol>
           <div aria-hidden className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-primary" style={{ left: t * PX }} />
-          <div className="mt-2 flex h-10 items-center gap-3 rounded-xl bg-surface-2/60 px-3 text-xs">
+          <div className="mt-2 flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl py-1 bg-surface-2/60 px-3 text-xs">
             <Music2 size={14} />
             {music.name ? (
               <>
@@ -164,12 +164,15 @@ export function Timeline({
                 <button type="button" disabled={disabled} onClick={music.onRemove} aria-label="Bỏ nhạc nền" className="rounded-full p-1 hover:bg-surface">
                   <Trash2 size={14} />
                 </button>
+                {music.library}
+                {music.credit && <span className="hidden truncate text-muted xl:inline" title={music.credit}>Ghi công tự thêm khi đăng</span>}
               </>
             ) : (
               <button type="button" disabled={disabled} onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1 rounded-full bg-surface px-3 py-1 hover:brightness-125 disabled:opacity-50">
-                <Upload size={12} /> Thêm nhạc nền (file của bạn: MP3, WAV, M4A)
+                <Upload size={12} /> Tải file nhạc của bạn
               </button>
             )}
+            {!music.name && music.library}
             <input
               ref={fileRef}
               type="file"

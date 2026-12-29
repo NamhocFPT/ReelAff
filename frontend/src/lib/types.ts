@@ -619,6 +619,8 @@ export interface Storyboard {
     music_name?: string;
     music_url?: string | null;
     music_volume?: number;
+    music_track_id?: number | null;
+    music_credit?: string;
     rebuild_pending?: boolean;
   };
   scenes: Scene[];
@@ -1330,4 +1332,41 @@ export interface VoiceCatalog {
   sample_text: string;
   max_text: number;
   speed_supported: boolean;
+}
+
+export type MusicListId = "ke_chuyen" | "hoi_hop" | "vui_nhon" | "nhe_nhang" | "nang_dong" | "trang_trong";
+
+export interface MusicTrack {
+  id: number;
+  title: string;
+  artist: string;
+  list_id: MusicListId;
+  source: "generated" | "incompetech" | "opengameart" | "upload";
+  source_url: string;
+  license_name: string;
+  license_url: string;
+  credit_text: string;
+  needs_credit: boolean;
+  duration: number;
+  bpm: number | null;
+  mine: boolean;
+  favorite: boolean;
+  banned: boolean;
+  usable: boolean;
+  problem: string;
+  url: string | null;
+}
+
+export interface MusicLibrary {
+  lists: { id: MusicListId; label: string; count: number }[];
+  tracks: MusicTrack[];
+  my_lists: { id: number; name: string; track_ids: number[] }[];
+  auto_music: boolean;
+}
+
+export interface MusicMix {
+  status: "ready" | "pending" | "missing" | "error";
+  url?: string;
+  voice?: string;
+  error?: string;
 }

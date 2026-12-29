@@ -65,7 +65,12 @@ def tiktok_pack(
     draft = compose_post(session, user, v, product)
     affiliate = has_affiliate(v, product)
     extra = [page_tag(draft.get("page_name", "")), "#reviewsanpham" if affiliate else "#meohay"]
-    caption, tags = tiktok_caption(v.post_caption or draft["caption"], extra)
+    from reelaff.music.library import CREDIT_PREFIX, with_music_credit
+
+    caption, tags = tiktok_caption(with_music_credit(v.post_caption or draft["caption"], ""), extra)
+    credit = CREDIT_PREFIX + v.music_credit if v.music_credit else ""
+    if credit:  # ghi công nhạc CC BY: giữ nguyên cả đường dẫn giấy phép, không bị cắt
+        caption = f"{caption[: max(0, CAPTION_MAX - len(credit) - 2)].rstrip()}\n\n{credit}"
     bg_ids = [s.background_id for s in session.exec(select(Scene).where(Scene.video_id == v.id))]
     ai_images = bool(
         [i for i in bg_ids if i]
@@ -95,12 +100,18 @@ def tiktok_pack(
     kit = session.exec(select(BrandKit).where(BrandKit.user_id == user.id)).first()
     mascot = host.name if host else (kit.mascot_name if kit else "") or "mình"
     hook = scenes[0].narration if scenes else ""
-    body = TAG.sub("", URL.sub("", v.post_caption or draft["caption"])).strip()
+    body = TAG.sub(
+        "", URL.sub("", with_music_credit(v.post_caption or draft["caption"], ""))
+    ).strip()
     return {
         "video_id": v.id,
         "title": v.title,
         "post_title": cover_title(v.title, hook, limit=60),
-        "description": (re.sub(r"\n{3,}", "\n\n", body) or v.topic or v.title)[:1000],
+        "description": with_music_credit(
+            (re.sub(r"\n{3,}", "\n\n", body) or v.topic or v.title)[: 1000 - len(credit) - 2],
+            v.music_credit,
+        ),
+        "music_credit": credit,
         "pinned_comment": pinned_comment(
             affiliate, engagement_question(v.topic or v.title, mascot)
         ),

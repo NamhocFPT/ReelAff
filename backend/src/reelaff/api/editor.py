@@ -128,9 +128,9 @@ def _music_kind(data: bytes, filename: str) -> str | None:
 
 
 def _drop_music(folder: Path, video: Video) -> None:
-    if video.music_path:
-        (folder / video.music_path).unlink(missing_ok=True)
-    video.music_path, video.music_name = None, ""
+    from reelaff.music.library import detach
+
+    detach(video, folder)  # bỏ cả dòng ghi công của bài cũ
 
 
 @router.post("/videos/{video_id}/music")

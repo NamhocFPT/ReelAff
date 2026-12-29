@@ -118,6 +118,8 @@ class CreateVideoIn(BaseModel):
     # mọi cảnh đều có hoạt cảnh)
     # "auto" = tự chọn phong cách + người dẫn theo nội dung (storyboard/style_pick.py)
     preset: Literal["", "stickman_story", "auto"] = ""
+    # Nhạc nền khi tự chọn phong cách: auto = chọn từ Thư viện nhạc theo nội dung, off = không nhạc
+    music: Literal["auto", "off"] = "auto"
     # loại nội dung AI đã ghi kèm lúc viết kịch bản (chỉ dùng khi từ khoá không chắc)
     content_kind: str = Field(default="", max_length=12)
 
@@ -524,6 +526,8 @@ def storyboard_out(session: Session, video: Video, product: Product | None) -> d
             "music_name": video.music_name if video.music_path else "",
             "music_url": media_url(video.id, video.music_path),
             "music_volume": video.music_volume,
+            "music_track_id": video.music_track_id if video.music_path else None,
+            "music_credit": video.music_credit,
             "rebuild_pending": video.rebuild_pending,
         },
         "scenes": [scene_out(s, session) for s in scenes],
@@ -729,7 +733,11 @@ def build_video(
         if not video.pacing:  # chuỗi / bạn chưa đặt nhịp -> áp mẫu nhịp theo loại nội dung
             apply_pacing(session, video, pick.pacing)
             parts.append(f"nhịp {PACING_LABEL[pick.pacing].lower()}")
-        parts.append(auto_music(session, c, user, video, pick.moods))
+        serious = acting_mod.is_serious(
+            " ".join([video.title, video.topic or "", *(d.narration for d in drafts)])
+        )
+        off = body.music == "off" or (kit is not None and not kit.auto_music)
+        parts.append(auto_music(session, c, user, video, pick, serious, off))
         video.style_reason = f"Tự chọn: {', '.join(parts)} – {pick.reason}"
         session.add(video)
     session.commit()
@@ -753,15 +761,43 @@ def apply_pacing(session: Session, video: Video, preset: str) -> None:
     video.pacing = preset
 
 
-def auto_music(session: Session, c: AppContext, user: User, video: Video, moods) -> str:
-    """Chọn nhạc nền CHỈ từ nhạc bạn đã tải lên (Kho tài nguyên) theo nhãn tâm trạng.
-    Không có bản hợp -> không nhạc. Trả về phần mô tả cho dòng lý do."""
+def auto_music(
+    session: Session,
+    c: AppContext,
+    user: User,
+    video: Video,
+    pick: StylePick,
+    serious: bool = False,
+    off: bool = False,
+) -> str:
+    """Chọn nhạc nền từ Thư viện nhạc theo loại nội dung (chuyện nghiêm túc không bao giờ vui
+    nhộn), tránh bài vừa dùng. Trả về phần mô tả cho dòng lý do, nêu đúng tên bài."""
+    from reelaff.music.library import LISTS, attach, pick_track
+
     if video.music_path:
         return "giữ nhạc bạn đã chọn"
+    if off:
+        return "không nhạc (bạn đã tắt nhạc nền)"
+    own = _own_tagged_music(session, c, user, video, pick.moods, serious)
+    if own:
+        return own
+    track, list_id = pick_track(session, user, pick.kind, serious, c.pipeline.media_root)
+    if track is None:
+        return "không nhạc (thư viện nhạc chưa có bài hợp)"
+    attach(session, user, video, track, c.pipeline.media_root, c.pipeline.media_dir(video.id))
+    return f"nhạc “{track.title}” ({LISTS[list_id].split(' (')[0].lower()})"
+
+
+def _own_tagged_music(
+    session: Session, c: AppContext, user: User, video: Video, moods, serious: bool
+) -> str:
+    """Nhạc bạn tự tải lên ở Kho tài nguyên và gắn nhãn tâm trạng: ưu tiên trước thư viện."""
     metas = session.exec(
         select(AssetMeta).where(AssetMeta.user_id == user.id, AssetMeta.kind == "music")
     ).all()
     for mood in moods:
+        if serious and music_has_mood(["vui"], mood):
+            continue  # chuyện nghiêm túc không dùng nhạc vui
         cands = [m for m in metas if music_has_mood(json.loads(m.tags_json or "[]"), mood)]
         cands.sort(key=lambda m: (m.last_used_at is not None, m.last_used_at or m.updated_at))
         for m in cands:  # bản ít dùng gần đây trước, để các video không trùng nhạc
@@ -780,8 +816,7 @@ def auto_music(session: Session, c: AppContext, user: User, video: Video, moods)
             m.last_used_at = utcnow()
             session.add(m)
             return f"nhạc “{src.music_name or src.music_path}” ({mood})"
-    want = " / ".join(moods)
-    return f"không nhạc (chưa có nhạc gắn nhãn {want} trong Kho tài nguyên)"
+    return ""
 
 
 @router.post("/videos/{video_id}/resplit")

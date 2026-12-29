@@ -149,6 +149,9 @@ class Video(SQLModel, table=True):
     music_path: str | None = None  # nhạc nền người dùng tải lên (file trong thư mục video)
     music_name: str = ""  # tên gốc của file nhạc, chỉ để hiển thị
     music_volume: float = 0.15
+    # Bài trong Thư viện nhạc đang dùng + dòng ghi công bắt buộc (CC BY); trống = không cần
+    music_track_id: int | None = None
+    music_credit: str = ""
     rebuild_pending: bool = False  # "Lưu & dựng lại": dựng video khi mọi cảnh xong
     status: VideoStatus = Field(default=VideoStatus.DRAFT, index=True)
     review_note: str | None = None
@@ -336,6 +339,7 @@ class BrandKit(SQLModel, table=True):
     )
     default_voice: str = ""  # trống = giọng mặc định của hệ thống
     favorite_voices: str = "[]"  # giọng đã gắn sao (đưa lên đầu danh sách)
+    auto_music: bool = True  # tự chọn nhạc nền theo nội dung (tắt = video mới không có nhạc)
     target_seconds: int = 18
     # Bạn diễn thứ hai (nhân vật tròn tự vẽ) cho cảnh thoại của video nội dung tự do
     friend_name: str = "Mây"
@@ -663,3 +667,52 @@ class ApiToken(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
     last_used_at: datetime | None = None
     revoked_at: datetime | None = None
+
+
+class MusicTrack(SQLModel, table=True):
+    """Một bài trong Thư viện nhạc nền. user_id trống = thư viện chung (nhạc tự tạo bằng mã /
+    nhạc tải từ nguồn được phép). Không có dữ liệu giấy phép thì không được dùng."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
+    slug: str = Field(index=True)  # mã ổn định (vd. gen-ke_chuyen-1)
+    list_id: str = Field(
+        index=True
+    )  # ke_chuyen | hoi_hop | vui_nhon | nhe_nhang | nang_dong | trang_trong
+    title: str
+    artist: str = ""
+    source: str = "generated"  # generated | incompetech | opengameart | upload
+    source_url: str = ""
+    license_name: str = ""
+    license_url: str = ""
+    credit_text: str = ""  # bắt buộc ghi khi giấy phép là CC BY
+    downloaded_at: datetime = Field(default_factory=utcnow)
+    duration: float = 0.0
+    bpm: int | None = None
+    sha256: str = ""
+    file_name: str = ""  # trong data/media/music/
+    instrumental: bool = True
+    rights_confirmed: bool = False  # bài bạn tải lên: bạn xác nhận có quyền dùng
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class MusicPref(SQLModel, table=True):
+    """Lựa chọn riêng của từng người với một bài: yêu thích, không dùng nữa, lần dùng gần nhất."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    track_id: int = Field(foreign_key="musictrack.id", index=True)
+    favorite: bool = False
+    banned: bool = False
+    use_count: int = 0
+    last_used_at: datetime | None = None
+
+
+class MusicList(SQLModel, table=True):
+    """Danh sách nhạc tự tạo của bạn (thêm / bớt bài từ thư viện)."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    name: str
+    track_ids_json: str = "[]"
+    created_at: datetime = Field(default_factory=utcnow)
