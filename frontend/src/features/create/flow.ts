@@ -1,6 +1,6 @@
 /** Quy trình "Tạo video" duy nhất: lựa chọn ở bước 1 nằm trên URL nên rời trang, quay lại vẫn còn. */
 
-import type { Brief, ContentLength, Rewrite } from "@/lib/types";
+import type { Brief, ContentLength, NextPart, Rewrite } from "@/lib/types";
 
 export type Source = "product" | "topic" | "idea" | "reference" | "draft";
 export type Mode = "manual" | "auto";
@@ -29,12 +29,15 @@ export interface Flow {
   ideas: number[];
   /** "" = giọng của người dẫn */
   voice: string;
+  /** Phần sau: Tự động / Có / Không (quy chế kịch bản) */
+  nextPart: NextPart;
 }
 
 const SOURCES: Source[] = ["product", "topic", "idea", "reference", "draft"];
 const STYLES: Style[] = ["auto", "default", "stickman"];
 const REWRITES: Rewrite[] = ["close", "balanced", "creative"];
 const LENGTHS: ContentLength[] = ["short", "medium", "long"];
+const NEXT_PARTS: NextPart[] = ["auto", "yes", "no"];
 const num = (v: string | null | undefined) => (v && Number(v) > 0 ? Number(v) : undefined);
 const pick = <T extends string>(v: string | null | undefined, list: readonly T[], dflt: T): T => (list.includes(v as T) ? (v as T) : dflt);
 
@@ -76,6 +79,7 @@ export function parseFlow(get: (k: string) => string | null | undefined, saved?:
     idea: num(get("idea")) ?? (source === "idea" && !has("idea") ? (b.idea ?? undefined) : undefined),
     ideas: ideasRaw.slice(0, 20),
     voice: (has("voice") ? get("voice") : b.voice) ?? "",
+    nextPart: pick(get("next") ?? b.next_part, NEXT_PARTS, "auto"),
   };
 }
 
@@ -97,6 +101,7 @@ export function flowQuery(f: Partial<Flow>): string {
   if (f.idea) q.set("idea", String(f.idea));
   if (f.ideas?.length) q.set("ideas", f.ideas.join(","));
   if (f.voice && f.source !== "draft") q.set("voice", f.voice);
+  if (f.nextPart && f.nextPart !== "auto" && f.source !== "draft") q.set("next", f.nextPart);
   const s = q.toString();
   return s ? `/create?${s}` : "/create";
 }
@@ -119,6 +124,7 @@ export function briefOf(f: Flow): Brief {
     idea: f.idea ?? null,
     ideas: f.ideas,
     voice: f.voice,
+    next_part: f.nextPart,
   };
 }
 
@@ -127,7 +133,7 @@ export function briefOf(f: Flow): Brief {
 export const createFromRef = (ref: number, rewrite?: Rewrite) => `/create?source=reference&ref=${ref}${rewrite && rewrite !== "close" ? `&rewrite=${rewrite}` : ""}`;
 
 /** Lựa chọn người dẫn / chuỗi / độ dài gửi kèm khi tạo video */
-export const castOf = (f: Flow) => ({ host_id: f.series ? null : f.host || null, series_id: f.series || null, length: f.length, voice: f.voice });
+export const castOf = (f: Flow) => ({ host_id: f.series ? null : f.host || null, series_id: f.series || null, length: f.length, voice: f.voice, next_part: f.nextPart });
 
 /** Bước 2 hiển thị phần nào (dùng lại các form có sẵn, không lặp code). */
 export type Body = "batch" | "auto" | "product" | "topic" | "idea" | "reference" | "draft";

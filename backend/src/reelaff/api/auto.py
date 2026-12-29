@@ -13,7 +13,9 @@ from reelaff.auto import (
     ACTIVE,
     NO_PHOTO,
     AutoError,
+    accept_script,
     cancel_run,
+    edit_script,
     has_real_photo,
     resume_run,
     run_out,
@@ -46,6 +48,7 @@ class AutoIn(BaseModel):
     rewrite: Literal["close", "balanced", "creative"] = "close"
     idea_id: int | None = None  # từ ý tưởng đã lưu (giữ kịch bản của ý tưởng)
     voice: str = ""  # "" = giọng của người dẫn / mặc định
+    next_part: Literal["auto", "yes", "no"] = "auto"  # Phần sau (quy chế kịch bản)
 
     @model_validator(mode="after")
     def _need_subject(self):
@@ -134,6 +137,7 @@ def new_run(
         rewrite=body.rewrite,
         idea_id=body.idea_id,
         voice=body.voice,
+        next_part=body.next_part,
     )
     if ref_notes:  # học từ video mẫu: giữ đúng ý chính (xem references/fidelity.py)
         run.state_json = json.dumps({"ref_notes": ref_notes}, ensure_ascii=False)
@@ -189,6 +193,30 @@ def resume(
     return _act(session, _owned_run(session, user, run_id), resume_run)
 
 
+@router.post("/runs/{run_id}/accept-script")
+def accept(
+    run_id: int, user: User = Depends(current_user), session: Session = Depends(get_session)
+) -> dict:
+    """ "Vẫn dùng" kịch bản chưa đạt quy chế."""
+    return _act(session, _owned_run(session, user, run_id), accept_script)
+
+
+class ScriptIn(BaseModel):
+    lines: list[str] = Field(min_length=2, max_length=20)
+
+
+@router.put("/runs/{run_id}/script")
+def put_script(
+    run_id: int,
+    body: ScriptIn,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    """Sửa lời khi ở trạng thái Cần sửa: kiểm lại bằng code (không gọi AI)."""
+    run = _owned_run(session, user, run_id)
+    return _act(session, run, lambda s, r: edit_script(s, r, [strip_links(x) for x in body.lines]))
+
+
 # ---------- Hàng loạt ----------
 
 
@@ -206,6 +234,7 @@ class BatchIn(BaseModel):
     rewrite: Literal["close", "balanced", "creative"] = "close"
     idea_ids: list[int] = Field(default_factory=list, max_length=MAX_BATCH)  # nhiều ý tưởng
     voice: str = ""
+    next_part: Literal["auto", "yes", "no"] = "auto"
 
     @model_validator(mode="after")
     def _clean(self):
@@ -248,6 +277,7 @@ def batch_out(session: Session, batch_id: str, runs: list[AutoRun]) -> dict:
         "active": count(*ACTIVE),
         "done": count("done"),
         "failed": count("failed"),
+        "needs_fix": count("needs_fix"),
         "cancelled": count("cancelled"),
         "ready_for_review": review,
         "progress": round(sum(i["progress"] for i in items) / len(items)),
@@ -270,6 +300,7 @@ def create_batch(
         "length": body.length,
         "preset": body.preset,
         "voice": body.voice,
+        "next_part": body.next_part,
     }
     validate_subject(session, user, AutoIn(topic="x", **shared))
     active = session.exec(

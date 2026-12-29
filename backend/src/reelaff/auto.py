@@ -210,6 +210,10 @@ def run_out(session: Session, run: AutoRun) -> dict:
         "rewrite": run.rewrite,
         "idea_id": run.idea_id,
         "voice": run.voice,
+        "next_part": run.next_part,
+        "rules": st.get("rules"),
+        "rules_override": bool(st.get("rules_override")),
+        "next_idea": st.get("next_part"),
         "batch_id": run.batch_id,
         "stock_mode": run.stock_mode,
         "length": run.length,
@@ -495,6 +499,7 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
                         length,
                         "auto",
                         idea_text,
+                        next_part=run.next_part,  # type: ignore[arg-type]
                     )
                 )
                 if llm is not None
@@ -507,6 +512,25 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
         lines, score_note = _check_hook(session, run, llm, lines, idea.hook)
         if score_note:
             note = f"{note} · {score_note}".strip(" ·") if note else score_note
+        # Quy chế kịch bản: kiểm; chưa đạt thì tự viết lại MỘT lần các cảnh chưa đạt
+        from reelaff.ideas.main_content import enforce
+        from reelaff.ideas.script_rules import recent_hook_types
+
+        content.narration = lines
+        content = enforce(
+            content,
+            llm,
+            persona,
+            product,
+            run.topic,
+            st.get("ref_notes", ""),
+            next_part=run.next_part,  # type: ignore[arg-type]
+            recent_hook_types=recent_hook_types(session, run.user_id),
+        )
+        lines = [x for x in content.narration if x]
+        rules = content.rules or {}
+        if content.rules_rewritten:
+            note = f"{note} · đã sửa theo quy chế".strip(" ·")
         caption = content.caption
         if content.hashtags:
             caption = f"{caption}\n{' '.join(content.hashtags)}"
@@ -516,10 +540,28 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
             caption=caption.strip()[:1000],
             main_points=[{"title": p.title, "detail": p.detail} for p in content.points],
             kind=content.kind,  # loại nội dung AI ghi kèm (không tốn thêm lượt)
+            rules=rules,
+            hook_type=rules.get("hook_type", ""),
+            next_part=content.next_part,
         )
         mark(run, "script", "done", note or f"{len(lines)} câu")
         _save(session, run)
         st = state_of(run)
+
+    # Cổng quy chế: chưa đạt (sau 1 lần tự sửa) thì dừng ở "Cần sửa" — không chia cảnh, không dựng.
+    # Bạn sửa lời rồi chạy tiếp, hoặc bấm "Vẫn dùng".
+    rules = st.get("rules") or {}
+    if not run.video_id and rules and not rules.get("ok", True) and not st.get("rules_override"):
+        msg = "Chưa đạt quy chế: " + "; ".join(
+            f"{p['part_label']}"
+            + (f" (cảnh {p['index'] + 1})" if p.get("index") is not None else "")
+            + f": {p['reason']}"
+            for p in rules.get("problems", [])
+        )
+        mark(run, "script", "needs_fix", msg[:500])
+        run.status, run.error = "needs_fix", msg[:500]
+        _save(session, run)
+        return
 
     # 4–5. Chia cảnh + gán mẫu cảnh / nhân vật (tạo video, duyệt cảnh, đưa vào hàng đợi)
     if not run.video_id:
@@ -561,6 +603,9 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
             preset=run.preset if run.preset in ("stickman_story", "auto") else "",
             content_kind=st.get("kind", ""),
             voice=run.voice or None,
+            hook_type=st.get("hook_type", ""),
+            rules=st.get("rules") or None,
+            next_part=st.get("next_part") if run.next_part != "no" else None,
         )
         # chọn lại theo kịch bản đã viết (+ loại AI ghi kèm khi từ khoá không chắc);
         # người dẫn đã chọn ở trên được giữ (host_id)
@@ -769,7 +814,7 @@ def start_run(session: Session, run: AutoRun) -> AutoRun:
 
 
 def cancel_run(session: Session, run: AutoRun) -> AutoRun:
-    if run.status not in ACTIVE and run.status != "failed":
+    if run.status not in ACTIVE and run.status not in ("failed", "needs_fix"):
         raise AutoError("Lần chạy này đã kết thúc")
     if run.video_id:
         video = session.get(Video, run.video_id)
@@ -813,6 +858,56 @@ def resume_run(session: Session, run: AutoRun) -> AutoRun:
     mark(run, run.stage if run.stage not in AI_STAGES else "voice", "running", "Chạy tiếp")
     _save(session, run)
     return run
+
+
+def accept_script(session: Session, run: AutoRun) -> AutoRun:
+    """ "Vẫn dùng": dùng kịch bản dù chưa đạt quy chế (bạn tự chịu trách nhiệm), chạy tiếp."""
+    if run.status != "needs_fix":
+        raise AutoError("Kịch bản này không ở trạng thái Cần sửa")
+    set_state(run, rules_override=True)
+    mark(run, "script", "done", "Vẫn dùng (bạn chọn, kịch bản chưa đạt quy chế)")
+    run.error = None
+    return start_run(session, run)
+
+
+def edit_script(session: Session, run: AutoRun, lines: list[str]) -> AutoRun:
+    """Bạn sửa lời ở trạng thái Cần sửa: kiểm lại bằng code (không gọi AI); đạt thì chạy tiếp."""
+    from reelaff.api.brand import get_kit
+    from reelaff.ideas.ideator import product_facts
+    from reelaff.ideas.persona import persona_of
+    from reelaff.ideas.script_rules import check
+    from reelaff.storyboard.acting import is_serious
+
+    if run.status != "needs_fix":
+        raise AutoError("Kịch bản này không ở trạng thái Cần sửa")
+    lines = [x.strip() for x in lines if x and x.strip()]
+    if len(lines) < 2:
+        raise AutoError("Kịch bản cần ít nhất 2 câu")
+    user = session.get(User, run.user_id)
+    product = session.get(Product, run.product_id) if run.product_id else None
+    persona = persona_of(get_kit(session, user))
+    st = state_of(run)
+    nxt = (st.get("next_part") or {}).get("outline", "") if run.next_part != "no" else ""
+    v = check(
+        lines,
+        fmt="episode" if nxt else "standalone",
+        next_outline=nxt,
+        topic=run.topic or (product.name if product else ""),
+        source=product_facts(product) if product else "",
+        names=(persona.mascot_name,),
+        greetings=(persona.opening,) if persona.opening else (),
+        serious=is_serious(f"{run.topic} {' '.join(lines)}"),
+    )
+    set_state(run, script="\n".join(lines), rules=v.out(), hook_type=v.hook_type)
+    if not v.ok:
+        msg = "Chưa đạt quy chế: " + v.summary()
+        mark(run, "script", "needs_fix", msg[:500])
+        run.error = msg[:500]
+        _save(session, run)
+        return run
+    mark(run, "script", "done", "Bạn đã sửa, đạt quy chế")
+    run.error = None
+    return start_run(session, run)
 
 
 def recover_runs(session: Session) -> None:

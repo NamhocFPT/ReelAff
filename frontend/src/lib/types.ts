@@ -239,6 +239,7 @@ export interface ScriptVariant {
   caption: string;
   hashtags: string[];
   slots: string[];
+  rules?: RulesVerdict;
 }
 
 export interface ScriptsResult {
@@ -858,7 +859,30 @@ export interface AutoStage {
   detail: string;
 }
 
-export type AutoStatus = "queued" | "running" | "waiting" | "done" | "failed" | "cancelled";
+export type AutoStatus = "queued" | "running" | "waiting" | "done" | "failed" | "cancelled" | "needs_fix";
+
+/** Quy chế kịch bản: một lỗi (chặn) hoặc lưu ý (không chặn) ở một cảnh. */
+export interface RuleProblem {
+  part: "hook" | "payoff" | "middle" | "ending" | "banned" | "facts";
+  part_label: string;
+  reason: string;
+  index: number | null;
+  line: string;
+  gate: boolean;
+  scene_id?: number | null;
+}
+export interface RulesVerdict {
+  ok: boolean;
+  label: string;
+  problems: RuleProblem[];
+  warnings: RuleProblem[];
+  hook_type: string;
+  fmt: string;
+  with_plan: boolean;
+  summary?: string;
+}
+/** Phần sau: Tự động / Có / Không */
+export type NextPart = "auto" | "yes" | "no";
 
 export interface AutoRun {
   id: number;
@@ -883,6 +907,10 @@ export interface AutoRun {
   stock_mode?: StockMode;
   progress: number;
   stages: AutoStage[];
+  rules?: RulesVerdict | null;
+  rules_override?: boolean;
+  next_part?: NextPart;
+  next_idea?: { title: string; outline: string } | null;
   created_at: string;
   updated_at: string;
 }
@@ -904,6 +932,7 @@ export interface AutoInput {
   idea_id?: number | null;
   /** "" = giọng của người dẫn */
   voice?: string;
+  next_part?: NextPart;
 }
 export type Rewrite = "close" | "balanced" | "creative";
 /** Phiếu sản xuất: mọi lựa chọn của luồng Tạo video, lưu trên máy chủ. */
@@ -923,6 +952,7 @@ export interface Brief {
   idea?: number | null;
   ideas?: number[];
   voice?: string;
+  next_part?: NextPart;
 }
 /** Mẫu phong cách: "" = mặc định, "stickman_story" = Người que kể chuyện */
 export type Preset = "" | "stickman_story" | "auto";
@@ -935,6 +965,7 @@ export interface AutoBatch {
   done: number;
   failed: number;
   cancelled: number;
+  needs_fix?: number;
   ready_for_review: number;
   progress: number;
   runs: AutoRun[];
@@ -958,6 +989,7 @@ export interface BatchInput {
   rewrite?: Rewrite;
   idea_ids?: number[];
   voice?: string;
+  next_part?: NextPart;
 }
 
 /** Nội dung chính do AI (hoặc mẫu dự phòng) viết: đủ ý, không chỉ tiêu đề. */
@@ -991,6 +1023,9 @@ export interface MainContent {
   script: string;
   ai_error: string;
   has_key?: boolean;
+  rules?: RulesVerdict | null;
+  rules_rewritten?: boolean;
+  next_part?: { title: string; outline: string } | null;
 }
 
 // ---- Học từ video mẫu ----

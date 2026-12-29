@@ -19,6 +19,17 @@ from reelaff.freeform import CHECK_LABEL, soft_cta
 from reelaff.ideas.content import SLOT, SLOT_LABEL, hashtag, make_slot, scrub
 from reelaff.ideas.ideator import GUARDRAILS, product_facts
 from reelaff.ideas.persona import Persona
+from reelaff.ideas.script_rules import (
+    Format,
+    NextPart,
+    ScriptPlan,
+    arrange,
+    check,
+    merge_fixed,
+    rewrite_prompt,
+    rules_fix,
+    rules_for,
+)
 from reelaff.ideas.templates import price_text, short_name
 from reelaff.ideas.topics import TOPIC_GUARDRAILS
 from reelaff.storyboard.split import DISCLOSURE
@@ -61,6 +72,10 @@ class MainContent:
     mode: str = "manual"
     note: str = ""
     kind: str = ""  # loại nội dung AI ghi kèm (style_pick.KINDS), "" khi viết bằng mẫu
+    plan: dict | None = None  # khai báo của AI: 3 phương án mở đầu, nhịp từng cảnh, kiểu kết
+    rules: dict | None = None  # kết quả kiểm quy chế kịch bản (script_rules.Verdict.out)
+    rules_rewritten: bool = False  # đã tự viết lại 1 lần các chỗ chưa đạt
+    next_part: dict | None = None  # {title, outline} khi còn tư liệu cho phần sau
 
     def out(self) -> dict:
         d = asdict(self)
@@ -97,6 +112,10 @@ class MainOut(BaseModel):
             "lịch sử), facts (sự thật/kiến thức), comedy (hài/đối thoại), news (tin tức)"
         ),
     )
+    plan: ScriptPlan | None = Field(
+        default=None,
+        description="Khai báo quy chế: 3 phương án mở đầu, nhịp từng cảnh, kiểu kết (bắt buộc)",
+    )
 
 
 class SectionOut(BaseModel):
@@ -117,7 +136,14 @@ def _shape(length: str) -> str:
     )
 
 
-def _system(persona: Persona, product, mode: str) -> str:
+def _system(
+    persona: Persona,
+    product,
+    mode: str,
+    fmt: Format = "standalone",
+    next_outline: str = "",
+    next_part: NextPart = "no",
+) -> str:
     rules = GUARDRAILS if product is not None else TOPIC_GUARDRAILS
     auto = (
         "\n- CHẾ ĐỘ TỰ ĐỘNG: không xưng đã dùng / đã thử, không để chỗ trống trong ngoặc vuông; "
@@ -132,7 +158,7 @@ def _system(persona: Persona, product, mode: str) -> str:
         f"- TÊN: linh vật / người dẫn tên đúng là “{persona.mascot_name}”, "
         f"Fanpage là “{persona.page_name}”. "
         "Không đặt tên khác, biệt danh, hay thêm chữ sau tên (ví dụ không viết "
-        f"“{persona.mascot_name} Vàng”)."
+        f"“{persona.mascot_name} Vàng”).\n\n{rules_for(fmt, next_outline, next_part)}"
     )
 
 
@@ -195,15 +221,28 @@ def _narration(lines, persona: Persona, product, length: str, mode: str) -> list
 
         body = auto_script(body)
     # Lời mời xem link chỉ ở câu cuối (sản phẩm); video tự do không nhắc link / mua
-    body = [x for x in body if not _LINK_CTA.search(x)]
-    if persona.opening and (not body or persona.opening.lower() not in body[0].lower()):
-        body.insert(0, persona.opening)
-    body = body[: max_lines - 1]
+    # (bỏ tên sản phẩm trước khi dò: tên có chữ "link" / "bình" không phải lời mời)
+    names = [
+        n for n in ((product.name, short_name(product.name)) if product is not None else ()) if n
+    ]
+
+    def _is_cta(x: str) -> bool:
+        for n in names:
+            x = x.replace(n, " ")
+        return bool(_LINK_CTA.search(x))
+
+    body = [x for x in body if not _is_cta(x)]
+    # câu mở đầu luôn đứng đầu; câu quen thuộc của kênh đặt ngay sau (không chào trước câu mở đầu)
     if product is not None:
         closing = persona.closing if _LINK_CTA.search(persona.closing or "") else ""
-        body.append(closing or "Link ở bình luận đầu tiên nha!")
+        closing = closing or "Link ở bình luận đầu tiên nha!"
     else:
-        body.append(soft_cta(persona.page_name))
+        closing = soft_cta(persona.page_name)
+    body = [x for x in body if x.strip().lower() != closing.strip().lower()]
+    body = arrange(body, persona.opening)
+    if len(body) > max_lines - 1:  # cắt bớt thân bài, giữ câu kết
+        body = body[: max_lines - 2] + body[-1:]
+    body.append(closing)
     return body
 
 
@@ -250,13 +289,17 @@ def ai_main(
     length: str = "medium",
     mode: str = "manual",
     idea: str = "",
+    fmt: Format = "standalone",
+    next_outline: str = "",
+    next_part: NextPart = "no",
 ) -> MainContent:
     prompt = (
         f"{_subject(product, topic, notes, idea)}\n\n{_shape(length)}\n"
         "Mỗi ý chính phải có chi tiết cụ thể (lấy từ dữ liệu / ghi chú / kiến thức phổ thông an "
         "toàn), không viết chung chung kiểu “rất tốt”, “rất tiện”."
     )
-    out = llm.parse(_system(persona, product, mode), prompt, MainOut, effort="medium")
+    system = _system(persona, product, mode, fmt, next_outline, next_part)
+    out = llm.parse(system, prompt, MainOut, effort="medium")
     c = MainContent(
         hook=out.hook,
         points=[Point(p.title, p.detail) for p in out.points],
@@ -270,8 +313,87 @@ def ai_main(
         length=length,
         mode=mode,
         kind=out.kind,
+        plan=out.plan.model_dump() if out.plan else None,
+        next_part=out.plan.next_part.model_dump() if out.plan and out.plan.next_part else None,
     )
     return _finish(c, persona, product)
+
+
+# ---------- Quy chế kịch bản: kiểm + tự sửa 1 lần ----------
+
+
+def _facts_source(product, notes: str = "") -> str:
+    return f"{product_facts(product) if product is not None else ''}\n{notes}".strip()
+
+
+def check_content(
+    c: MainContent,
+    persona: Persona,
+    product=None,
+    topic: str = "",
+    notes: str = "",
+    fmt: Format = "standalone",
+    next_outline: str = "",
+    recent_hook_types: tuple[str, ...] = (),
+):
+    from reelaff.storyboard.acting import is_serious
+
+    text = " ".join(c.narration)
+    nxt = next_outline or ((c.next_part or {}).get("outline") or "")
+    return check(
+        c.narration,
+        plan=c.plan,
+        fmt="episode" if nxt and fmt == "standalone" else fmt,
+        next_outline=nxt,
+        topic=topic or (product.name if product is not None else ""),
+        source=_facts_source(product, notes),
+        names=tuple(x for x in (persona.mascot_name,) if x),
+        greetings=tuple(x for x in (persona.opening,) if x),
+        serious=is_serious(f"{topic} {text}"),
+        recent_hook_types=recent_hook_types,
+    )
+
+
+def enforce(
+    c: MainContent,
+    llm,
+    persona: Persona,
+    product=None,
+    topic: str = "",
+    notes: str = "",
+    fmt: Format = "standalone",
+    next_outline: str = "",
+    next_part: NextPart = "no",
+    recent_hook_types: tuple[str, ...] = (),
+    fix: bool = True,
+) -> MainContent:
+    """Kiểm quy chế; chưa đạt thì viết lại MỘT lần chỉ các cảnh chưa đạt (AI nếu có, không thì sửa
+    bằng code), rồi kiểm lại. Kết quả (đạt / chưa đạt + câu, lý do) nằm ở `c.rules`."""
+    from reelaff.ai.llm import AIError
+
+    args = (persona, product, topic, notes, fmt, next_outline, recent_hook_types)
+    v = check_content(c, *args)
+    if not v.ok and fix:
+        old = list(c.narration)
+        if llm is not None:
+            try:
+                system = _system(persona, product, c.mode, fmt, next_outline, next_part)
+                prompt = f"{_subject(product, topic, notes, '')}\n\n{rewrite_prompt(old, v)}"
+                out = llm.parse(system, prompt, MainOut, effort="low")
+                c.narration = merge_fixed(old, list(out.narration), v)
+                if out.plan:
+                    c.plan = out.plan.model_dump()
+                c = _finish(c, persona, product)
+                c.rules_rewritten = True
+            except AIError:
+                pass
+        else:
+            names = tuple(x for x in (persona.mascot_name,) if x)
+            c.narration = rules_fix(old, names, persona.opening)
+            c.rules_rewritten = c.narration != old
+        v = check_content(c, *args)
+    c.rules = v.out()
+    return c
 
 
 def ai_rewrite(
@@ -398,10 +520,11 @@ def rules_main(
                 )
             )
         hooks = [
-            hook_idea or f"{name} có đáng tiền không? {persona.mascot_name} soi nhanh nè.",
-            f"Đừng vội mua {name} khi chưa xem {n_points} điểm này!",
-            f"{name}{' tầm ' + price if price else ''}: đây là những gì bạn nhận được.",
+            hook_idea or f"{name} có đáng tiền không?",
+            f"Trước khi mua {name}, xem kỹ mấy điểm này.",
+            f"{name}{' tầm ' + price if price else ''}: bạn nhận được những gì?",
         ]
+        ask = f"Bạn sẽ dùng {name} vào việc gì nhất?"
         example = (
             notes_l[0]
             if notes_l
@@ -428,10 +551,11 @@ def rules_main(
         ]
         points += generic
         hooks = [
-            hook_idea or f"{subject}: {n_points} điều {persona.mascot_name} muốn bạn biết.",
-            f"Bạn đang hiểu sai về {subject}?",
-            f"{n_points} bước đơn giản cho {subject} mà ít ai để ý.",
+            hook_idea or f"{subject}: những điều nên biết trước khi bắt đầu.",
+            f"Bạn đang hiểu sai về {subject.lower()}?",
+            f"Những bước đơn giản cho {subject.lower()} mà nhiều người bỏ qua.",
         ]
+        ask = f"Với {subject.lower()}, bạn sẽ bắt đầu từ bước nào trước?"
         example = notes_l[0] if notes_l else f"Ví dụ: áp dụng {subject} ngay trong tuần này."
         tips = [
             "Mẹo: lưu video lại để làm theo từng bước.",
@@ -439,19 +563,25 @@ def rules_main(
         ]
         cta = soft_cta(persona.page_name)
     points = points[:n_points]
-    hook = hooks[variant % len(hooks)]
+    from reelaff.ideas.script_rules import HOOK_MAX_S, seconds
+
+    fitting = [h for h in hooks if seconds(h) <= HOOK_MAX_S] or [
+        (short_name(product.name, 6) + "?") if product is not None else f"{topic.strip()}."
+    ]
+    hook = fitting[variant % len(fitting)]
     tip = tips[variant % len(tips)]
     max_lines = LENGTHS[length][2]
-    # câu mở + hook chung một cảnh; ưu tiên ý chính, rồi mẹo, rồi ví dụ nếu còn chỗ
-    lines = [
-        f"{persona.opening} {hook}".strip(),
-        *(_point_line(i, p) for i, p in enumerate(points)),
-    ]
+    # câu mở đầu đứng đầu (câu quen thuộc của kênh đặt sau); ý chính, mẹo, ví dụ nếu còn chỗ;
+    # kết bằng một câu hỏi cụ thể về chủ đề / sản phẩm (quy chế kịch bản)
+    # chỗ trống: trừ câu mở đầu, câu quen thuộc, câu hỏi kết, câu kêu gọi; chừa 1 chỗ cho mẹo
+    room = max_lines - 3 - (1 if persona.opening else 0)
+    said = points[: max(2, room - 1)]
+    lines = [hook, *(_point_line(i, p) for i, p in enumerate(said))]
     for extra in (tip, example):
-        if extra and len(lines) < max_lines - 1:
+        if extra and len(lines) < room + 1:
             lines.append(extra)
-    narration = [*lines, cta]
-    caption = f"{hook} {persona.mascot_name} tóm gọn {len(points)} ý chính trong video 👇"
+    narration = [*lines, ask, cta]
+    caption = f"{hook} {persona.mascot_name} tóm gọn {len(points)} ý chính trong video."
     tags = [persona.page_name.replace(" ", ""), (short_name(product.name, 3) if product else topic)]
     c = MainContent(
         hook=hook,
@@ -506,7 +636,20 @@ def rules_retell(
     nums = list(
         dict.fromkeys(m for f in facts for m in re.findall(r"\d+(?:[.,]\d+)*", f) if m not in years)
     )
-    hook = f"Chuyện {subject.lower()} — nghe tưởng đùa mà có thật."
+    from reelaff.ideas.script_rules import HOOK_MAX_S, seconds
+
+    hook = next(
+        (
+            h
+            for h in (
+                f"Chuyện {subject.lower()} — nghe tưởng đùa mà có thật.",
+                f"Chuyện {subject.lower()} có thật.",
+                f"{subject}.",
+            )
+            if seconds(h) <= HOOK_MAX_S
+        ),
+        f"{' '.join(subject.split()[:14])}.",
+    )
     beats = [hook]
     if names:
         beats.append(f"Nhân vật chính trong chuyện này: {', '.join(names)}.")
@@ -514,9 +657,10 @@ def rules_retell(
     if nums:
         beats.append(f"Con số đáng nhớ: {', '.join(nums[:3])}.")
     if years:
-        beats.append(f"Và tất cả xảy ra vào năm {years[0]} — đoạn kết mới là bất ngờ nhất.")
+        beats.append(f"Tất cả xảy ra vào năm {years[0]}.")
+        beats.append(f"Vì sao chuyện năm {years[0]} ấy đến giờ vẫn được kể lại?")
     else:
-        beats.append("Đoạn kết mới là chỗ bất ngờ nhất.")
+        beats.append(f"Vì sao {subject.lower()} đến giờ vẫn được nhắc tới?")
     c = MainContent(
         hook=hook,
         points=[],
@@ -524,7 +668,7 @@ def rules_retell(
         tip="",
         cta="",
         narration=beats,
-        caption=f"{hook} Xem tới cuối nha 👇",
+        caption=hook,
         hashtags=[persona.page_name.replace(" ", ""), subject.replace(" ", "")],
         source="rules",
         length=length,

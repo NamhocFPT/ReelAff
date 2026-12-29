@@ -220,4 +220,6 @@ def test_old_draft_gets_hint_not_rewrite(auth_client):
     hint = data["name_hints"][str(sid)]
     assert hint["found"] == "Vẹt Vàng" and hint["host"] == data["video"]["host_name"]
     assert data["scenes"][0]["narration"].startswith("Vẹt Vàng")  # không tự đổi
-    assert hint["suggestion"].startswith(hint["host"] + " đây!")
+    # cảnh mở đầu: gợi ý bỏ hẳn lời chào / tự xưng, mở thẳng vào nội dung (quy chế kịch bản)
+    assert not hint["suggestion"].startswith(hint["host"])
+    assert hint["suggestion"] == data["scenes"][0]["narration"].removeprefix("Vẹt Vàng đây! ")

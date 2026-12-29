@@ -75,7 +75,10 @@ def test_batch_approve_and_schedule_respects_daily_cap(auth_client):
     out = auth_client.post(f"/api/auto/batches/{batch['id']}/approve", json={"schedule": True})
     assert out.status_code == 200, out.text
     out = out.json()
-    assert len(out["approved"]) == 5 and len(out["scheduled"]) == 4
+    runs = auth_client.get(f"/api/auto/batches/{batch['id']}").json()
+    assert len(out["approved"]) == 5, [r.get("error") for r in runs.get("runs", [])] and len(
+        out["scheduled"]
+    ) == 4
     assert out["skipped"][0]["title"] and "link tiếp thị" in out["skipped"][0]["reason"]
     with Session(auth_client.app.state.engine) as s:
         vids = s.exec(select(Video).where(Video.status == VideoStatus.SCHEDULED)).all()

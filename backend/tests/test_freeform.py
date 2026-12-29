@@ -80,8 +80,10 @@ def test_topic_fallback_ideas_and_scripts_have_check_slots():
         assert "[KIỂM TRA THÔNG TIN:" in v.script and "Mây:" in v.script
         assert v.lines[-1] == "Theo dõi Vẹt Biết Hết để xem thêm nha!"
         assert "bình luận" not in v.script and "link" not in v.script.lower()
-    assert finalize_free(["Mua ngay ở link nhé", "Câu thật"], persona)[1:] == [
+    # câu mở đầu trước, câu quen thuộc của kênh ngay sau (quy chế kịch bản)
+    assert finalize_free(["Mua ngay ở link nhé", "Câu thật"], persona) == [
         "Câu thật",
+        persona.opening,
         "Theo dõi Vẹt Biết Hết để xem thêm nha!",
     ]
 

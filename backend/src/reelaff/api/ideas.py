@@ -19,6 +19,7 @@ from reelaff.api.deps import AppContext, claude_client, ctx, current_user, get_s
 from reelaff.api.stock import _CREDIT_BLOCK, CREDIT_PREFIX
 from reelaff.api.storyboard import owned_video
 from reelaff.freeform import FREE_PILLARS, SETTINGS, has_affiliate, soft_cta
+from reelaff.ideas.content import SLOT as SLOT_RE
 from reelaff.ideas.content import find_slots
 from reelaff.ideas.persona import Persona, persona_of
 from reelaff.ideas.templates import (
@@ -132,6 +133,24 @@ def variant_out(v: ScriptVariant) -> dict:
         "hashtags": v.hashtags,
         "slots": find_slots(v.script),
     }
+
+
+def rated(out: dict, persona: Persona, product=None, topic: str = "") -> dict:
+    """Gắn kết quả kiểm quy chế kịch bản (bằng code, không gọi AI) vào một phương án."""
+    from reelaff.ideas.ideator import product_facts
+    from reelaff.ideas.script_rules import check
+    from reelaff.storyboard.acting import is_serious
+
+    lines = [x for x in out["lines"] if x and not SLOT_RE.search(x)]
+    v = check(
+        lines,
+        topic=topic or (product.name if product is not None else ""),
+        source=product_facts(product) if product is not None else "",
+        names=(persona.mascot_name,),
+        greetings=(persona.opening,) if persona.opening else (),
+        serious=is_serious(f"{topic} {' '.join(lines)}"),
+    )
+    return {**out, "rules": v.out()}
 
 
 def recent_pillars(session: Session, product_id: int) -> list[str]:
@@ -277,7 +296,7 @@ def _scripts(session, c, user, product, persona: Persona, claude_idea, rules_ide
     if not variants:
         variants = fallback_scripts(rules_idea, product, persona)
     return {
-        "variants": [variant_out(v) for v in variants],
+        "variants": [rated(variant_out(v), persona, product=product) for v in variants],
         "source": source,
         "source_label": label_of(source),
         "ai_error": ai_error,
@@ -331,7 +350,7 @@ def _topic_scripts(
     if not variants:
         variants = fallback_topic_scripts(fallback_idea or idea, topic, persona, friend)
     return {
-        "variants": [variant_out(v) for v in variants],
+        "variants": [rated(variant_out(v), persona, topic=topic) for v in variants],
         "source": source,
         "source_label": label_of(source),
         "ai_error": ai_error,

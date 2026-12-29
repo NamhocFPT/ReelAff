@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from reelaff.freeform import CHECK_LABEL, FREE_PILLARS, FREE_TEMPLATES, make_check, soft_cta
 from reelaff.ideas.content import MAX_LINES, hashtag, scrub
 from reelaff.ideas.persona import Persona
+from reelaff.ideas.script_rules import rules_short
 from reelaff.ideas.templates import IdeaDraft, ScriptVariant
 
 FREE_TEMPLATE_IDS = [t.value for t in FREE_TEMPLATES]
@@ -31,13 +32,14 @@ _CTA = re.compile(r"bình luận|link|giỏ hàng|đặt mua|mua ngay", re.IGNOR
 
 
 def finalize_free(lines, persona: Persona, friend_name: str = "") -> list[str]:
-    """Mở bằng câu quen thuộc, kết bằng lời mời theo dõi kênh (không link, không bình luận)."""
+    """Câu mở đầu trước, câu quen thuộc ngay sau; kết bằng lời mời theo dõi kênh (không link)."""
+    from reelaff.ideas.script_rules import arrange
+
     body = [scrub(str(x), persona.avoid_words) for x in lines]
     body = [x for x in body if x and not _CTA.search(x)]
-    opening = persona.opening
-    if opening and (not body or opening.lower() not in body[0].lower()):
-        body.insert(0, opening)
-    body = body[: MAX_LINES - 1]
+    body = arrange(body, persona.opening)
+    if len(body) > MAX_LINES - 1:
+        body = body[: MAX_LINES - 2] + body[-1:]
     body.append(soft_cta(persona.page_name))
     return body
 
@@ -147,7 +149,7 @@ def _topic_body(idea: IdeaDraft, topic: str, friend: str, variant: int) -> list[
     kind = topic_kind(idea.pillar)
     if kind == "tips" or kind == "shopping":
         return [
-            idea.hook + ".",
+            _end(idea.hook, "."),
             f"Mẹo 1: {make_check(f'mẹo thứ nhất về {t}')}",
             f"Mẹo 2: {make_check(f'mẹo thứ hai về {t}')}",
             f"Mẹo 3: {make_check(f'mẹo thứ ba về {t}')}",
@@ -161,7 +163,7 @@ def _topic_body(idea: IdeaDraft, topic: str, friend: str, variant: int) -> list[
         ]
     if kind == "fact":
         return [
-            idea.hook + "?",
+            _end(idea.hook, "?"),
             f"{make_check(f'một con số hoặc sự thật về {t} kèm nguồn')}",
             "Nghe xong có bất ngờ không nè?",
         ]
@@ -176,10 +178,15 @@ def _topic_body(idea: IdeaDraft, topic: str, friend: str, variant: int) -> list[
             lines.insert(2, f"{friend}: Rồi sao nữa Vẹt?")
         return lines
     return [
-        idea.hook + "?",
+        _end(idea.hook, "?"),
         f"Nói đơn giản thì: {make_check(f'giải thích ngắn về {t}')}",
         f"Ví dụ nè: {make_check(f'ví dụ đời thường về {t}')}",
     ]
+
+
+def _end(text: str, mark: str) -> str:
+    t = text.strip()
+    return t if t[-1:] in ".?!…" else t + mark
 
 
 def fallback_topic_scripts(
@@ -188,10 +195,10 @@ def fallback_topic_scripts(
     t = clean_topic(topic) or idea.pillar
     tags = hashtag(["VẹtBiếtHết", re.sub(r"\s+", "", t.title())[:30], "họcmỗingày"])
     out = []
-    for v, title in enumerate(("Bản 1: mở bằng câu quen thuộc", "Bản 2: vào thẳng vấn đề")):
-        lines = finalize_free(_topic_body(idea, topic, friend, v), persona, friend)
-        if v == 1 and len(lines) > 2 and lines[0] == persona.opening:
-            lines = [lines[1], lines[0], *lines[2:]]
+    for v, title in enumerate(("Bản 1", "Bản 2")):
+        # kết bằng một câu hỏi cụ thể về chủ đề (quy chế kịch bản)
+        body = [*_topic_body(idea, topic, friend, v), f"Còn bạn, {t.lower()} thì bạn làm thế nào?"]
+        lines = finalize_free(body, persona, friend)
         out.append(
             ScriptVariant(
                 title=title,
@@ -288,7 +295,7 @@ def claude_topic_scripts(ideator, topic: str, persona: Persona, idea: IdeaDraft,
         "không viết chung chung hay để trống.\n"
         f"{talk}\n"
         f"Chỉ dùng [{CHECK_LABEL}: ...] nếu bắt buộc nêu số liệu thống kê cụ thể chưa kiểm chứng. "
-        "Kết bằng lời mời theo dõi kênh, không link, không nhắc bình luận."
+        "Kết bằng lời mời theo dõi kênh, không link, không nhắc bình luận.\n\n" + rules_short()
     )
     out = ideator._parse(topic_system(persona, friend), prompt, ScriptsOut, "medium")
     variants = [

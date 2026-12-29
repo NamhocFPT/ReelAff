@@ -1,5 +1,6 @@
 "use client";
 
+import { ScriptCheckButton } from "@/features/rules/RulesPanel";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { VoiceField } from "@/features/voices/VoicePicker";
 import { CheckCheck, Clapperboard, Download, Film, ImagePlus, Plus, Sparkles, TriangleAlert, Wand2 } from "lucide-react";
@@ -142,6 +143,9 @@ export function StoryboardView({ videoId, pollMs = POLL_MS }: { videoId: number;
               <span>{video.affiliate ? video.product_name : `Nội dung tự do${video.topic ? ` · ${video.topic}` : ""}`}</span>
               <span>{splitLabel(video.split_source)}</span>
             </p>
+            <div className="mt-2">
+              <ScriptCheckButton videoId={video.id} />
+            </div>
           </div>
           <div className="flex flex-wrap gap-2">
             <VoiceField

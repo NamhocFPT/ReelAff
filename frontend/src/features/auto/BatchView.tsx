@@ -68,6 +68,7 @@ function BatchForm({ onStarted, preset = "", cast, refs, ideas }: { onStarted: (
         ...(refIds.length ? { reference_ids: refIds, rewrite: refs?.rewrite ?? "close" } : {}),
         ...(ideaIds.length ? { idea_ids: ideaIds } : {}),
         ...(cast?.voice ? { voice: cast.voice } : {}),
+        ...(cast?.next_part ? { next_part: cast.next_part } : {}),
         ...(preset ? { preset } : {}),
       });
       onStarted(b);
@@ -222,7 +223,7 @@ function BatchCard({ batch, onChange }: { batch: AutoBatch; onChange: (b: AutoBa
           Lô {batch.total} video · {vnSlotLabel(batch.created_at)}
         </p>
         <p className="text-xs text-muted">
-          {batch.done} xong · {batch.active} đang làm{batch.failed ? ` · ${batch.failed} lỗi` : ""}
+          {batch.done} xong · {batch.active} đang làm{batch.failed ? ` · ${batch.failed} lỗi` : ""}{batch.needs_fix ? ` · ${batch.needs_fix} cần sửa kịch bản` : ""}
           {batch.cancelled ? ` · ${batch.cancelled} huỷ` : ""}
         </p>
       </div>

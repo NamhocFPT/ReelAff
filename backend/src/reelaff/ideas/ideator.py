@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from reelaff.ai.llm import AIError, AIRateLimitedError, ClaudeLLM, is_llm
 from reelaff.ideas.content import SLOT_LABEL, finalize_lines, hashtag, scrub
 from reelaff.ideas.persona import Persona
+from reelaff.ideas.script_rules import rules_short
 from reelaff.ideas.templates import IdeaDraft, ScriptVariant
 from reelaff.storyboard.split import DISCLOSURE
 
@@ -114,9 +115,9 @@ class ClaudeIdeator:
             f"Câu hỏi trải nghiệm cần để trống: {'; '.join(idea.slots) or '(tự đề xuất)'}\n\n"
             f"Viết 2 phương án kịch bản khác nhau, mỗi bản đọc khoảng "
             f"{persona.target_seconds} giây "
-            "(4–7 câu). Mở bằng câu quen thuộc của kênh hoặc hook, kết bằng câu kết quen thuộc "
-            f"(mời xem link ở bình luận đầu tiên). Chỗ cần trải nghiệm thật ghi đúng dạng "
-            f"[{SLOT_LABEL}: câu hỏi]."
+            "(4–7 câu). Câu đầu là câu mở đầu (hook), không chào trước; câu kết quen thuộc "
+            f"(mời xem link ở bình luận đầu tiên) để cuối. Chỗ cần trải nghiệm thật ghi đúng dạng "
+            f"[{SLOT_LABEL}: câu hỏi].\n\n{rules_short()}"
         )
         out = self._parse(system, prompt, ScriptsOut, "medium")
         variants = [

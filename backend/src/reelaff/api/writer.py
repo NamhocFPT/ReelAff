@@ -17,8 +17,10 @@ from reelaff.ideas.main_content import (
     ai_main,
     ai_rewrite,
     content_from,
+    enforce,
     rules_main,
 )
+from reelaff.ideas.script_rules import recent_hook_types
 from reelaff.models import User
 
 log = logging.getLogger(__name__)
@@ -33,6 +35,7 @@ class WriteIn(BaseModel):
     idea_id: int | None = None
     notes: str = Field(default="", max_length=2000)
     length: Length = "medium"
+    next_part: Literal["auto", "yes", "no"] = "auto"  # Phần sau (quy chế kịch bản)
 
     @model_validator(mode="after")
     def _subject(self):
@@ -76,13 +79,35 @@ def write_main(
     persona = _persona(session, user)
     llm = ai_client(session, c, user)
     note = ""
+    recent = recent_hook_types(session, user.id)
     if llm is not None:
         try:
-            content = ai_main(llm, persona, product, topic, body.notes, body.length, "manual", idea)
+            content = ai_main(
+                llm,
+                persona,
+                product,
+                topic,
+                body.notes,
+                body.length,
+                "manual",
+                idea,
+                next_part=body.next_part,
+            )
+            content = enforce(
+                content,
+                llm,
+                persona,
+                product,
+                topic,
+                body.notes,
+                next_part=body.next_part,
+                recent_hook_types=recent,
+            )
             return {**content.out(), "ai_error": ""}
         except Exception as e:  # noqa: BLE001 — AI lỗi: dùng mẫu dự phòng, báo rõ lý do
             note = _ai_note(e)
     content = rules_main(persona, product, topic, body.notes, body.length, "manual", idea)
+    content = enforce(content, None, persona, product, topic, body.notes, recent_hook_types=recent)
     return {**content.out(), "ai_error": note, "has_key": llm is not None}
 
 
@@ -107,6 +132,9 @@ def rewrite(
             new = ai_rewrite(
                 llm, persona, current, body.section, body.index, product, topic, body.notes
             )
+            new = enforce(
+                new, None, persona, product, topic, body.notes
+            )  # chỉ kiểm, không gọi thêm
             return {**new.out(), "ai_error": ""}
         except Exception as e:  # noqa: BLE001
             note = _ai_note(e)
@@ -124,4 +152,5 @@ def rewrite(
         current.narration = alt.narration
     current.source, current.note = "rules", FALLBACK_NOTE
     assert body.section in SECTIONS
+    current = enforce(current, None, persona, product, topic, body.notes)
     return {**current.out(), "ai_error": note}

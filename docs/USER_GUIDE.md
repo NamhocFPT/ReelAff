@@ -176,3 +176,19 @@ Bộ hẹn giờ chạy cùng backend, kiểm tra mỗi 30 giây:
 - Tối đa 2–3 Reels/ngày (trần cứng 3).
 - Không duyệt thì không đăng.
 - Nội dung trung thực, không người thật, không logo Shopee; giọng VieNeu có sẵn, không nhái giọng.
+
+## 7. Quy chế kịch bản (2026-12-29)
+
+Mọi đường viết kịch bản (sản phẩm, chủ đề, ý tưởng, video mẫu / Xoay mới, hàng loạt, Lái tự động, viết lại một cảnh, mẫu dự phòng khi không có khoá) dùng chung một bộ quy chế:
+
+- **Câu mở đầu** đứng đầu, đọc trong khoảng 3 giây, nêu chi tiết cụ thể nhất; không chào / tự giới thiệu / "hôm nay mình sẽ" trước nó. Câu quen thuộc của kênh đặt ngay sau.
+- **Câu hỏi mở đầu** phải được trả lời ở nửa sau video; điều câu mở đầu nói phải có trong nội dung.
+- **Thân bài**: mỗi cảnh một thông tin mới, không lặp ý, không câu độn (chỉ cảnh báo).
+- **Câu kết** theo định dạng: video lẻ kết bằng câu hỏi cụ thể / chi tiết gợi tò mò; tập có phần sau dừng ở một sự kiện cụ thể của phần sau ("đón xem phần sau" trơn không đạt); tập cuối khép lại câu chuyện.
+- **Cấm**: xin like / share / tag / "bình luận chữ…", câu nhử xem, thổi phồng, câu sáo rỗng, giật gân về cái chết. "Link ở bình luận" và dòng công khai vẫn được dùng.
+
+Chưa đạt: app tự viết lại **một lần** đúng các cảnh chưa đạt. Vẫn chưa đạt thì lần chạy dừng ở **Cần sửa** (không chia cảnh, không dựng; hàng loạt và Lái tự động cũng không dựng), kèm câu và lý do. Bạn sửa lời rồi bấm **Kiểm tra lại và chạy tiếp** (kiểm bằng code, không tốn lượt AI), hoặc **Vẫn dùng**.
+
+**Phần sau** (bước 1 của Tạo video, chế độ tự động): Tự động / Có phần sau / Video lẻ. Khi có phần sau, dàn ý phần sau được lưu thành ý tưởng ở Xưởng sản xuất.
+
+Bản nháp cũ: nút **Kiểm tra quy chế** ở Phân cảnh — miễn phí, không đổi gì.

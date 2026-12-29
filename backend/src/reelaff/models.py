@@ -176,6 +176,8 @@ class Video(SQLModel, table=True):
     look: str = "color"
     sfx: bool = False  # hiệu ứng âm thanh tự tổng hợp theo hành động
     style_reason: str = ""  # "Tự chọn: … – vì …" khi để máy chọn phong cách theo nội dung
+    hook_type: str = ""  # kiểu câu mở đầu (quy chế kịch bản) — để video sau đổi kiểu
+    rules_json: str = ""  # kết quả kiểm quy chế kịch bản khi tạo (script_rules.Verdict.out)
     pacing: str = ""  # mẫu nhịp đã áp dụng khi tạo (editor_tools.PACING_PRESETS), "" = chưa
     aspect: str = "9:16"  # 9:16 | 1:1 | 16:9
     script_text: str | None = None
@@ -461,6 +463,7 @@ class AutoRun(SQLModel, table=True):
     preset: str = ""  # "" | stickman_story (Người que kể chuyện) | auto (tự chọn theo nội dung)
     reference_id: int | None = None  # làm từ video mẫu (Xoay mới / áp cấu trúc)
     rewrite: str = "close"  # Bám sát | Cân bằng | Sáng tạo (references/engage.Style)
+    next_part: str = "auto"  # Phần sau: auto | yes | no (quy chế kịch bản)
     # làm từ ý tưởng đã lưu: giữ đúng móc mở đầu, hướng và kịch bản của ý tưởng
     idea_id: int | None = None
     voice: str = ""  # giọng người dẫn bạn chọn ("" = giọng của người dẫn / mặc định)

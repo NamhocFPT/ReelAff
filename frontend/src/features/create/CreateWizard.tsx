@@ -19,7 +19,7 @@ import { CreateVideoForm } from "@/features/storyboard/CreateVideoForm";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 
-import type { Brief, ContentLength } from "@/lib/types";
+import type { Brief, ContentLength, NextPart } from "@/lib/types";
 
 import { MusicLibraryButton } from "../music/MusicPicker";
 import { VoiceField } from "../voices/VoicePicker";
@@ -28,6 +28,11 @@ import { briefOf, bodyFor, castOf, flowQuery, parseFlow, SOURCE_INFO, WIZARD_STE
 import { CastDrawer, castLabel, Drawer, REWRITE_INFO, SamplePanel } from "./Pickers";
 
 const LENGTH_LABEL: Record<ContentLength, string> = { short: "Ngắn ~20s", medium: "Vừa ~40s", long: "Dài ~60s" };
+const NEXT_PART_INFO: [NextPart, string, string][] = [
+  ["auto", "Tự động", "Còn đủ tư liệu thì giữ lại cho phần sau (lưu thành ý tưởng) và câu kết dẫn vào nó; không thì làm video lẻ."],
+  ["yes", "Có phần sau", "Luôn để dành một phần cho phần sau; câu kết dừng ở một sự kiện / câu hỏi cụ thể của phần sau."],
+  ["no", "Video lẻ", "Trả lời trọn vẹn, kết bằng một câu hỏi cụ thể; không hứa phần sau."],
+];
 
 const SOURCE_ICON: Record<Source, LucideIcon> = { product: ShoppingBag, topic: Sparkles, idea: Lightbulb, reference: BookOpenCheck, draft: FileClock };
 
@@ -213,6 +218,27 @@ function SourceStep({ flow, set }: { flow: Flow; set: (p: Partial<Flow>) => void
                 className="h-11 rounded-2xl border border-border bg-surface-2/50 px-3 text-sm"
               />
             </div>
+            {flow.mode === "auto" && (
+              <fieldset className="md:col-span-2">
+                <legend className="mb-2 text-sm font-semibold">Phần sau</legend>
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Phần sau">
+                  {NEXT_PART_INFO.map(([v, label, hint]) => (
+                    <button
+                      key={v}
+                      type="button"
+                      role="radio"
+                      aria-checked={flow.nextPart === v}
+                      title={hint}
+                      onClick={() => set({ nextPart: v })}
+                      className={`min-h-11 rounded-2xl border px-4 py-2 text-sm ${flow.nextPart === v ? "border-primary bg-primary/10 font-semibold" : "border-border bg-surface-2/50"}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-1 text-xs text-muted">{NEXT_PART_INFO.find(([v]) => v === flow.nextPart)?.[2]}</p>
+              </fieldset>
+            )}
             <div>
               <p className="mb-2 text-sm font-semibold">Người dẫn & chuỗi</p>
               <button
@@ -281,6 +307,7 @@ function summaryLines(flow: Flow): [string, string][] {
     ["Phong cách", flow.style === "stickman" ? "Người que kể chuyện" : flow.style === "auto" ? "Tự chọn theo nội dung" : "Mặc định"],
     ["Người dẫn", flow.series ? "Theo chuỗi" : flow.host ? "Đã chọn" : "Tự chọn"],
     ["Giọng đọc", flow.voice || "Giọng của người dẫn"],
+    ...(flow.mode === "auto" ? ([["Phần sau", NEXT_PART_INFO.find(([v]) => v === flow.nextPart)?.[1] ?? "Tự động"]] as [string, string][]) : []),
     ["Độ dài", LENGTH_LABEL[flow.length]],
   ];
 }

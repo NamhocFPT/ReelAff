@@ -40,13 +40,16 @@ _CTA = re.compile(r"bình luận", re.IGNORECASE)
 
 
 def finalize_lines(lines, opening: str, closing: str, avoid: tuple[str, ...] = ()) -> list[str]:
-    """Kịch bản cuối: mở bằng câu quen thuộc, kết bằng lời mời xem link ở bình luận đầu tiên."""
+    """Kịch bản cuối: câu mở đầu trước, câu quen thuộc của kênh ngay sau (quy chế kịch bản),
+    kết bằng lời mời xem link ở bình luận đầu tiên."""
+    from reelaff.ideas.script_rules import arrange
+
     body = [scrub(str(x), avoid) for x in lines]
     body = [x for x in body if x]
-    if opening and (not body or opening.lower() not in body[0].lower()):
-        body.insert(0, opening)
-    body = [x for x in body if not (_CTA.search(x) and x != body[0])]  # bỏ CTA lẫn giữa bài
-    body = body[: MAX_LINES - 1]
+    body = [x for i, x in enumerate(body) if not (_CTA.search(x) and i)]  # bỏ CTA lẫn giữa bài
+    body = arrange(body, opening)
+    if len(body) > MAX_LINES - 1:  # cắt thân bài, giữ câu kết
+        body = body[: MAX_LINES - 2] + body[-1:]
     body.append(closing if _CTA.search(closing or "") else "Link ở bình luận đầu tiên nha!")
     return body
 

@@ -6,7 +6,7 @@ import type { ReviewNhanhProps } from "@video/templates/ReviewNhanh/schema";
 
 import { ApiError } from "./api-error";
 import { startTask } from "./tasks";
-import type { Brief, ChannelReport, KeywordReport, NicheChannel, OutlierVideo, ResearchHistoryItem, ResearchMeta, ResearchOptions, ResearchVideo, ScriptScoreResult, VideoInsight, ImageGenOptions, ImageGenResult, ImageKind, TikTokPack, TrendOptions, TrendQuery, TrendResult, StudioAction, StudioBoard, StudioBulkResult, McpState, AssetLibraryData, AiUsage, Acting, BrandDna, BrandDnaState, DnaAnalysis, AiCommandResult, EditOp, EditorPresets, TimedWord, VariationResult, VideoVersionItem, AutopilotConfig, AutopilotData, AutopilotDigest, PlanItem, ActingCatalog, AiChoice, AiSettings, Aspect, AutoBatch, AutoInput, AutoRun, BatchInput, BrandKit, ChannelProfile, Character, CharacterInput, CharacterLibrary, CheckResponse, CheckResult, ContentLength, ContentSection, DashboardData, FreeformOptions, Idea, IdeasResult, IdeaStatus, Integration, MainContent, ManualProductInput, Offer, OfferPage, OfferSort, Onboarding, PostDraft, Product, Provider, QueueData, QueueItem, Reference, ReferenceApply, ReferenceLinkResult, ReportSummary, SaveResult, SceneEdit, ScriptsResult, Series, SeriesInput, SettingId, StockItem, StockProvider, Storyboard, User, Video, Workflow, RemixStyle, Preset, Look, AiCallEstimate, VoiceCatalog, VoicePreview, MusicLibrary, MusicListId, MusicMix, MusicTrack } from "./types";
+import type { Brief, ChannelReport, KeywordReport, NicheChannel, OutlierVideo, ResearchHistoryItem, ResearchMeta, ResearchOptions, ResearchVideo, ScriptScoreResult, VideoInsight, ImageGenOptions, ImageGenResult, ImageKind, TikTokPack, TrendOptions, TrendQuery, TrendResult, StudioAction, StudioBoard, StudioBulkResult, McpState, AssetLibraryData, AiUsage, Acting, BrandDna, BrandDnaState, DnaAnalysis, AiCommandResult, EditOp, EditorPresets, TimedWord, VariationResult, VideoVersionItem, AutopilotConfig, AutopilotData, AutopilotDigest, PlanItem, ActingCatalog, AiChoice, AiSettings, Aspect, AutoBatch, AutoInput, AutoRun, BatchInput, BrandKit, ChannelProfile, Character, CharacterInput, CharacterLibrary, CheckResponse, CheckResult, ContentLength, ContentSection, DashboardData, FreeformOptions, Idea, IdeasResult, IdeaStatus, Integration, MainContent, ManualProductInput, Offer, OfferPage, OfferSort, Onboarding, PostDraft, Product, Provider, QueueData, QueueItem, Reference, ReferenceApply, ReferenceLinkResult, ReportSummary, SaveResult, SceneEdit, ScriptsResult, Series, SeriesInput, SettingId, StockItem, StockProvider, Storyboard, User, Video, Workflow, RemixStyle, Preset, Look, AiCallEstimate, VoiceCatalog, VoicePreview, MusicLibrary, MusicListId, MusicMix, MusicTrack, RulesVerdict } from "./types";
 
 export { ApiError } from "./api-error";
 
@@ -390,6 +390,10 @@ export const api = {
   startAuto: (body: AutoInput) => request<AutoRun>("POST", "/api/auto/runs", body),
   cancelAuto: (id: number) => request<AutoRun>("POST", `/api/auto/runs/${id}/cancel`),
   resumeAuto: (id: number) => request<AutoRun>("POST", `/api/auto/runs/${id}/resume`),
+  acceptScript: (id: number) => request<AutoRun>("POST", `/api/auto/runs/${id}/accept-script`),
+  fixScript: (id: number, lines: string[]) =>
+    request<AutoRun>("PUT", `/api/auto/runs/${id}/script`, { lines }),
+  scriptCheck: (videoId: number) => request<RulesVerdict>("GET", `/api/videos/${videoId}/script-check`),
   autoBatches: () => request<AutoBatch[]>("GET", "/api/auto/batches"),
   startBatch: (body: BatchInput) => request<AutoBatch>("POST", "/api/auto/batches", body),
   cancelBatch: (id: string) => request<AutoBatch>("POST", `/api/auto/batches/${id}/cancel`),

@@ -123,6 +123,10 @@ class CreateVideoIn(BaseModel):
     music: Literal["auto", "off"] = "auto"
     # loại nội dung AI đã ghi kèm lúc viết kịch bản (chỉ dùng khi từ khoá không chắc)
     content_kind: str = Field(default="", max_length=12)
+    # Quy chế kịch bản: kiểu mở đầu (video sau đổi kiểu), kết quả kiểm, phần sau (tạo ý tưởng)
+    hook_type: str = Field(default="", max_length=20)
+    rules: dict | None = None
+    next_part: dict | None = None  # {title, outline}
 
     @field_validator("script")
     @classmethod
@@ -464,18 +468,52 @@ def name_hints(session: Session, video: Video, scenes: list[Scene]) -> dict:
     kit = session.exec(select(BrandKit).where(BrandKit.user_id == video.user_id)).first()
     others = other_names(session, video.user_id, host, guest, kit)
     page = (kit.page_name if kit else "") or ""
+    from reelaff.ideas.script_rules import strip_greeting
+
     out = {}
+    first = min((sc.position for sc in scenes), default=0)
     for sc in scenes:
         if sc.speaker == "friend":
             continue
         found = find_other(sc.narration, host.name, others, page)
         if found:
-            out[str(sc.id)] = {
-                "found": found,
-                "host": host.name,
-                "suggestion": swap_name(sc.narration, host.name, others, page),
-            }
+            suggestion = swap_name(sc.narration, host.name, others, page)
+            if sc.position == first:
+                # cảnh mở đầu: bỏ lời chào / tự xưng, mở thẳng vào nội dung (quy chế kịch bản)
+                suggestion = strip_greeting(suggestion, (host.name, *others)) or suggestion
+            out[str(sc.id)] = {"found": found, "host": host.name, "suggestion": suggestion}
     return out
+
+
+def script_check(session: Session, video: Video, product: Product | None) -> dict:
+    """Kiểm quy chế kịch bản cho bản nháp (bằng code, miễn phí). Không sửa gì."""
+    from reelaff.ideas.ideator import product_facts
+    from reelaff.ideas.script_rules import check
+    from reelaff.storyboard.acting import is_serious
+
+    scenes = [sc for sc in ordered_scenes(session, video.id) if sc.narration.strip()]
+    lines = [sc.narration for sc in scenes]
+    if len(lines) < 2:
+        return {"ok": False, "problems": [], "warnings": [], "summary": "Chưa đủ cảnh để kiểm"}
+    host = session.get(Character, video.host_id) if video.host_id else None
+    kit = session.exec(select(BrandKit).where(BrandKit.user_id == video.user_id)).first()
+    durs = [sc.audio_duration or 0.0 for sc in scenes]
+    v = check(
+        lines,
+        topic=video.topic or video.title,
+        source=product_facts(product) if product is not None else "",
+        names=tuple(
+            x for x in ((host.name if host else ""), (kit.mascot_name if kit else "")) if x
+        ),
+        greetings=tuple(x for x in ((kit.opening if kit else ""),) if x),
+        serious=is_serious(f"{video.topic} {video.title} {' '.join(lines)}"),
+        durations=durs if all(durs) else None,
+    )
+    out = v.out()
+    for p in out["problems"] + out["warnings"]:
+        i = p.get("index")
+        p["scene_id"] = scenes[i].id if i is not None and i < len(scenes) else None
+    return {**out, "summary": v.summary()}
 
 
 def _host_out(session: Session, video: Video) -> dict:
@@ -703,6 +741,24 @@ def build_video(
             [x for x in body.script.splitlines() if x.strip()], ensure_ascii=False
         )
         session.add(idea)
+    video.hook_type = body.hook_type
+    if body.rules:
+        video.rules_json = json.dumps(body.rules, ensure_ascii=False)[:20000]
+    nxt = body.next_part or {}
+    if str(nxt.get("title") or "").strip():
+        # Phần sau: lưu thành ý tưởng ở Xưởng sản xuất, câu kết của video này dẫn vào nó
+        session.add(
+            Idea(
+                product_id=product.id if product else None,
+                user_id=user.id,
+                topic=body.topic.strip()[:120],
+                hook=strip_links(str(nxt["title"]))[:200],
+                angle=strip_links(str(nxt.get("outline") or ""))[:600],
+                why=f"Phần sau của “{title[:80]}”",
+                script_json="[]",
+                source="ai",
+            )
+        )
     apply_series(video, series, session)
     if body.preset == "auto" and pick is not None:
         video.look, video.sfx = pick.look, pick.sfx
@@ -851,6 +907,15 @@ def resplit(
     session.add(video)
     session.commit()
     return storyboard_out(session, video, product)
+
+
+@router.get("/videos/{video_id}/script-check")
+def get_script_check(
+    video_id: int, user: User = Depends(current_user), session: Session = Depends(get_session)
+) -> dict:
+    """Nút "Kiểm tra quy chế" ở Phân cảnh: miễn phí, không gọi AI, không đổi bản nháp."""
+    video, product = owned_video(session, user, video_id)
+    return script_check(session, video, product)
 
 
 @router.get("/videos/{video_id}/storyboard")

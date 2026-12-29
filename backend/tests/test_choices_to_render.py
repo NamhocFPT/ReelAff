@@ -168,7 +168,11 @@ def test_serious_topic_auto_never_fun_music_end_to_end(auth_client):
 
 def _lines(hook: str) -> list[str]:
     """Lời riêng của từng ý tưởng (để biết câu nào thuộc video nào khi kiểm giọng)."""
-    return [f"{hook} — {x[0].lower()}{x[1:]}" for x in STORY.split("\n")]
+    return (
+        [f"{hook}?"]
+        + [f"{x.rstrip('.')}, {hook.lower()}." for x in STORY.split("\n")]
+        + [f"Vì sao {hook.lower()} lại biến mất?"]
+    )
 
 
 def _idea(client, hook: str) -> int:

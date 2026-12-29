@@ -1,5 +1,6 @@
 "use client";
 
+import { RulesList } from "@/features/rules/RulesPanel";
 import { ScriptScore } from "@/features/research/ScriptScore";
 import { RefreshCw, Sparkles } from "lucide-react";
 import Link from "next/link";
@@ -168,6 +169,13 @@ export function MainContentWriter({
               <Link href="/settings?tab=connections#gemini" className="font-semibold text-primary hover:underline">
                 Mở Cài đặt → Gemini
               </Link>
+            </div>
+          )}
+
+          {content.rules && (
+            <div className="space-y-1">
+              <RulesList verdict={content.rules} />
+              {content.rules_rewritten && <p className="text-xs text-muted">Đã tự viết lại 1 lần các chỗ chưa đạt.</p>}
             </div>
           )}
 

@@ -151,14 +151,22 @@ def _body(idea: IdeaDraft, product, persona: Persona, variant: int) -> list[str]
     slots = [make_slot(s) for s in idea.slots] or [make_slot("Cảm nhận thật của bạn sau khi dùng?")]
     if kind == "top" and hl:
         items = [f"Thứ {i + 1}: {h[:1].upper()}{h[1:]}." for i, h in enumerate(hl)]
-        return [idea.hook + ("" if idea.hook.endswith("?") else "."), *items, *slots[:1]]
-    lines = [idea.hook if variant == 0 else f"Hỏi thật: {idea.hook[0].lower()}{idea.hook[1:]}"]
+        return [
+            idea.hook + ("" if idea.hook.endswith("?") else "."),
+            *items,
+            *slots[:1],
+            f"Bạn sẽ dùng {name} vào việc gì nhất?",
+        ]
+    # câu mở đầu phải nêu cụ thể sản phẩm (quy chế kịch bản)
+    hook = idea.hook if name.lower() in idea.hook.lower() else f"{name}: {idea.hook}"
+    lines = [hook if variant == 0 else f"Hỏi thật: {hook[0].lower()}{hook[1:]}"]
     if hl:
         lower = [h[:1].lower() + h[1:] for h in hl[:2]]
         lines.append(f"Theo mô tả, {name} có {', '.join(lower)}.")
     if kind == "price" and price:
         lines.append(f"Giá hiện tại khoảng {price}, có thể thay đổi theo thời điểm.")
     lines.extend(slots)
+    lines.append(f"Bạn sẽ dùng {name} vào việc gì nhất?")  # kết bằng câu hỏi cụ thể
     return lines
 
 
@@ -168,12 +176,9 @@ def fallback_scripts(idea: IdeaDraft, product, persona: Persona) -> list[ScriptV
         lines = finalize_lines(
             _body(idea, product, persona, v), persona.opening, persona.closing, persona.avoid_words
         )
-        if v == 1 and persona.opening and lines and lines[0] == persona.opening:
-            lines = lines[1:2] + [persona.opening] + lines[2:]  # bản 2: vào thẳng hook
         out.append(
             ScriptVariant(
-                title=f"Bản {v + 1}: "
-                + ("mở bằng câu quen thuộc" if v == 0 else "vào thẳng vấn đề"),
+                title=f"Bản {v + 1}: " + ("hỏi thẳng" if v == 0 else "hỏi thật"),
                 lines=lines,
                 caption=f"{idea.hook} {persona.mascot_name} kể bạn nghe 👇",
                 hashtags=[

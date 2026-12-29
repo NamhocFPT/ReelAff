@@ -774,6 +774,19 @@ def write_from_ref(
             content.cta,
             content.hashtags,
         )
+    # Quy chế kịch bản: kiểm bằng code; chỗ sửa được bằng code (lời chào trước câu mở đầu) thì sửa,
+    # không gọi thêm AI (vòng viết lại ở trên đã dùng hết lượt)
+    from reelaff.ideas.main_content import enforce
+
+    content = enforce(
+        content,
+        None,
+        persona,
+        product,
+        topic,
+        "\n".join(core.facts) + "\n" + r.transcript,
+        fix=not regen,  # có câu đã khoá: chỉ kiểm, không đổi câu nào
+    )
     bland = bland_hits(content.narration)
     if eng is None:
         eng, eng_by = rules_engage(content.narration), "rules"

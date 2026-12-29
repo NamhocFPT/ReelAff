@@ -187,7 +187,9 @@ def test_scripts_from_idea_and_slot_gating(auth_client, product_id):  # noqa: F8
     out = auth_client.post(f"/api/ideas/{idea['id']}/scripts").json()
     assert out["source"] == "rules" and len(out["variants"]) == 2
     v1, v2 = out["variants"]
-    assert v1["lines"][0] == "Vẹt biết hết nè!" and v2["lines"][0] != "Vẹt biết hết nè!"
+    # câu mở đầu trước, câu quen thuộc của kênh ngay sau (quy chế kịch bản)
+    assert v1["lines"][1] == "Vẹt biết hết nè!" and v1["lines"][0] != v2["lines"][0]
+    assert "rules" in v1 and v1["rules"]["fmt"] == "standalone"
     for v in (v1, v2):
         assert v["lines"][-1] == "Link Vẹt để ở bình luận đầu tiên nha!"
         assert v["slots"] and all("ĐIỀN TRẢI NGHIỆM THẬT" in s for s in v["slots"])
@@ -244,7 +246,7 @@ def test_claude_scripts_are_cleaned(auth_client, product_id):  # noqa: F811
     out = auth_client.post(f"/api/ideas/{idea['id']}/scripts").json()
     assert out["source"] == "claude" and len(out["variants"]) == 2
     v = out["variants"][0]
-    assert v["lines"][0] == "Vẹt biết hết nè!" and v["lines"][-1].startswith("Link Vẹt")
+    assert v["lines"][1] == "Vẹt biết hết nè!" and v["lines"][-1].startswith("Link Vẹt")
     assert "rẻ nhất" not in v["script"] and "http" not in v["script"] + v["caption"]
     assert "Link ở bình luận nhé." not in v["lines"]  # CTA giữa bài bị bỏ, chỉ giữ câu kết
     assert v["slots"] == ["[ĐIỀN TRẢI NGHIỆM THẬT: bạn dùng lúc nào?]"]
@@ -361,7 +363,7 @@ def test_slot_helpers_and_finalize():
         ["Cam kết chính hãng www.abc.vn", "Ok"], p.opening, p.closing, p.avoid_words
     )
     assert (
-        lines[0] == p.opening
+        lines[1] == p.opening
         and lines[-1] == p.closing
         and "cam kết" not in " ".join(lines).lower()
     )

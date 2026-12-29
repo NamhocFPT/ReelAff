@@ -348,6 +348,7 @@ def ai_command(
     from reelaff.ai.llm import AIError
     from reelaff.api.brand import get_kit
     from reelaff.ideas.persona import persona_of
+    from reelaff.ideas.script_rules import rules_short
 
     video, product = owned_video(session, user, video_id)
     scenes = ensure_editable(session, video)
@@ -384,7 +385,7 @@ def ai_command(
         "Trung thực: không bịa tính năng, "
         "không hứa hẹn, không chèn link. Lời đọc mỗi cảnh ngắn gọn (tối đa ~25 từ). "
         "Không xoá cảnh cuối. transition chỉ được: cut, fade, slide, zoom, wipe. "
-        f"acting_action chỉ chọn trong: {catalog}."
+        f"acting_action chỉ chọn trong: {catalog}.\n{rules_short()}"
     )
     prompt = (
         f"Yêu cầu: {body.prompt}\n"
@@ -428,6 +429,8 @@ def variations(
     from reelaff.ai.llm import AIError
     from reelaff.api.brand import get_kit
     from reelaff.ideas.persona import persona_of
+    from reelaff.ideas.script_rules import check, rules_short
+    from reelaff.storyboard.acting import is_serious
     from reelaff.storyboard.split import strip_links
 
     scene, video = owned_scene(session, user, scene_id)
@@ -452,7 +455,8 @@ def variations(
         f"Viết lại lời đọc + chữ trên màn hình cho một cảnh video ngắn của “{persona.page_name}”, "
         f"người dẫn tên “{persona.mascot_name}”. Giọng văn: {persona.tone}. {persona.dna_text}\n"
         "Trung thực, không link, "
-        "mỗi phương án khác hẳn nhau về cách mở câu. Lời đọc ≤ 25 từ, chữ trên màn hình ≤ 8 từ."
+        "mỗi phương án khác hẳn nhau về cách mở câu. Lời đọc ≤ 25 từ, chữ trên màn hình ≤ 8 từ.\n"
+        + rules_short()
     )
     try:
         out = llm.parse(
@@ -464,15 +468,27 @@ def variations(
         )
     except AIError as e:
         raise _conflict(str(e)) from e
+    scenes = [s for s in ordered_scenes(session, video.id) if s.narration.strip()]
+    idx = next((i for i, s in enumerate(scenes) if s.id == scene.id), None)
     opts = []
     for o in out.options[:3]:
         if o.narration:
-            opts.append(
-                {
-                    "narration": strip_links(o.narration.strip())[:400],
-                    "caption": strip_links((o.caption or "").strip())[:80],
-                }
-            )
+            text = strip_links(o.narration.strip())[:400]
+            opt = {"narration": text, "caption": strip_links((o.caption or "").strip())[:80]}
+            if idx is not None and len(scenes) >= 2:  # kiểm quy chế với cả video (bằng code)
+                lines = [text if i == idx else s.narration for i, s in enumerate(scenes)]
+                v = check(
+                    lines,
+                    topic=video.topic or video.title,
+                    names=(persona.mascot_name,),
+                    greetings=(persona.opening,) if persona.opening else (),
+                    serious=is_serious(f"{video.topic} {' '.join(lines)}"),
+                )
+                mine = [p for p in v.out()["problems"] if p.get("index") == idx]
+                opt["rules"] = {"ok": not mine, "problems": mine}
+            opts.append(opt)
+    # phương án đạt quy chế lên trước
+    opts.sort(key=lambda x: not (x.get("rules") or {"ok": True})["ok"])
     return {"options": opts, "estimate": est}
 
 

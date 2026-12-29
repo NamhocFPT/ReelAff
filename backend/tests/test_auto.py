@@ -142,11 +142,12 @@ class FakeGemini:
                 tip="[KIỂM TRA THÔNG TIN: giữ nóng 24 giờ]",
                 cta="Link ở bình luận đầu tiên nha!",
                 narration=[
-                    "So với bình thường thì sao?",
+                    "Bình 500ml này so với bình thường thì sao?",
                     "Theo mô tả, bình dung tích 500ml.",
                     "Mình đã dùng thử một tuần.",
                     "[ĐIỀN TRẢI NGHIỆM THẬT: Giữ nóng bao lâu?]",
                     "[KIỂM TRA THÔNG TIN: giữ nóng 24 giờ]",
+                    "Bạn hay mang bình 500ml đi đâu nhất?",
                 ],
                 caption="Bình 500ml",
                 hashtags=["#binh"],

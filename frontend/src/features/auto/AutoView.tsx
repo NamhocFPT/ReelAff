@@ -12,8 +12,10 @@ import { useToast } from "@/components/ui/Toast";
 import { AiSourceBanner } from "@/features/ideas/AiSourceBanner";
 import { api } from "@/lib/api";
 import { useBgTask } from "@/lib/useBgTask";
-import type { AutoInput, AutoRun, AutoStage, ContentLength, Product, Rewrite, ScriptsResult, Preset } from "@/lib/types";
+import type { AutoInput, AutoRun, AutoStage, ContentLength, NextPart, Product, Rewrite, ScriptsResult, Preset } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
+
+import { NeedsFix } from "@/features/rules/RulesPanel";
 
 import { LengthSelect } from "./LengthSelect";
 import { StockModeSelect } from "./StockModeSelect";
@@ -28,6 +30,7 @@ export const STATUS_LABEL: Record<AutoRun["status"], string> = {
   done: "Chờ bạn duyệt",
   failed: "Lỗi",
   cancelled: "Đã huỷ",
+  needs_fix: "Cần sửa",
 };
 
 /** Sản phẩm có ảnh thật (ảnh Shopee hoặc ảnh tải lên) mới được tự động tạo video. */
@@ -114,9 +117,21 @@ export function RunProgress({ run, onChange }: { run: AutoRun; onChange: (r: Aut
           <p className="whitespace-pre-line text-sm leading-relaxed">{run.script}</p>
         </div>
       )}
-      {run.error && (
-        <p role="alert" className="rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">
-          {run.error}
+      {run.status === "needs_fix" ? (
+        <NeedsFix key={run.updated_at} run={run} onChange={onChange} />
+      ) : (
+        run.error && (
+          <p role="alert" className="rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">
+            {run.error}
+          </p>
+        )
+      )}
+      {run.status !== "needs_fix" && run.rules && !run.rules.ok && run.rules_override && (
+        <p className="text-xs text-amber">Bạn đã chọn “Vẫn dùng” kịch bản chưa đạt quy chế.</p>
+      )}
+      {run.video_id && run.next_idea?.title && (
+        <p className="text-xs text-muted">
+          Phần sau đã lưu thành ý tưởng: <b>{run.next_idea.title}</b>
         </p>
       )}
       <div className="flex flex-wrap gap-2">
@@ -157,6 +172,8 @@ export interface CastInit {
   length?: ContentLength;
   /** "" = giọng của người dẫn */
   voice?: string;
+  /** Phần sau (quy chế kịch bản) */
+  next_part?: NextPart;
 }
 /** Ý tưởng đã chọn ở bước 1 */
 export interface IdeaInit {
@@ -178,7 +195,7 @@ function StartForm({ productId, onStarted, fixedMode, preset = "", cast, referen
   const series = useApi(api.series);
   const ai = useApi(api.aiSettings);
   const [mode, setMode] = useState<"product" | "topic">(fixedMode ?? "product");
-  const [form, setForm] = useState<AutoInput>({ product_id: productId ?? null, topic: "", series_id: cast?.series_id ?? null, host_id: cast?.host_id ?? null, guest_id: null, pillar: "", stock_mode: "auto", length: cast?.length ?? "medium", voice: cast?.voice ?? "" });
+  const [form, setForm] = useState<AutoInput>({ product_id: productId ?? null, topic: "", series_id: cast?.series_id ?? null, host_id: cast?.host_id ?? null, guest_id: null, pillar: "", stock_mode: "auto", length: cast?.length ?? "medium", voice: cast?.voice ?? "", next_part: cast?.next_part ?? "auto" });
   const [preview, setPreview] = useState<ScriptsResult | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
   const [busy, setBusy] = useState(false);

@@ -86,7 +86,8 @@ def test_ai_main_full_structure_and_guardrails():
     text = "\n".join(c.narration)
     assert "http" not in text and "đã dùng thử" not in text  # không link, không bịa trải nghiệm
     assert "mua ngay" not in text.lower()
-    assert c.narration[0] == PERSONA.opening and c.narration[-1] == c.cta
+    # câu mở đầu đứng đầu, câu quen thuộc của kênh ngay sau (quy chế kịch bản)
+    assert c.narration[1] == PERSONA.opening and c.narration[-1] == c.cta
     assert "bình luận" in c.cta  # lời mời link chỉ ở câu cuối
     assert c.first_comment.startswith("👉 Link sản phẩm: https://s.shopee.vn/abc")
     assert DISCLOSURE in c.first_comment and c.disclosure == DISCLOSURE
