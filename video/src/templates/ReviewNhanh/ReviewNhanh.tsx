@@ -42,6 +42,7 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
+  const boardLook = look === "whiteboard" || look === "mono";
   const t = frame / fps;
   const u = Math.min(width, height) / 1080;
   const brand: Brand = {
@@ -166,13 +167,15 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
           fontSize: 70 * u * (sub?.size ?? 1),
           fontWeight: 900,
           lineHeight: 1.2,
-          textShadow: subtitleShadow(sub?.outline ?? "thick", u),
+          // Bảng trắng / trắng đen: chữ mực đậm trên nền sáng, không viền đen
+          textShadow: boardLook ? "none" : subtitleShadow(sub?.outline ?? "thick", u),
+          fontFamily: boardLook ? "'Segoe Print', 'Comic Sans MS', cursive" : undefined,
         }}
       >
         {lineWords.map((w, i) => (
           <span
             key={`${w.text}-${i}`}
-            style={{ color: i === wordIdx ? sub?.color || brand.color : i < wordIdx ? "#ffffff" : "rgba(255,255,255,0.75)", display: "inline-block", marginRight: 18 * u, transform: i === wordIdx ? "scale(1.12)" : "none" }}
+            style={{ color: boardLook ? (i === wordIdx ? "#E63946" : i < wordIdx ? "#1F2937" : "rgba(31,41,55,0.45)") : i === wordIdx ? sub?.color || brand.color : i < wordIdx ? "#ffffff" : "rgba(255,255,255,0.75)", display: "inline-block", marginRight: 18 * u, transform: i === wordIdx ? "scale(1.12)" : "none" }}
           >
             {w.text}
           </span>

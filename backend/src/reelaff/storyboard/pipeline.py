@@ -38,6 +38,7 @@ from reelaff.models import (
     utcnow,
 )
 from reelaff.products.images import data_url, local_image_path
+from reelaff.storyboard.sfx import LOOKS, sfx_props
 from reelaff.storyboard.split import CTA_CAPTION, DEFAULT_POSE, DISCLOSURE
 from reelaff.subtitles.whisper import Transcriber, Word
 from reelaff.tts.engine import TTSEngine
@@ -596,6 +597,8 @@ def video_props(
         # Nhạc nền: tên file trong thư mục video (public dir khi dựng) — file của chính người dùng
         "music": video.music_path,
         "musicVolume": video.music_volume,
+        "look": video.look if video.look in LOOKS else "color",
+        "sfx": sfx_props(media_root) if video.sfx else None,
     }
 
 

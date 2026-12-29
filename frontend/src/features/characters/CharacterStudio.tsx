@@ -37,6 +37,7 @@ export const BLANK: CharacterInput = {
   voice: "",
   outfit: "none",
   outfit_color: "#3A86FF",
+  hair: "none",
 };
 
 export function characterErrors(c: CharacterInput): Partial<Record<keyof CharacterInput, string>> {
@@ -65,7 +66,7 @@ export function CharacterPreview({ spec, size = 180, pose = "wave", animate = tr
     return () => cancelAnimationFrame(raf);
   }, [animate]);
   const words = [{ text: "xin chào", start: Math.floor(t), end: Math.floor(t) + 0.7 }];
-  return <Character spec={{ ...spec, outfit: spec.outfit ?? "none", outfitColor: spec.outfit_color }} t={t} pose={pose} size={size} words={words} talking />;
+  return <Character spec={{ ...spec, outfit: spec.outfit ?? "none", outfitColor: spec.outfit_color, hair: spec.hair ?? "none" }} t={t} pose={pose} size={size} words={words} talking />;
 }
 
 const toInput = (c: Char): CharacterInput => ({
@@ -80,6 +81,7 @@ const toInput = (c: Char): CharacterInput => ({
   voice: c.voice,
   outfit: c.outfit ?? "none",
   outfit_color: c.outfit_color ?? "#3A86FF",
+  hair: c.hair ?? "none",
 });
 
 /** “Tạo nhân vật mới” từ mô tả ngắn: AI (nếu có khoá) hoặc đọc từ khoá -> điền sẵn form. */
@@ -251,6 +253,19 @@ function Editor({ lib, current, onSaved }: { lib: CharacterLibrary; current: Cha
               </select>
               <span className="block text-xs text-muted">Mây không mặc đồ; các loài khác mặc ở mọi cảnh và mọi hoạt cảnh.</span>
             </label>
+            {form.species === "stickman" && (
+              <label className="block space-y-2">
+                <span className="text-sm text-muted">Kiểu tóc</span>
+                <select aria-label="Kiểu tóc" className={fieldCls} value={form.hair ?? "none"} onChange={(e) => set("hair", e.target.value as CharacterInput["hair"])}>
+                  {(lib.hairs ?? []).map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.label}
+                    </option>
+                  ))}
+                </select>
+                <span className="block text-xs text-muted">Người que vẽ bằng nét: màu chính là màu nét, màu phụ là điểm nhấn.</span>
+              </label>
+            )}
             <label className="block space-y-2">
               <span className="text-sm text-muted">Màu trang phục</span>
               <span className="flex items-center gap-2">

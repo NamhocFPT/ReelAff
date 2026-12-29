@@ -280,6 +280,10 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
         raise AutoError(NO_PHOTO)
     series = owned_series(session, user, run.series_id)
     host = owned_character(session, user, run.host_id or (series.host_id if series else None))
+    if run.preset == "stickman_story" and (host is None or host.species != "stickman"):
+        from reelaff.characters import stickman_host
+
+        host = stickman_host(session, user)
     host = host or default_host(session, user)
     guest = owned_character(session, user, run.guest_id or series_guest_id(series))
     friend = guest.name if guest else ""
@@ -428,6 +432,7 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
             guest_id=guest.id if guest else None,
             series_id=series.id if series else None,
             use_friend=bool(guest),
+            preset="stickman_story" if run.preset == "stickman_story" else "",
         )
         video, _ = build_video(session, c, user, body)
         run.video_id = video.id

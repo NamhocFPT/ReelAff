@@ -10,7 +10,7 @@ import { LoadError } from "@/components/ui/PageState";
 import { useToast } from "@/components/ui/Toast";
 import { vnSlotLabel } from "@/features/queue/time";
 import { api } from "@/lib/api";
-import type { AutoBatch } from "@/lib/types";
+import type { AutoBatch, Preset } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
 import { ACTIVE, hasPhoto, STATUS_LABEL } from "./AutoView";
@@ -26,7 +26,7 @@ export function parseTopics(text: string): string[] {
   return [...new Set(text.split("\n").map((t) => t.trim()).filter(Boolean))];
 }
 
-function BatchForm({ onStarted }: { onStarted: (b: AutoBatch) => void }) {
+function BatchForm({ onStarted, preset = "" }: { onStarted: (b: AutoBatch) => void; preset?: Preset }) {
   const toast = useToast();
   const products = useApi(api.products);
   const series = useApi(api.series);
@@ -50,7 +50,7 @@ function BatchForm({ onStarted }: { onStarted: (b: AutoBatch) => void }) {
     setBusy(true);
     setError(null);
     try {
-      const b = await api.startBatch({ product_ids: picked, topics, series_id: seriesId, stock_mode: stockMode, length });
+      const b = await api.startBatch({ product_ids: picked, topics, series_id: seriesId, stock_mode: stockMode, length, ...(preset ? { preset } : {}) });
       onStarted(b);
       setPicked([]);
       setTopicText("");
@@ -250,7 +250,7 @@ function BatchCard({ batch, onChange }: { batch: AutoBatch; onChange: (b: AutoBa
   );
 }
 
-export function BatchView() {
+export function BatchView({ preset = "" }: { preset?: Preset } = {}) {
   const { data, error, reload, setData } = useApi(api.autoBatches);
   const anyActive = (data ?? []).some((b) => b.active > 0);
   useEffect(() => {
@@ -262,7 +262,7 @@ export function BatchView() {
 
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-      <BatchForm onStarted={upsert} />
+      <BatchForm onStarted={upsert} preset={preset} />
       <Card title="Các lô" subtitle="Tự cập nhật. Duyệt là bước của bạn — không có video nào tự đăng khi chưa duyệt.">
         {error && !data ? (
           <LoadError error={error} onRetry={reload} />

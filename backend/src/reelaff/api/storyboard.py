@@ -1,8 +1,10 @@
 """Phân cảnh: tạo video từ kịch bản, sửa / sắp xếp cảnh, tạo từng cảnh, thử lại, ghép video."""
 
+import dataclasses
 import json
 import re
 import unicodedata
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import FileResponse
@@ -16,6 +18,7 @@ from reelaff.characters import (
     owned_character,
     owned_series,
     series_guest_id,
+    stickman_host,
 )
 from reelaff.editor_tools import TextStyle
 from reelaff.freeform import (
@@ -58,6 +61,7 @@ from reelaff.storyboard.pipeline import (
     scene_stickers,
     transition,
 )
+from reelaff.storyboard.sfx import LOOKS
 from reelaff.storyboard.split import (
     DEFAULT_POSE,
     MAX_SCENE_SECONDS,
@@ -98,6 +102,9 @@ class CreateVideoIn(BaseModel):
     host_id: int | None = None
     guest_id: int | None = None
     series_id: int | None = None
+    # Mẫu phong cách: "stickman_story" = Người que kể chuyện (bảng trắng vẽ tay + âm thanh,
+    # mọi cảnh đều có hoạt cảnh)
+    preset: Literal["", "stickman_story"] = ""
 
     @field_validator("script")
     @classmethod
@@ -187,6 +194,8 @@ class VideoSettingsIn(BaseModel):
     friend_voice: str | None = None
     product_id: int | None = None  # gắn sản phẩm -> dòng công khai + lời mời xem link quay lại
     detach_product: bool = False  # bỏ sản phẩm -> thành video nội dung tự do
+    look: str | None = None  # color | mono | whiteboard | paint
+    sfx: bool | None = None
 
 
 # ---------- Truy cập ----------
@@ -441,6 +450,8 @@ def storyboard_out(session: Session, video: Video, product: Product | None) -> d
             "voice": video.voice,
             "aspect": video.aspect,
             "template": video.template,
+            "look": video.look,
+            "sfx": video.sfx,
             "status": video.status,
             "script_text": video.script_text,
             "split_source": video.split_source,
@@ -512,6 +523,8 @@ def build_video(
     if body.series_id is not None and series is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy chuỗi video")
     host = owned_character(session, user, body.host_id or (series.host_id if series else None))
+    if body.preset == "stickman_story" and (host is None or host.species != "stickman"):
+        host = stickman_host(session, user)
     host = host or default_host(session, user)
     guest = owned_character(session, user, body.guest_id or series_guest_id(series))
     if guest is not None and guest.id == host.id:
@@ -562,6 +575,15 @@ def build_video(
         )
         session.add(idea)
     apply_series(video, series, session)
+    if body.preset == "stickman_story":
+        video.look, video.sfx = "whiteboard", True
+        # mọi cảnh đều là hoạt cảnh của người que (không cảnh chữ riêng)
+        drafts = [
+            d
+            if d.template in acting_mod.ACTING_TEMPLATES
+            else dataclasses.replace(d, template=SceneTemplate.CLASSIC)
+            for d in drafts
+        ]
     session.add(video)
     session.flush()  # lấy id, video và cảnh lưu cùng một lần: lỗi giữa chừng không để video rỗng
     for i, (d, a) in enumerate(
@@ -647,6 +669,14 @@ def update_video(
                 s.template, s.image, s.pose = new, None, None
                 _reset_preview(s)
                 session.add(s)
+    if body.look is not None:
+        if body.look not in LOOKS:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "Phong cách hình không hợp lệ"
+            )
+        video.look = body.look
+    if body.sfx is not None:
+        video.sfx = body.sfx
     if body.aspect is not None:
         if body.aspect not in ASPECTS:
             raise HTTPException(

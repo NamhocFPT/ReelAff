@@ -11,7 +11,7 @@ import { useToast } from "@/components/ui/Toast";
 import { AiSourceBanner } from "@/features/ideas/AiSourceBanner";
 import { api } from "@/lib/api";
 import { useBgTask } from "@/lib/useBgTask";
-import type { AutoInput, AutoRun, AutoStage, Product, ScriptsResult } from "@/lib/types";
+import type { AutoInput, AutoRun, AutoStage, Product, ScriptsResult, Preset } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
 import { LengthSelect } from "./LengthSelect";
@@ -149,7 +149,7 @@ export function RunProgress({ run, onChange }: { run: AutoRun; onChange: (r: Aut
   );
 }
 
-function StartForm({ productId, onStarted, fixedMode }: { productId?: number; onStarted: (r: AutoRun) => void; fixedMode?: "product" | "topic" }) {
+function StartForm({ productId, onStarted, fixedMode, preset = "" }: { productId?: number; onStarted: (r: AutoRun) => void; fixedMode?: "product" | "topic"; preset?: Preset }) {
   const toast = useToast();
   const products = useApi(api.products);
   const lib = useApi(api.characters);
@@ -187,7 +187,7 @@ function StartForm({ productId, onStarted, fixedMode }: { productId?: number; on
     setBusy(true);
     setError(null);
     try {
-      const body: AutoInput = { ...form, product_id: mode === "product" ? form.product_id : null, topic: mode === "topic" ? form.topic : "" };
+      const body: AutoInput = { ...form, product_id: mode === "product" ? form.product_id : null, topic: mode === "topic" ? form.topic : "", ...(preset ? { preset } : {}) };
       onStarted(await api.startAuto(body));
       toast({ kind: "success", title: "Đã bắt đầu tự động tạo video" });
     } catch (err) {
@@ -377,7 +377,7 @@ function StartForm({ productId, onStarted, fixedMode }: { productId?: number; on
   );
 }
 
-export function AutoView({ productId, runId, mode }: { productId?: number; runId?: number; mode?: "product" | "topic" }) {
+export function AutoView({ productId, runId, mode, preset = "" }: { productId?: number; runId?: number; mode?: "product" | "topic"; preset?: Preset }) {
   const { data, error, reload, setData } = useApi(api.autoRuns);
   const [selected, setSelected] = useState<number | undefined>(runId);
   const anyActive = (data ?? []).some((r) => ACTIVE.has(r.status));
@@ -396,6 +396,7 @@ export function AutoView({ productId, runId, mode }: { productId?: number; runId
       <StartForm
         productId={productId}
         fixedMode={mode}
+        preset={preset}
         onStarted={(r) => {
           upsert(r);
           setSelected(r.id);

@@ -69,6 +69,12 @@ export interface TikTokPack {
   ai_label: boolean;
   checklist: string[];
   note: string;
+  /** Bộ đăng bài */
+  post_title?: string;
+  description?: string;
+  pinned_comment?: string;
+  cover_url?: string;
+  cover_title?: string;
 }
 
 export interface TrendResult {
@@ -594,6 +600,9 @@ export interface Storyboard {
     voice: string | null;
     aspect: Aspect;
     template: string;
+    /** Phong cách hình + hiệu ứng âm thanh */
+    look?: Look;
+    sfx?: boolean;
     status: VideoStatus;
     script_text: string | null;
     split_source: "claude" | "rules" | null;
@@ -649,7 +658,9 @@ export interface ActingCatalog {
 
 // ---------- Thư viện nhân vật, chuỗi, nhà cung cấp AI, tự động tạo video ----------
 
-export type Species = "parrot" | "cat" | "dog" | "owl" | "bear" | "robot" | "cloud" | "rabbit" | "fox" | "chicken" | "penguin" | "dino" | "dolphin";
+export type Species = "parrot" | "cat" | "dog" | "owl" | "bear" | "robot" | "cloud" | "rabbit" | "fox" | "chicken" | "penguin" | "dino" | "dolphin" | "stickman";
+export type Hair = "none" | "short" | "spiky" | "long" | "bun" | "curly";
+export type Look = "color" | "mono" | "whiteboard" | "paint";
 export type Accessory = "none" | "glasses" | "hat" | "cap" | "scarf" | "bow" | "headphones" | "crown" | "bowtie" | "flower";
 export type Outfit = "none" | "tshirt" | "hoodie" | "apron" | "suit" | "sport" | "raincoat";
 export type Expression = "happy" | "cheeky" | "calm" | "excited";
@@ -666,6 +677,8 @@ export interface CharacterInput {
   voice: string;
   outfit: Outfit;
   outfit_color: string;
+  /** Người que: kiểu tóc */
+  hair?: Hair;
 }
 
 export interface Character extends CharacterInput {
@@ -686,6 +699,7 @@ export interface CharacterLibrary {
   accessories: Option<Accessory>[];
   expressions: Option<Expression>[];
   outfits: Option<Outfit>[];
+  hairs?: Option<Hair>[];
   voices: string[];
   settings: Option[];
 }
@@ -871,7 +885,10 @@ export interface AutoInput {
   pillar?: string;
   stock_mode?: StockMode | null;
   length?: ContentLength;
+  preset?: Preset;
 }
+/** Mẫu phong cách: "" = mặc định, "stickman_story" = Người que kể chuyện */
+export type Preset = "" | "stickman_story";
 
 export interface AutoBatch {
   id: string;
@@ -899,6 +916,7 @@ export interface BatchInput {
   pillar?: string;
   stock_mode?: StockMode | null;
   length?: ContentLength;
+  preset?: Preset;
 }
 
 /** Nội dung chính do AI (hoặc mẫu dự phòng) viết: đủ ý, không chỉ tiêu đề. */
@@ -1004,6 +1022,7 @@ export interface AutopilotConfig {
   series_id: number | null;
   auto_schedule: boolean;
   min_hook_score?: number;
+  preset?: Preset;
   last_run_at?: string | null;
   last_note?: string;
 }

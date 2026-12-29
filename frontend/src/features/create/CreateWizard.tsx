@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, BookOpenCheck, Check, FileClock, Layers, Lock, Pencil, ShoppingBag, Sparkles, Wand2, type LucideIcon } from "lucide-react";
+import { ArrowRight, BookOpenCheck, Check, FileClock, Layers, Lock, Pencil, ShoppingBag, Sparkles, Wand2, type LucideIcon, Palette, PenLine } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -16,7 +16,7 @@ import { CreateVideoForm } from "@/features/storyboard/CreateVideoForm";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 
-import { bodyFor, flowQuery, parseFlow, SOURCE_INFO, WIZARD_STEPS, type Count, type Flow, type Mode, type Source } from "./flow";
+import { bodyFor, flowQuery, parseFlow, SOURCE_INFO, WIZARD_STEPS, type Count, type Flow, type Mode, type Source, presetFor } from "./flow";
 
 const SOURCE_ICON: Record<Source, LucideIcon> = { product: ShoppingBag, topic: Sparkles, reference: BookOpenCheck, draft: FileClock };
 
@@ -117,6 +117,20 @@ function SourceStep({ flow, set }: { flow: Flow; set: (p: Partial<Flow>) => void
               />
             </div>
           </div>
+          <div>
+            <p className="mb-2 text-sm font-semibold">Phong cách</p>
+            <div role="radiogroup" aria-label="Phong cách" className="grid gap-3 md:grid-cols-2">
+              <Choice on={flow.style === "default"} onClick={() => set({ style: "default" })} icon={Palette} title="Mặc định" text="Linh vật của kênh, bối cảnh màu, hoạt cảnh theo lời nói." />
+              <Choice
+                on={flow.style === "stickman"}
+                onClick={() => set({ style: "stickman" })}
+                disabled={flow.source === "draft"}
+                icon={PenLine}
+                title="Người que kể chuyện"
+                text={flow.source === "draft" ? "Bản nháp giữ phong cách cũ (đổi trong Phân cảnh)." : "Người que vẽ tay trên bảng trắng, từng nét hiện theo lời, có hiệu ứng âm thanh."}
+              />
+            </div>
+          </div>
           <div className="flex justify-end border-t border-border pt-4">
             <button
               type="button"
@@ -139,6 +153,7 @@ function summaryLines(flow: Flow): [string, string][] {
     ["Nguồn", flow.source ? SOURCE_INFO[flow.source].title : "Chưa chọn"],
     ["Cách làm", flow.mode === "auto" ? "Tự động 1 bấm" : "Tự làm từng bước"],
     ["Số lượng", flow.count === "batch" ? "Hàng loạt" : "1 video"],
+    ["Phong cách", flow.style === "stickman" ? "Người que kể chuyện" : "Mặc định"],
   ];
 }
 
@@ -227,10 +242,10 @@ export function CreateWizard() {
     <>
       <WizardSteps current={2} />
       <SummaryBar flow={flow} onEdit={() => set({ step: 1, run: undefined })} />
-      {body === "batch" && <BatchView />}
-      {body === "auto" && <AutoView key={flow.source} productId={flow.product} runId={flow.run} mode={flow.source === "topic" ? "topic" : "product"} />}
-      {body === "product" && <CreateVideoForm productId={flow.product} embedded />}
-      {body === "topic" && <FreeVideoForm embedded />}
+      {body === "batch" && <BatchView preset={presetFor(flow)} />}
+      {body === "auto" && <AutoView key={flow.source} productId={flow.product} runId={flow.run} mode={flow.source === "topic" ? "topic" : "product"} preset={presetFor(flow)} />}
+      {body === "product" && <CreateVideoForm productId={flow.product} embedded preset={presetFor(flow)} />}
+      {body === "topic" && <FreeVideoForm embedded preset={presetFor(flow)} />}
       {body === "reference" && <ReferencesView />}
       {body === "draft" && <DraftList />}
     </>

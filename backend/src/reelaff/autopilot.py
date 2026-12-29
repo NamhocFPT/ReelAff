@@ -406,6 +406,7 @@ def create_due(session: Session, user: User, cfg: AutopilotConfig, now: datetime
                 series_id=cfg.series_id,
                 pillar=it.pillar[:40],
                 length=cfg.length if cfg.length in ("short", "medium", "long") else "medium",
+                preset="stickman_story" if cfg.preset == "stickman_story" else "",
                 stock_mode=cfg.stock_mode
                 if cfg.stock_mode in ("off", "auto", "pixabay", "pexels")
                 else None,

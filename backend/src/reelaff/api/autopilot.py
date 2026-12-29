@@ -27,6 +27,7 @@ class ConfigIn(BaseModel):
     series_id: int | None = None
     auto_schedule: bool = True
     min_hook_score: int = Field(default=0, ge=0, le=10)
+    preset: Literal["", "stickman_story"] = ""
 
 
 def config_out(cfg) -> dict:
@@ -43,6 +44,7 @@ def config_out(cfg) -> dict:
         "series_id": cfg.series_id,
         "auto_schedule": cfg.auto_schedule,
         "min_hook_score": cfg.min_hook_score,
+        "preset": cfg.preset,
         "last_run_at": cfg.last_run_at.isoformat() if cfg.last_run_at else None,
         "last_note": cfg.last_note,
     }

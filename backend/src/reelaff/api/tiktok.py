@@ -8,13 +8,21 @@ import re
 import unicodedata
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import FileResponse
 from sqlmodel import Session, select
 
-from reelaff.api.deps import current_user, get_session
+from reelaff.api.deps import AppContext, ctx, current_user, get_session
 from reelaff.api.ideas import compose_post
 from reelaff.api.storyboard import ascii_slug, download_url, owned_video
 from reelaff.freeform import has_affiliate
-from reelaff.models import Scene, StockAsset, User
+from reelaff.models import BrandKit, Character, Scene, StockAsset, User
+from reelaff.publishing.kit import (
+    cover_title,
+    engagement_question,
+    grab_frame,
+    make_cover,
+    pinned_comment,
+)
 
 router = APIRouter(prefix="/api", tags=["tiktok"])
 
@@ -80,9 +88,24 @@ def tiktok_pack(
             "Video quảng bá sản phẩm: bật “Tiết lộ nội dung” (quảng cáo/thương hiệu). Link trong "
             "caption TikTok không bấm được: dùng giỏ hàng TikTok Shop hoặc link ở tiểu sử nếu có."
         )
+    scenes = session.exec(
+        select(Scene).where(Scene.video_id == v.id).order_by(Scene.position)
+    ).all()
+    host = session.get(Character, v.host_id) if v.host_id else None
+    kit = session.exec(select(BrandKit).where(BrandKit.user_id == user.id)).first()
+    mascot = host.name if host else (kit.mascot_name if kit else "") or "mình"
+    hook = scenes[0].narration if scenes else ""
+    body = TAG.sub("", URL.sub("", v.post_caption or draft["caption"])).strip()
     return {
         "video_id": v.id,
         "title": v.title,
+        "post_title": cover_title(v.title, hook, limit=60),
+        "description": (re.sub(r"\n{3,}", "\n\n", body) or v.topic or v.title)[:1000],
+        "pinned_comment": pinned_comment(
+            affiliate, engagement_question(v.topic or v.title, mascot)
+        ),
+        "cover_url": f"/api/videos/{v.id}/cover.jpg",
+        "cover_title": cover_title(v.title, hook),
         "download_url": url,
         "file_name": f"{ascii_slug(v.title)}-tiktok.mp4",
         "caption": caption,
@@ -93,3 +116,40 @@ def tiktok_pack(
         "checklist": checklist,
         "note": "ReelAff không tự đăng lên TikTok. Bạn tự đăng trong app TikTok.",
     }
+
+
+@router.get("/videos/{video_id}/cover.jpg")
+def cover(
+    video_id: int,
+    refresh: bool = False,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+    c: AppContext = Depends(ctx),
+):
+    """Ảnh bìa 9:16: khung hình thật của video (giây thứ ~1,2) + tiêu đề ngắn."""
+    from reelaff.storyboard.pipeline import _ffmpeg
+
+    v, _ = owned_video(session, user, video_id)
+    if not v.render_path:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Video chưa dựng xong, chưa có ảnh bìa.")
+    folder = c.pipeline.media_root / "videos" / str(v.id)
+    out = folder / "cover.jpg"
+    video_file = folder / v.render_path
+    stale = (
+        out.is_file() and video_file.is_file() and video_file.stat().st_mtime > out.stat().st_mtime
+    )
+    if refresh or stale or not out.is_file():
+        scenes = session.exec(
+            select(Scene).where(Scene.video_id == v.id).order_by(Scene.position)
+        ).all()
+        hook = scenes[0].narration if scenes else ""
+        frame = grab_frame(_ffmpeg(), video_file, 1.2, folder / "cover-frame.png")
+        kit = session.exec(select(BrandKit).where(BrandKit.user_id == user.id)).first()
+        make_cover(
+            frame,
+            cover_title(v.title, hook),
+            (kit.accent if kit else "") or "#E63946",
+            out,
+            light=v.look in ("whiteboard", "mono"),
+        )
+    return FileResponse(out, media_type="image/jpeg", filename=f"{ascii_slug(v.title)}-bia.jpg")

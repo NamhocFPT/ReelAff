@@ -17,7 +17,7 @@ import { findSlots, removeSlots } from "@/features/ideas/slots";
 import { SETTING_COLORS } from "@/features/storyboard/labels";
 import { api } from "@/lib/api";
 import { useBgTask } from "@/lib/useBgTask";
-import type { AiSettings, Aspect, Idea, IdeasResult, ScriptsResult, SettingId } from "@/lib/types";
+import type { AiSettings, Aspect, Idea, IdeasResult, ScriptsResult, SettingId, Preset } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
 const field = "w-full rounded-xl bg-surface-2 px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-primary/60";
@@ -44,7 +44,7 @@ function goTo(id: string) {
  * Video nội dung tự do (không cần sản phẩm): chủ đề → ý tưởng → 2 kịch bản → chia cảnh.
  * Không có link tiếp thị nên video không có dòng công khai và không mời xem link ở bình luận.
  */
-export function FreeVideoForm({ embedded = false }: { embedded?: boolean } = {}) {
+export function FreeVideoForm({ embedded = false, preset = "" }: { embedded?: boolean; preset?: Preset } = {}) {
   const options = useApi(api.freeformOptions);
   const voices = useApi(api.voices);
   const router = useRouter();
@@ -167,6 +167,7 @@ export function FreeVideoForm({ embedded = false }: { embedded?: boolean } = {})
     const titleText = topic.trim() || idea?.hook || "";
     const sb = await guard("create", () =>
       api.createVideo({
+        ...(preset ? { preset } : {}),
         product_id: null,
         topic: titleText,
         title: titleText || undefined,

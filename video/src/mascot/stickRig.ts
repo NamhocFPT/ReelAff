@@ -108,7 +108,7 @@ export function stickPose(action: string | null | undefined, pose: Pose, t: numb
       return { ...STAND, armL: L(-140, -25), armR: L(140, 25), legL: L(-16, 4), legR: L(16, -4), head: 0 };
     case "celebrate":
     case "hold_product":
-      return { ...STAND, armL: L(-160 + w * 8, 10), armR: L(160 - w * 8, -10), legL: L(-14 - Math.abs(w) * 8, 10), legR: L(14 + Math.abs(w) * 8, -10) };
+      return { ...STAND, armL: L(-130 + w * 8, -22), armR: L(130 - w * 8, 22), legL: L(-14 - Math.abs(w) * 8, 10), legR: L(14 + Math.abs(w) * 8, -10) };
     case "laugh":
       return { ...STAND, lean: Math.sin(t * 14) * 4, head: -12, armL: L(-35, 120), armR: L(35, -120) };
     case "sad":

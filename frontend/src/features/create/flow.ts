@@ -3,11 +3,13 @@
 export type Source = "product" | "topic" | "reference" | "draft";
 export type Mode = "manual" | "auto";
 export type Count = "one" | "batch";
+export type Style = "default" | "stickman";
 
 export interface Flow {
   source: Source | null;
   mode: Mode;
   count: Count;
+  style: Style;
   step: 1 | 2;
   product?: number;
   run?: number;
@@ -29,7 +31,8 @@ export function parseFlow(get: (k: string) => string | null | undefined): Flow {
     count = "one";
   }
   const ready = !!source || count === "batch" || !!run;
-  return { source: source ?? (ready ? "product" : null), mode, count, step: get("step") === "2" && ready ? 2 : 1, product: num(get("product")), run };
+  const style: Style = get("style") === "stickman" && source !== "draft" ? "stickman" : "default";
+  return { source: source ?? (ready ? "product" : null), mode, count, style, step: get("step") === "2" && ready ? 2 : 1, product: num(get("product")), run };
 }
 
 export function flowQuery(f: Partial<Flow>): string {
@@ -37,6 +40,7 @@ export function flowQuery(f: Partial<Flow>): string {
   if (f.source) q.set("source", f.source);
   if (f.mode) q.set("mode", f.mode);
   if (f.count) q.set("count", f.count);
+  if (f.style === "stickman") q.set("style", "stickman");
   if (f.step === 2) q.set("step", "2");
   if (f.product) q.set("product", String(f.product));
   if (f.run) q.set("run", String(f.run));
@@ -53,6 +57,9 @@ export function bodyFor(f: Flow): Body {
   if (f.mode === "auto") return "auto";
   return f.source === "topic" ? "topic" : "product";
 }
+
+/** Mẫu phong cách gửi lên máy chủ */
+export const presetFor = (f: Flow) => (f.style === "stickman" ? ("stickman_story" as const) : ("" as const));
 
 export const WIZARD_STEPS = ["Nguồn nội dung", "Nội dung", "Phân cảnh", "Giọng & hình", "Dựng", "Chỉnh sửa", "Duyệt", "Lên lịch / Đăng"] as const;
 

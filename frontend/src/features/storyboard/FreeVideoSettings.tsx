@@ -3,10 +3,17 @@
 import { Link2, Unlink } from "lucide-react";
 
 import { api } from "@/lib/api";
-import type { Storyboard } from "@/lib/types";
+import type { Look, Storyboard } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
 import { SETTING_COLORS } from "./labels";
+
+const LOOKS: { id: Look; label: string }[] = [
+  { id: "color", label: "Màu (mặc định)" },
+  { id: "mono", label: "Tối giản trắng đen" },
+  { id: "whiteboard", label: "Bảng trắng vẽ tay" },
+  { id: "paint", label: "Màu vẽ tay" },
+];
 
 const field = "w-full rounded-xl bg-surface px-3 py-2 text-sm outline-none disabled:opacity-60";
 
@@ -57,6 +64,26 @@ export function FreeVideoSettings({
               <span key={c} className="flex-1" style={{ background: c }} />
             ))}
           </span>
+        </label>
+        <label className="block space-y-1">
+          <span className="text-xs text-muted">Phong cách hình</span>
+          <select
+            aria-label="Phong cách hình"
+            className={field}
+            disabled={locked}
+            value={video.look ?? "color"}
+            onChange={(e) => void run(() => api.updateVideo(video.id, { look: e.target.value as Look }), "Đã đổi phong cách hình")}
+          >
+            {LOOKS.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-2 self-end pb-2 text-sm">
+          <input type="checkbox" checked={!!video.sfx} disabled={locked} onChange={(e) => void run(() => api.updateVideo(video.id, { sfx: e.target.checked }), e.target.checked ? "Đã bật hiệu ứng âm thanh" : "Đã tắt hiệu ứng âm thanh")} />
+          Hiệu ứng âm thanh (whoosh, pop, ding, bút vẽ)
         </label>
         {!video.affiliate && (
           <label className="flex items-center gap-2 self-end pb-2 text-sm">

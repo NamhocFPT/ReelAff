@@ -27,6 +27,15 @@ SPECIES = {
     "penguin": ("Cánh cụt", "một bạn chim cánh cụt hoạt hình"),
     "dino": ("Khủng long", "một bạn khủng long hoạt hình hiền lành"),
     "dolphin": ("Cá heo", "một bạn cá heo hoạt hình vui tính"),
+    "stickman": ("Người que", "một người que vẽ tay đơn giản"),
+}
+HAIRS = {
+    "none": "Không tóc",
+    "short": "Tóc ngắn",
+    "spiky": "Tóc dựng",
+    "long": "Tóc dài",
+    "bun": "Búi tóc",
+    "curly": "Tóc xoăn",
 }
 ACCESSORIES = {
     "none": "Không",
@@ -128,6 +137,28 @@ def default_host(session: Session, user: User) -> Character:
     return next((c for c in chars if c.is_host), None) or chars[0]
 
 
+def stickman_host(session: Session, user: User) -> Character:
+    """Người que đầu tiên của tài khoản; chưa có thì tạo một nhân vật "Que" (không đổi người dẫn
+    mặc định của kênh)."""
+    found = next((c for c in characters_of(session, user) if c.species == "stickman"), None)
+    if found is not None:
+        return found
+    ch = Character(
+        user_id=user.id,
+        name="Que",
+        species="stickman",
+        color="#1F2937",
+        accent="#E63946",
+        hair="short",
+        expression="cheeky",
+        personality="Kể chuyện nhanh, hài hước, hay vẽ minh hoạ lên bảng",
+    )
+    session.add(ch)
+    session.commit()
+    session.refresh(ch)
+    return ch
+
+
 def set_host(session: Session, user: User, ch: Character) -> None:
     for other in characters_of(session, user, include_archived=True):
         if other.is_host != (other.id == ch.id):
@@ -152,6 +183,7 @@ def character_out(ch: Character) -> dict:
         "voice": ch.voice,
         "outfit": ch.outfit,
         "outfit_color": ch.outfit_color,
+        "hair": ch.hair if ch.hair in HAIRS else "none",
         "is_host": ch.is_host,
         "archived": ch.archived,
     }
@@ -170,6 +202,7 @@ def rig_props(ch: Character | None, show: bool = True) -> dict | None:
         "expression": ch.expression,
         "outfit": ch.outfit if ch.outfit in OUTFITS else "none",
         "outfitColor": ch.outfit_color,
+        "hair": ch.hair if ch.hair in HAIRS else "none",
         "show": show,
     }
 
@@ -276,6 +309,9 @@ _KW_SPECIES = [
     ("cánh cụt", "penguin"),
     ("khủng long", "dino"),
     ("cá heo", "dolphin"),
+    ("người que", "stickman"),
+    ("que diêm", "stickman"),
+    ("stickman", "stickman"),
     ("rô bốt", "robot"),
     ("robot", "robot"),
     ("vẹt", "parrot"),

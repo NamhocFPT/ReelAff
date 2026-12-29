@@ -15,7 +15,7 @@ import { useBgTask } from "@/lib/useBgTask";
 import { MainContentWriter } from "@/features/ideas/MainContentWriter";
 import { AiSourceBanner } from "@/features/ideas/AiSourceBanner";
 import { findSlots, removeSlots } from "@/features/ideas/slots";
-import type { Aspect, Product, ScriptsResult } from "@/lib/types";
+import type { Aspect, Preset, Product, ScriptsResult } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
 const field = "w-full rounded-xl bg-surface-2 px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-primary/60";
@@ -30,7 +30,7 @@ export const scriptOutline = (name: string) =>
     "Link sản phẩm mình để ở bình luận đầu tiên nhé!",
   ].join("\n");
 
-export function CreateVideoForm({ productId, embedded = false }: { productId?: number; embedded?: boolean }) {
+export function CreateVideoForm({ productId, embedded = false, preset = "" }: { productId?: number; embedded?: boolean; preset?: Preset }) {
   const products = useApi(api.products);
   const voices = useApi(api.voices);
   const channel = useApi(api.channel);
@@ -102,6 +102,7 @@ export function CreateVideoForm({ productId, embedded = false }: { productId?: n
     setError(null);
     try {
       const sb = await api.createVideo({
+        ...(preset ? { preset } : {}),
         product_id: product.id,
         script,
         caption,

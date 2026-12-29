@@ -39,6 +39,7 @@ class AutoIn(BaseModel):
     pillar: str = Field(default="", max_length=40)
     stock_mode: StockMode | None = None  # None = theo chuỗi, không có chuỗi thì "auto"
     length: Length = "medium"  # độ dài nội dung chính (~20 / ~40 / ~60 giây)
+    preset: Literal["", "stickman_story"] = ""  # Người que kể chuyện
 
     @model_validator(mode="after")
     def _need_subject(self):
@@ -100,6 +101,7 @@ def new_run(
         batch_id=batch_id,
         stock_mode=_stock_mode(session, user, body),
         length=body.length,
+        preset=body.preset,
     )
     if ref_notes:  # học từ video mẫu: giữ đúng ý chính (xem references/fidelity.py)
         run.state_json = json.dumps({"ref_notes": ref_notes}, ensure_ascii=False)
@@ -167,6 +169,7 @@ class BatchIn(BaseModel):
     pillar: str = Field(default="", max_length=40)
     stock_mode: StockMode | None = None
     length: Length = "medium"
+    preset: Literal["", "stickman_story"] = ""
 
     @model_validator(mode="after")
     def _clean(self):
@@ -225,6 +228,7 @@ def create_batch(
         "pillar": body.pillar,
         "stock_mode": body.stock_mode,
         "length": body.length,
+        "preset": body.preset,
     }
     validate_subject(session, user, AutoIn(topic="x", **shared))
     active = session.exec(

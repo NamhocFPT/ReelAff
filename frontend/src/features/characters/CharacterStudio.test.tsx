@@ -89,3 +89,33 @@ it("tạo nhanh bằng mô tả: điền sẵn form, có trang phục, rồi m�
   const post = fetch.mock.calls.find(([u, i]) => String(u) === "/api/characters" && i?.method === "POST");
   expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ name: "Bông", outfit: "apron", outfit_color: "#FFFFFF" });
 });
+
+it("người que: chọn kiểu tóc, xem trước bằng nét vẽ, lưu kèm kiểu tóc", async () => {
+  const lib: CharacterLibrary = {
+    ...LIB,
+    species: [...LIB.species, { id: "stickman", label: "Người que" }],
+    hairs: [
+      { id: "none", label: "Không tóc" },
+      { id: "bun", label: "Búi tóc" },
+    ],
+  };
+  const fetch = routeFetch({
+    "GET /api/characters": lib,
+    "GET /api/series": [],
+    "POST /api/characters": { ...vet, id: 4, name: "Que", species: "stickman", hair: "bun", is_host: false },
+  });
+  render(
+    <ToastProvider>
+      <CharacterStudio />
+    </ToastProvider>,
+  );
+  await userEvent.click(await screen.findByRole("button", { name: /Thêm nhân vật/ }));
+  expect(screen.queryByLabelText("Kiểu tóc")).toBeNull();
+  await userEvent.type(screen.getByLabelText("Tên nhân vật"), "Que");
+  await userEvent.click(screen.getByRole("button", { name: "Người que" }));
+  await userEvent.selectOptions(screen.getByLabelText("Kiểu tóc"), "bun");
+  expect(screen.getByLabelText("Xem trước nhân vật").querySelector('[data-species="stickman"]')).not.toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Tạo nhân vật" }));
+  const post = fetch.mock.calls.find(([u, i]) => String(u) === "/api/characters" && i?.method === "POST");
+  expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ species: "stickman", hair: "bun" });
+});

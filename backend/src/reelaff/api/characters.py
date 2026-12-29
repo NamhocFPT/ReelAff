@@ -14,6 +14,7 @@ from reelaff.api.deps import AppContext, ai_client, ctx, current_user, get_sessi
 from reelaff.characters import (
     ACCESSORIES,
     EXPRESSIONS,
+    HAIRS,
     OUTFITS,
     SPECIES,
     character_out,
@@ -49,6 +50,14 @@ class CharacterIn(BaseModel):
     voice: str = ""
     outfit: str = "none"
     outfit_color: str = "#3A86FF"
+    hair: str = "none"
+
+    @field_validator("hair")
+    @classmethod
+    def _hair(cls, v: str) -> str:
+        if v not in HAIRS:
+            raise ValueError("Kiểu tóc không có trong danh sách")
+        return v
 
     @field_validator("outfit")
     @classmethod
@@ -110,6 +119,7 @@ def _options() -> dict:
         "species": [{"id": k, "label": v[0]} for k, v in SPECIES.items()],
         "accessories": [{"id": k, "label": v} for k, v in ACCESSORIES.items()],
         "outfits": [{"id": k, "label": v} for k, v in OUTFITS.items()],
+        "hairs": [{"id": k, "label": v} for k, v in HAIRS.items()],
         "expressions": [{"id": k, "label": v} for k, v in EXPRESSIONS.items()],
         "voices": list(PRESET_VOICES),
         "settings": [{"id": k, "label": v} for k, v in SETTINGS.items()],

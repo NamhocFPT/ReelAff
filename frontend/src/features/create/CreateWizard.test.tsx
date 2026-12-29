@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { routeFetch } from "@/test/fixtures";
 
 import { CreateWizard } from "./CreateWizard";
-import { bodyFor, flowQuery, parseFlow } from "./flow";
+import { bodyFor, flowQuery, parseFlow, presetFor } from "./flow";
 
 const replace = vi.fn();
 let search = new URLSearchParams();
@@ -34,6 +34,22 @@ describe("luồng Tạo video", () => {
     expect(bodyFor(from("source=reference&step=2"))).toBe("reference");
     expect(bodyFor(from("source=draft&step=2"))).toBe("draft");
     expect(flowQuery({ source: "product", mode: "manual", count: "one", step: 2, product: 3 })).toBe("/create?source=product&mode=manual&count=one&step=2&product=3");
+  });
+});
+
+describe("phong cách Người que", () => {
+  it("đọc phong cách từ URL, bản nháp không đổi phong cách, gửi đúng mẫu lên máy chủ", async () => {
+    expect(from("source=topic&style=stickman")).toMatchObject({ style: "stickman" });
+    expect(from("source=draft&style=stickman")).toMatchObject({ style: "default" });
+    expect(presetFor(from("source=topic&style=stickman"))).toBe("stickman_story");
+    expect(presetFor(from("source=topic"))).toBe("");
+    expect(flowQuery({ source: "topic", mode: "auto", count: "one", style: "stickman" })).toBe("/create?source=topic&mode=auto&count=one&style=stickman");
+    replace.mockReset();
+    search = new URLSearchParams("source=topic&mode=manual&count=one");
+    routeFetch({});
+    render(<CreateWizard />);
+    await userEvent.click(screen.getByRole("radio", { name: /Người que kể chuyện/ }));
+    expect(replace).toHaveBeenLastCalledWith("/create?source=topic&mode=manual&count=one&style=stickman", { scroll: false });
   });
 });
 

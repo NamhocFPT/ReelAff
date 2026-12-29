@@ -28,6 +28,14 @@ export function TikTokExport({ videoId }: { videoId: number }) {
     }
   }
 
+  async function copyText(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      setError("Không chép được, hãy bôi đen rồi chép tay.");
+    }
+  }
+
   async function copy() {
     if (!pack) return;
     try {
@@ -74,6 +82,35 @@ export function TikTokExport({ videoId }: { videoId: number }) {
                     </div>
                     <textarea aria-label="Caption TikTok" readOnly value={pack.caption} rows={6} className="w-full resize-y rounded-2xl bg-surface-2 px-3 py-2 text-sm outline-none" />
                   </div>
+                  {pack.cover_url && (
+                    <div className="grid grid-cols-[96px_minmax(0,1fr)] items-start gap-3">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={pack.cover_url} alt="Ảnh bìa 9:16" className="aspect-[9/16] w-24 rounded-xl border border-border object-cover" />
+                      <div className="min-w-0 space-y-2 text-sm">
+                        <p className="text-xs font-medium text-muted">Ảnh bìa (khung hình thật + tiêu đề ngắn)</p>
+                        <a href={pack.cover_url} download className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-3 py-1 text-xs hover:text-primary">
+                          <Download size={13} aria-hidden /> Tải ảnh bìa
+                        </a>
+                        {pack.post_title && (
+                          <p>
+                            <span className="block text-xs text-muted">Tiêu đề</span>
+                            {pack.post_title}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  {pack.pinned_comment && (
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-medium text-muted">Bình luận ghim</p>
+                        <button type="button" onClick={() => void copyText(pack.pinned_comment ?? "")} className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-surface-2 px-3 py-1 text-xs hover:text-primary">
+                          <Copy size={13} aria-hidden /> Chép
+                        </button>
+                      </div>
+                      <p className="rounded-2xl bg-surface-2 px-3 py-2 text-sm">{pack.pinned_comment}</p>
+                    </div>
+                  )}
                   <div>
                     <p className="mb-2 text-xs font-medium text-muted">Trước khi đăng</p>
                     <ol className="list-decimal space-y-1.5 pl-5 text-sm">
