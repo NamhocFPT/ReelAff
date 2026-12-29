@@ -81,6 +81,31 @@ tốc độ nói, chữ trên màn hình, kêu gọi, kỹ thuật giữ chân, 
 
 Khi chia cảnh, ReelAff tự chọn cho mỗi cảnh một hoạt cảnh hợp lời đọc: "phơi nắng" → Vẹt nằm dưới nắng ở bãi biển, "tập tạ" → nâng tạ ở phòng gym, "mở hộp" → mở hộp cạnh ảnh thật của sản phẩm. Hai cảnh liền nhau không lặp lại cùng một hoạt cảnh. Ở trang Phân cảnh hoặc trình chỉnh sửa, dòng **Hoạt cảnh** có các nút **Đổi hoạt cảnh** (tìm theo tên), **Gợi ý lại** và **Tắt** (quay về đứng nói). Xem toàn bộ danh mục ở **Thư viện cảnh**.
 
+### Giọng đọc (nút **Nghe thử**)
+
+Cạnh mọi ô chọn giọng (Tạo video, Phân cảnh, Xưởng nhân vật, Hồ sơ kênh, Sản phẩm đã lưu) có nút **Nghe thử**, mở bộ chọn giọng:
+
+- 10 giọng VieNeu có sẵn; giới tính / vùng / phong cách lấy đúng từ tệp giọng của VieNeu. Đoạn mẫu tạo sẵn trên máy (nghe ngay).
+- **Nghe thử với lời của bạn**: mở từ một video thì điền sẵn câu đầu của video; tối đa 200 ký tự, khoảng 3 giây trên máy này
+  (lần đầu sau khi mở app thêm khoảng 9 giây nạp mô hình). Đọc bằng đúng mô hình dựng video; mô hình hiện tại không chỉnh tốc độ.
+- Một đoạn phát một lúc; gắn sao; **Đặt làm giọng mặc định**. Đổi giọng video đã có tiếng: app báo số cảnh sẽ đọc lại, không tự đọc lại.
+- Chuỗi và Lái tự động không có ô chọn giọng riêng: dùng giọng của nhân vật hoặc giọng mặc định.
+
+### Nhạc nền (Thư viện nhạc)
+
+- **6 danh sách**: Kể chuyện / lịch sử, Hồi hộp, Vui nhộn, Nhẹ nhàng, Năng động, Trang trọng. Bản đầu có 24 bài do app tự tạo bằng mã
+  (không thuộc bản quyền của ai, không cần ghi công). Bài không có đủ thông tin giấy phép thì không được dùng.
+- **Tự chọn** cho mọi video mới (một video, hàng loạt, Lái tự động): loại nội dung → danh sách → bài; chuyện nghiêm túc (chiến tranh,
+  lịch sử, mất mát) không bao giờ dùng Vui nhộn / Năng động; không lặp bài ở các video liền nhau; bài yêu thích trước; bài đã bấm
+  **Không dùng bài này nữa** bị bỏ qua. Nhạc bạn tự gắn nhãn ở Kho tài nguyên được ưu tiên. Dòng lý do ở Phân cảnh ghi tên bài.
+  Tắt bằng ô **Tự chọn nhạc nền cho video mới**. Video đã có không bị đổi nhạc.
+- Trong video: nhạc lặp / cắt theo độ dài, vào dần đầu video, nhỏ dần cuối video, nhỏ lại khi có giọng đọc.
+- **Ghi công**: bài CC BY tự thêm dòng “Nhạc: …” cuối mô tả Fanpage và gói TikTok (xoá tay thì lúc đăng vẫn gắn lại; muốn bỏ thì đổi bài).
+- Mở ở: trình chỉnh sửa (thanh nhạc dưới dòng thời gian: **Chọn từ thư viện nhạc** / **Đổi bài**), Tạo video (khi chọn Tự chọn theo
+  nội dung), Kho tài nguyên (**Mở thư viện nhạc**). Có **Nghe cùng giọng đọc**, danh sách riêng, **Tải bài của bạn lên** (chọn tâm trạng,
+  tick có quyền dùng). Không dùng nhạc Thư viện TikTok / Meta Sound Collection (không mang sang nền tảng khác); nhạc Pixabay tự tải về
+  rồi tải lên, tránh bài có biểu tượng khiên (Content ID).
+
 ## 3. Kho video (`/videos`)
 
 - Tab: Tất cả · Bản nháp · Đang dựng · Chờ duyệt · Đã lên lịch · Đã đăng · Lỗi · Lưu trữ (kèm số lượng).

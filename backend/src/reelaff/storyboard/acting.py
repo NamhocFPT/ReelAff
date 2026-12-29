@@ -72,10 +72,13 @@ _KEYWORDS: list[tuple[str, str]] = [
     ("lift", r"tap ta|\bgym\b|ta tay|co bap|tap luyen|tap the hinh|hiep"),
     ("umbrella", r"troi mua|con mua|mua to|uot sung|cai o\b|cai du|ao mua"),
     ("cook", r"nau an|nau|\bchien\b|\bluoc\b|cong thuc|vao bep|xao"),
-    ("eat", r"\ban\b|bua sang|bua trua|bua toi|mon an|do an|an vat|ngon mieng"),
+    ("eat", r"\b(bua sang|bua trua|bua toi|mon an|do an|an vat|ngon mieng)\b"),
     ("drink", r"\buong\b|nuoc loc|khat|binh nuoc|giu nhiet|ca phe|tra sua|hai lit"),
     ("bath", r"\btam\b|goi dau|xa phong|sua tam|duong da|cham soc da|rua mat"),
-    ("clean", r"don dep|lau nha|quet nha|ve sinh|giat do|lau chui|sach se"),
+    (
+        "clean",
+        r"don dep|lau nha|quet nha|(?<!di )(?<!nha )(?<!phong )ve sinh|giat do|lau chui|sach se",
+    ),
     ("study", r"hoc bai|on thi|\bthi\b|kien thuc|ghi nho|hoc sinh|sinh vien|tu vung"),
     ("work", r"lam viec|van phong|may tinh|laptop|deadline|cong viec|hop hanh"),
     ("read", r"doc sach|cuon sach|doc truyen|\bsach\b"),
@@ -91,6 +94,7 @@ _KEYWORDS: list[tuple[str, str]] = [
     ("think", r"tai sao|vi sao|lieu|co nen|suy nghi|\?"),
 ]
 _KW = [(a, re.compile(p)) for a, p in _KEYWORDS if a in ACTIONS]
+_AN = re.compile(r"(?<!\w)ăn(?!\w)")
 
 # Không khớp từ khoá: chọn theo vai trò cảnh, xoay vòng để không đơn điệu.
 _BY_ROLE: dict[SceneRole, tuple[str, ...]] = {
@@ -131,6 +135,10 @@ def keyword_actions(text: str) -> list[str]:
         m = rx.search(folded)
         if m:
             hits.append((m.start(), action))
+    # "ăn" phải có dấu: bỏ dấu thì trùng "an" (an toàn, bình an...)
+    m = _AN.search(text.lower())
+    if m and "eat" in ACTIONS and all(a != "eat" for _, a in hits):
+        hits.append((m.start(), "eat"))
     return [a for _, a in sorted(hits)]
 
 

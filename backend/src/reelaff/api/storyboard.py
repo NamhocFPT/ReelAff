@@ -82,6 +82,7 @@ from reelaff.storyboard.split import (
 from reelaff.storyboard.style_pick import (
     PACING_LABEL,
     StylePick,
+    classify,
     music_has_mood,
     pick_style,
     style_line,
@@ -739,6 +740,16 @@ def build_video(
         off = body.music == "off" or (kit is not None and not kit.auto_music)
         parts.append(auto_music(session, c, user, video, pick, serious, off))
         video.style_reason = f"Tự chọn: {', '.join(parts)} – {pick.reason}"
+        session.add(video)
+    elif body.music == "auto" and (kit is None or kit.auto_music):
+        # Phong cách bạn tự chọn (Người que / mặc định): nhạc nền vẫn tự chọn theo nội dung
+        session.flush()
+        text = " ".join([video.title, video.topic or "", *(d.narration for d in drafts)])
+        kind = classify(text, product is not None)
+        music_pick = StylePick(kind=kind, look=video.look, sfx=video.sfx, stickman=False, reason="")
+        line = auto_music(session, c, user, video, music_pick, acting_mod.is_serious(text))
+        if video.music_path and line.startswith("nhạc") and not video.style_reason:
+            video.style_reason = f"Nhạc tự chọn: {line.removeprefix('nhạc ')}"
         session.add(video)
     session.commit()
     session.refresh(video)

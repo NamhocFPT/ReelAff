@@ -133,3 +133,15 @@ def test_scene_props_carry_acting(auth_client, product_id):  # noqa: F811
         scene = s.get(Scene, sid)
         props = scene_props(scene)
     assert props["acting"] == {"action": "jog", "camera": "pan_right"}
+
+
+def test_keywords_do_not_misread_folded_words():
+    from reelaff.storyboard.acting import keyword_actions
+
+    assert (
+        keyword_actions("Nhân vật chính trong chuyện này") == []
+    )  # "nhan vat" không phải "ăn vặt"
+    assert keyword_actions("An toàn là trên hết") == []  # "an" không phải "ăn"
+    assert keyword_actions("Nghề hầu vua đi vệ sinh") == []  # đi vệ sinh không phải dọn dẹp
+    assert "eat" in keyword_actions("Hôm nay ăn gì")
+    assert "clean" in keyword_actions("Dọn vệ sinh nhà cửa")

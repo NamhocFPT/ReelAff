@@ -45,6 +45,25 @@ export function GuideView() {
           Mở Tạo video
         </Link>
       </Card>
+      <Card title="Giọng đọc và nhạc nền" subtitle="Nghe trước khi chọn, nhạc tự chọn theo nội dung">
+        <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted">
+          <li>
+            Cạnh mọi ô chọn giọng có nút <b className="text-text">Nghe thử</b>: nghe đoạn mẫu của 10 giọng VieNeu, hoặc nghe giọng đọc câu của bạn (tối đa 200 ký tự).
+            Gắn sao giọng hay dùng, <b className="text-text">Đặt làm giọng mặc định</b>. Đổi giọng video đã có tiếng: app báo trước số cảnh phải đọc lại.
+          </li>
+          <li>
+            Video mới tự có nhạc nền theo nội dung (chuyện nghiêm túc không dùng nhạc vui, không lặp bài ở video liền nhau); dòng lý do ở Phân cảnh ghi tên bài.
+            Tắt trong <b className="text-text">Thư viện nhạc</b> (Kho tài nguyên, trình chỉnh sửa hoặc Tạo video).
+          </li>
+          <li>
+            Thư viện nhạc: 6 danh sách theo tâm trạng, nghe thử, nghe cùng giọng đọc, yêu thích, “Không dùng bài này nữa”, danh sách riêng, tải bài của bạn lên
+            (phải xác nhận có quyền dùng). Bài CC BY tự ghi công trong mô tả Fanpage và gói TikTok.
+          </li>
+        </ul>
+        <Link href="/assets" className="mt-4 inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full bg-surface-2 px-5 text-sm font-semibold">
+          Mở Kho tài nguyên
+        </Link>
+      </Card>
       <Card title="Quy trình một video" subtitle="8 bước, thanh tiến trình ở đầu mỗi video cho biết bạn đang ở đâu">
         <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {STEP_ORDER.map((s, i) => (

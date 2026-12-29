@@ -188,11 +188,24 @@ def test_music_off_by_request_or_setting(auth_client):
 
 
 def test_existing_video_music_is_not_changed(auth_client):
+    old = create_free(auth_client, script=TIPS, topic="Mẹo cũ")["video"]  # thư viện còn trống
+    assert old["music_track_id"] is None
     _two_per_list(auth_client)
-    v = create_free(auth_client, script=TIPS, topic="Mẹo")["video"]  # không tự chọn
-    assert v["music_track_id"] is None
-    lib_before = auth_client.get("/api/music").json()
-    assert len(lib_before["tracks"]) == 12 and lib_before["lists"][0]["count"] == 2
+    lib_now = auth_client.get("/api/music").json()
+    assert len(lib_now["tracks"]) == 12 and lib_now["lists"][0]["count"] == 2
+    again = auth_client.get(f"/api/videos/{old['id']}/storyboard").json()["video"]
+    assert again["music_track_id"] is None  # video đã có không bị gắn nhạc sau
+
+
+def test_hand_picked_style_still_gets_auto_music(auth_client):
+    _two_per_list(auth_client)
+    v = create_free(auth_client, script=TIPS, topic="Mẹo")["video"]  # phong cách mặc định
+    assert v["music_track_id"] and v["style_reason"].startswith("Nhạc tự chọn: “")
+    s = create_free(auth_client, script=WAR, topic="Xe tăng", preset="stickman_story")["video"]
+    with Session(auth_client.app.state.engine) as ses:
+        assert ses.get(MusicTrack, s["music_track_id"]).list_id not in lib.NEVER_SERIOUS
+    off = create_free(auth_client, script=TIPS, topic="Mẹo 3", music="off")["video"]
+    assert off["music_track_id"] is None
 
 
 # ---------- Ghi công ----------

@@ -113,3 +113,13 @@
 - [x] Lái tự động: tuỳ chọn tự chấm kịch bản, câu mở dưới ngưỡng thì viết lại.
 - [ ] Không làm (chưa có đường chính thức): TikTok Research API chỉ dành cho nhà nghiên cứu học thuật được duyệt; Creative Center không có API công khai; API TikTok Shop affiliate cần là đối tác TikTok Shop. Douyin/Bilibili: không có API dùng được cho việc này, phim ngắn có bản quyền — không lấy, không đăng lại. Vẫn dán lời thoại / tải file ở Video mẫu.
 - [ ] Nhân khẩu học thật cho kênh của chính mình: YouTube Analytics API (OAuth) — làm khi có kênh YouTube riêng.
+
+## Một quy trình Tạo video, giọng đọc, nhạc nền (2026-12-29)
+
+- [x] Một trang `/create` cho mọi nguồn / cách làm / số lượng; menu 5 mục; địa chỉ cũ tự chuyển (685d2a4, 5efa290).
+- [x] Phong cách + người dẫn chốt cùng lúc; lựa chọn trên form đi đúng tới bản dựng (eaa7a68, test_choices_to_render).
+- [x] Không gọi AI trả phí khi dev/test; giá theo model + ngày; ước tính trước khi chạy nhiều lần gọi (84978c2).
+- [x] Nghe thử giọng ở mọi ô chọn giọng (13edd77).
+- [x] Thư viện nhạc: 24 bài tự tạo, 6 danh sách, tự chọn theo nội dung, ghi công CC BY (0dc2ade).
+- [ ] Tải nhạc Kevin MacLeod (CC BY 4.0) / OpenGameArt CC0 — chờ chủ dự án đồng ý.
+- [ ] Gợi ý "làm thêm kiểu này" dùng thêm số liệu Reels (lượt xem, giữ chân).
