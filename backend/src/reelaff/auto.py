@@ -208,6 +208,8 @@ def run_out(session: Session, run: AutoRun) -> dict:
         "pick_reason": st.get("pick_reason"),
         "reference_id": run.reference_id,
         "rewrite": run.rewrite,
+        "idea_id": run.idea_id,
+        "voice": run.voice,
         "batch_id": run.batch_id,
         "stock_mode": run.stock_mode,
         "length": run.length,
@@ -343,6 +345,45 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
         mark(run, "pick", "done", how)
         _save(session, run)
         st = state_of(run)
+    # 1–2. Từ ý tưởng đã lưu: giữ móc mở đầu, hướng, kịch bản của ý tưởng (không lên ý tưởng mới)
+    saved_idea = None
+    if run.idea_id:
+        saved_idea = session.get(Idea, run.idea_id)
+        if saved_idea is None or saved_idea.user_id != run.user_id:
+            raise AutoError("Không tìm thấy ý tưởng")
+    if saved_idea is not None and "ideas" not in st:
+        from reelaff.ideas.content import remove_slots
+
+        try:
+            raw_lines = [str(x) for x in json.loads(saved_idea.script_json or "[]")]
+        except ValueError:
+            raw_lines = []
+        # chế độ tự động: bỏ các chỗ "điền trải nghiệm thật" (không bịa trải nghiệm)
+        script_lines = [t for t in (remove_slots(x).strip() for x in raw_lines) if t]
+        try:
+            templates = list(json.loads(saved_idea.templates_json or "[]"))
+        except ValueError:
+            templates = []
+        idea0 = IdeaDraft(
+            pillar=saved_idea.pillar or pillar,
+            hook=saved_idea.hook,
+            angle=saved_idea.angle,
+            why=saved_idea.why or "Ý tưởng đã lưu",
+            templates=templates,
+        )
+        set_state(
+            run,
+            ideas=[idea0.__dict__],
+            idea=idea0.__dict__,
+            hook=idea0.hook,
+            pick_reason="Ý tưởng bạn chọn",
+            idea_script=script_lines,
+            idea_caption=saved_idea.caption,
+        )
+        mark(run, "ideas", "done", f"Từ ý tưởng “{saved_idea.hook[:60]}”")
+        mark(run, "pick", "done", "Ý tưởng bạn chọn")
+        _save(session, run)
+        st = state_of(run)
     # 1. Ý tưởng
     if "ideas" not in st:
         mark(run, "ideas", "running")
@@ -402,7 +443,21 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
         idea_text = f"{idea.hook} — {idea.angle}".strip(" —")
         # Nội dung chính đầy đủ (mở đầu, ý chính có chi tiết, ví dụ, mẹo, kêu gọi) ở chế độ
         # tự động: không xưng đã dùng, bỏ khẳng định chưa kiểm chứng, chỉ dùng dữ liệu thật.
-        if ref is not None:  # cùng bộ kiểm tra với nút Viết ở Video mẫu (giữ ý, không chép lời)
+        if len(st.get("idea_script") or []) >= 2:  # ý tưởng đã có kịch bản: dùng đúng kịch bản đó
+            from reelaff.ideas.main_content import MainContent
+
+            lines0 = list(st["idea_script"])
+            content = MainContent(
+                hook=lines0[0],
+                points=[],
+                example="",
+                tip="",
+                cta="",
+                narration=lines0,
+                caption=st.get("idea_caption") or "",
+            )
+            note = "Giữ kịch bản của ý tưởng"
+        elif ref is not None:  # cùng bộ kiểm tra với nút Viết ở Video mẫu (giữ ý, không chép lời)
             from reelaff.api.references import ApplyIn, write_from_ref
             from reelaff.ideas.main_content import content_from
 
@@ -470,19 +525,22 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
     if not run.video_id:
         mark(run, "split", "running")
         _save(session, run)
-        saved_idea = Idea(
-            product_id=product.id if product else None,
-            user_id=run.user_id,
-            topic=run.topic,
-            pillar=idea.pillar,
-            hook=idea.hook,
-            angle=idea.angle,
-            why=idea.why,
-            templates_json=json.dumps(idea.templates),
-            slots_json="[]",
-            script_json="[]",
-            source=run.source,
-        )
+        if saved_idea is None:
+            saved_idea = Idea(
+                product_id=product.id if product else None,
+                user_id=run.user_id,
+                topic=run.topic,
+                pillar=idea.pillar,
+                hook=idea.hook,
+                angle=idea.angle,
+                why=idea.why,
+                templates_json=json.dumps(idea.templates),
+                slots_json="[]",
+                script_json="[]",
+                source=run.source,
+            )
+        else:
+            saved_idea.status = "used"
         session.add(saved_idea)
         session.commit()
         session.refresh(saved_idea)
@@ -502,6 +560,7 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
             use_friend=bool(guest),
             preset=run.preset if run.preset in ("stickman_story", "auto") else "",
             content_kind=st.get("kind", ""),
+            voice=run.voice or None,
         )
         # chọn lại theo kịch bản đã viết (+ loại AI ghi kèm khi từ khoá không chắc);
         # người dẫn đã chọn ở trên được giữ (host_id)

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, BookOpenCheck, Check, FileClock, Layers, Lock, Pencil, Repeat2, ShoppingBag, Sparkles, UserRound, Wand2, type LucideIcon, Palette, PenLine } from "lucide-react";
+import { ArrowRight, BookOpenCheck, Check, FileClock, Layers, Lightbulb, Lock, Pencil, Repeat2, ShoppingBag, Sparkles, UserRound, Wand2, type LucideIcon, Palette, PenLine } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -22,12 +22,14 @@ import { useApi } from "@/lib/useApi";
 import type { Brief, ContentLength } from "@/lib/types";
 
 import { MusicLibraryButton } from "../music/MusicPicker";
+import { VoiceField } from "../voices/VoicePicker";
+import { IdeaManual, IdeaPanel, ideaTitle, useIdeas } from "./IdeaStep";
 import { briefOf, bodyFor, castOf, flowQuery, parseFlow, SOURCE_INFO, WIZARD_STEPS, type Count, type Flow, type Mode, type Source, presetFor } from "./flow";
 import { CastDrawer, castLabel, Drawer, REWRITE_INFO, SamplePanel } from "./Pickers";
 
 const LENGTH_LABEL: Record<ContentLength, string> = { short: "Ngắn ~20s", medium: "Vừa ~40s", long: "Dài ~60s" };
 
-const SOURCE_ICON: Record<Source, LucideIcon> = { product: ShoppingBag, topic: Sparkles, reference: BookOpenCheck, draft: FileClock };
+const SOURCE_ICON: Record<Source, LucideIcon> = { product: ShoppingBag, topic: Sparkles, idea: Lightbulb, reference: BookOpenCheck, draft: FileClock };
 
 /** Thanh 8 bước gọn: bước 1–2 ở đây; từ Phân cảnh trở đi tiếp tục ở trang video. */
 function WizardSteps({ current }: { current: 1 | 2 }) {
@@ -127,7 +129,9 @@ function SourceStep({ flow, set }: { flow: Flow; set: (p: Partial<Flow>) => void
     if (flow.ref !== lastRef.current) setFind(null);
     lastRef.current = flow.ref;
   }, [flow.ref]);
+  const voices = useApi(api.voices);
   const needRef = flow.source === "reference" && !flow.ref && !flow.refs.length;
+  const needIdea = flow.source === "idea" && !flow.idea && !flow.ideas.length;
   return (
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <Card title="1. Nguồn nội dung" subtitle="Chọn video làm từ đâu và muốn tự làm từng bước hay để máy làm hết.">
@@ -138,6 +142,7 @@ function SourceStep({ flow, set }: { flow: Flow; set: (p: Partial<Flow>) => void
             ))}
           </div>
           {flow.source === "reference" && <SamplePanel flow={flow} set={set} onFind={() => setFind("trends")} />}
+          {flow.source === "idea" && <IdeaPanel flow={flow} set={set} />}
           <MoreLikeThis set={set} />
           <div>
             <p className="mb-2 text-sm font-semibold">Cách làm</p>
@@ -196,6 +201,18 @@ function SourceStep({ flow, set }: { flow: Flow; set: (p: Partial<Flow>) => void
             )}
           </div>
           <div className="grid gap-4 md:grid-cols-2">
+            <div className="md:col-span-2">
+              <VoiceField
+                label={<span className="font-semibold">Giọng đọc</span>}
+                ariaLabel="Giọng đọc của video"
+                emptyLabel="Giọng của người dẫn"
+                voices={voices.data ?? []}
+                value={flow.voice}
+                onChange={(v) => set({ voice: v })}
+                disabled={single}
+                className="h-11 rounded-2xl border border-border bg-surface-2/50 px-3 text-sm"
+              />
+            </div>
             <div>
               <p className="mb-2 text-sm font-semibold">Người dẫn & chuỗi</p>
               <button
@@ -222,9 +239,10 @@ function SourceStep({ flow, set }: { flow: Flow; set: (p: Partial<Flow>) => void
           </div>
           <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
             {needRef && <p className="text-sm text-amber">Chọn ít nhất một video mẫu ở trên.</p>}
+            {needIdea && <p className="text-sm text-amber">Chọn ít nhất một ý tưởng ở trên.</p>}
             <button
               type="button"
-              disabled={!flow.source || needRef}
+              disabled={!flow.source || needRef || needIdea}
               onClick={() => set({ step: 2 })}
               className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full bg-primary px-6 text-sm font-semibold text-on-accent shadow-sm shadow-primary/30 hover:brightness-110 disabled:opacity-50"
             >
@@ -253,13 +271,16 @@ function SourceStep({ flow, set }: { flow: Flow; set: (p: Partial<Flow>) => void
 
 function summaryLines(flow: Flow): [string, string][] {
   const refN = flow.refs.length || (flow.ref ? 1 : 0);
+  const ideaN = flow.ideas.length || (flow.idea ? 1 : 0);
   return [
     ["Nguồn", flow.source ? SOURCE_INFO[flow.source].title : "Chưa chọn"],
     ...(flow.source === "reference" ? ([["Video mẫu", refN ? `${refN} mẫu · ${REWRITE_INFO[flow.rewrite].title}` : "Chưa chọn"]] as [string, string][]) : []),
+    ...(flow.source === "idea" ? ([["Ý tưởng", ideaN ? `${ideaN} ý tưởng` : "Chưa chọn"]] as [string, string][]) : []),
     ["Cách làm", flow.mode === "auto" ? "Tự động 1 bấm" : "Tự làm từng bước"],
     ["Số lượng", flow.count === "batch" ? "Hàng loạt" : "1 video"],
     ["Phong cách", flow.style === "stickman" ? "Người que kể chuyện" : flow.style === "auto" ? "Tự chọn theo nội dung" : "Mặc định"],
     ["Người dẫn", flow.series ? "Theo chuỗi" : flow.host ? "Đã chọn" : "Tự chọn"],
+    ["Giọng đọc", flow.voice || "Giọng của người dẫn"],
     ["Độ dài", LENGTH_LABEL[flow.length]],
   ];
 }
@@ -348,6 +369,7 @@ export function CreateWizard() {
   const router = useRouter();
   const saved = useApi(api.getBrief);
   const refList = useApi(api.references);
+  const ideaList = useIdeas();
   const bare = params.toString() === "";
   const flow = parseFlow((k) => params.get(k), saved.data);
   const lastSaved = useRef<string>("");
@@ -379,6 +401,7 @@ export function CreateWizard() {
     if (p.source === "draft") Object.assign(next, { mode: "manual" as Mode, count: "one" as Count });
     if (p.count === "batch") next.mode = "auto";
     if (p.source && p.source !== "reference") Object.assign(next, { ref: undefined, refs: [] });
+    if (p.source && p.source !== "idea") Object.assign(next, { idea: undefined, ideas: [] });
     setPending({ key: stateKey, flow: next });
     router.replace(flowQuery(next), { scroll: false });
   };
@@ -395,22 +418,37 @@ export function CreateWizard() {
   const cast = castOf(current);
   const refTitle = (id: number) => refList.data?.find((r) => r.id === id)?.title ?? `Mẫu #${id}`;
   const refItems = (f: Flow) => (f.refs.length ? f.refs : f.ref ? [f.ref] : []).map((id) => ({ id, title: refTitle(id) }));
+  const ideaName = (id: number) => {
+    const i = ideaList.items.find((x) => x.id === id);
+    return i ? ideaTitle(i) : `Ý tưởng #${id}`;
+  };
+  const ideaItems = (f: Flow) => (f.ideas.length ? f.ideas : f.idea ? [f.idea] : []).map((id) => ({ id, title: ideaName(id) }));
   return (
     <>
       <WizardSteps current={2} />
       <SummaryBar flow={current} onEdit={() => set({ step: 1, run: undefined })} />
-      {body === "batch" && <BatchView key={refList.data ? "r" : "n"} preset={presetFor(current)} cast={cast} refs={current.source === "reference" ? { items: refItems(current), rewrite: current.rewrite } : undefined} />}
+      {body === "batch" && (
+        <BatchView
+          key={`${refList.data ? "r" : "n"}${ideaList.data ? "i" : ""}`}
+          preset={presetFor(current)}
+          cast={cast}
+          refs={current.source === "reference" ? { items: refItems(current), rewrite: current.rewrite } : undefined}
+          ideas={current.source === "idea" ? ideaItems(current) : undefined}
+        />
+      )}
       {body === "auto" && (
         <AutoView
-          key={`${current.source}-${current.ref ?? ""}-${refList.data ? "r" : "n"}`}
+          key={`${current.source}-${current.ref ?? ""}-${current.idea ?? ""}-${refList.data ? "r" : "n"}${ideaList.data ? "i" : ""}`}
           productId={current.product}
           runId={current.run}
           mode={current.source === "topic" ? "topic" : "product"}
           preset={presetFor(current)}
           cast={cast}
           reference={current.source === "reference" && current.ref ? { id: current.ref, title: refTitle(current.ref), rewrite: current.rewrite } : undefined}
+          idea={current.source === "idea" && current.idea ? { id: current.idea, title: ideaName(current.idea) } : undefined}
         />
       )}
+      {body === "idea" && <IdeaManual flow={current} />}
       {body === "product" && <CreateVideoForm productId={current.product} embedded preset={presetFor(current)} cast={cast} />}
       {body === "topic" && <FreeVideoForm embedded preset={presetFor(current)} cast={cast} />}
       {body === "reference" && <ReferenceStep flow={current} />}

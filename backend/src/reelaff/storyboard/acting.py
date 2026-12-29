@@ -88,13 +88,18 @@ _KEYWORDS: list[tuple[str, str]] = [
     ("unbox", r"mo hop|unbox|dap hop|nhan hang|giao hang|hop qua"),
     ("compare", r"so sanh|khac nhau|loai nao|hay la|chon cai nao|hon han"),
     ("sad", r"\bbuon\b|chan nan|that vong|met moi|\bmet\b|kho chiu|\bte\b|dau dau"),
-    ("surprised", r"bat ngo|khong ngo|\bwow\b|soc|that su|co biet|ai ngo"),
-    ("celebrate", r"tuyet voi|thanh cong|chuc mung|\byeah\b|qua da|xong roi|dinh"),
+    ("surprised", r"bat ngo|khong ngo|\bwow\b|co biet|ai ngo"),
+    ("celebrate", r"tuyet voi|thanh cong|chuc mung|an mung|\byeah\b|qua da|xong roi"),
     ("laugh", r"\bcuoi\b|haha|\bhai\b|vui nhon|buon cuoi"),
     ("think", r"tai sao|vi sao|lieu|co nen|suy nghi|\?"),
 ]
 _KW = [(a, re.compile(p)) for a, p in _KEYWORDS if a in ACTIONS]
 _AN = re.compile(r"(?<!\w)ăn(?!\w)")
+# Từ chỉ đúng khi có dấu (bỏ dấu thì trùng từ khác): "đỉnh" ≠ "đình", "sốc" ≠ "sóc"
+_ACCENTED = [
+    ("celebrate", re.compile(r"(?<!\w)đỉnh(?!\w)")),
+    ("surprised", re.compile(r"(?<!\w)(sốc|thật sự)(?!\w)")),
+]
 
 # Không khớp từ khoá: chọn theo vai trò cảnh, xoay vòng để không đơn điệu.
 _BY_ROLE: dict[SceneRole, tuple[str, ...]] = {
@@ -105,6 +110,15 @@ _BY_ROLE: dict[SceneRole, tuple[str, ...]] = {
     SceneRole.CTA: ("celebrate", "phone", "laugh"),
 }
 _ROTATION = ("think", "laugh", "celebrate", "phone", "read", "surprised")
+# Nội dung kể chuyện / kiến thức (không có sản phẩm): mặc định là kể, chỉ, nghĩ, đọc — không
+# "ăn mừng" hay "cười" khi lời đọc không nói tới (chỉ dùng khi từ khoá khớp).
+_STORY_ROTATION = ("tell", "think", "point_map", "read", "surprised", "study")
+_STORY_BY_ROLE: dict[SceneRole, tuple[str, ...]] = {
+    SceneRole.HOOK: ("surprised", "tell", "think"),
+    SceneRole.PROBLEM: ("think", "sad", "tell"),
+    SceneRole.PROOF: ("point_map", "read", "tell"),
+    SceneRole.CTA: ("tell", "point_map", "think"),
+}
 
 # Chuyện chiến tranh, cái chết, thảm hoạ, lịch sử / sự kiện quốc gia: không cười đùa, ăn uống,
 # phơi nắng — chỉ hành động trung tính / nghiêm túc.
@@ -139,6 +153,10 @@ def keyword_actions(text: str) -> list[str]:
     m = _AN.search(text.lower())
     if m and "eat" in ACTIONS and all(a != "eat" for _, a in hits):
         hits.append((m.start(), "eat"))
+    for action, rx in _ACCENTED:
+        m = rx.search(text.lower())
+        if m and action in ACTIONS and all(a != action for _, a in hits):
+            hits.append((m.start(), action))
     return [a for _, a in sorted(hits)]
 
 
@@ -161,7 +179,9 @@ def valid_acting(raw: dict | None) -> dict | None:
     return out
 
 
-def _candidates(text: str, role: SceneRole, product_hero: bool, ai: dict | None) -> list[str]:
+def _candidates(
+    text: str, role: SceneRole, product_hero: bool, ai: dict | None, story: bool = False
+) -> list[str]:
     cands: list[str] = []
     if ai:
         cands.append(ai["action"])
@@ -169,6 +189,9 @@ def _candidates(text: str, role: SceneRole, product_hero: bool, ai: dict | None)
     if product_hero:
         # Cảnh sản phẩm: ảnh thật là trung tâm, Vẹt làm động tác với sản phẩm.
         cands += [a for a in found if a in PRODUCT_ACTIONS] + list(PRODUCT_ACTIONS)
+    elif story:
+        cands += [a for a in found if a not in PRODUCT_ACTIONS]
+        cands += list(_STORY_BY_ROLE.get(role, ())) + list(_STORY_ROTATION)
     else:
         cands += [a for a in found if a not in PRODUCT_ACTIONS]
         cands += [a for a in _BY_ROLE.get(role, ()) if a not in PRODUCT_ACTIONS]
@@ -191,9 +214,11 @@ def direct(scenes: list[dict], has_product: bool) -> list[dict | None]:
         return [None] * len(scenes)
     cameras = ("zoom_in", "pan_right", "zoom_out", "pan_left")
     serious = is_serious(" ".join(str(s.get("narration") or "") for s in scenes))
+    story = not has_product
     out: list[dict | None] = []
     candidates: list[list[str]] = []
     prev: str | None = None
+    used: set[str] = set()
     for i, s in enumerate(scenes):
         template = SceneTemplate(s.get("template") or SceneTemplate.CLASSIC)
         if template not in ACTING_TEMPLATES:
@@ -206,16 +231,24 @@ def direct(scenes: list[dict], has_product: bool) -> list[dict | None]:
             has_product and str(s.get("asset")) == "product" and template == SceneTemplate.SAN_PHAM
         )
         text = " ".join(str(s.get(k) or "") for k in ("narration", "caption", "visual"))
-        cands = _candidates(text, SceneRole(s.get("role") or SceneRole.PRODUCT), hero, ai)
+        cands = _candidates(text, SceneRole(s.get("role") or SceneRole.PRODUCT), hero, ai, story)
         if serious:
             cands = _serious_only(cands)
         candidates.append(cands)
-        action = next((a for a in cands if a != prev), cands[0])
+        # Lời đọc nói tới hành động (từ khoá / AI chọn) thì được lặp lại; còn lại không lặp
+        # hành động đã dùng trong video khi còn lựa chọn khác.
+        asked = ([ai["action"]] if ai else []) + keyword_actions(text)
+        action = next(
+            (a for a in cands if a != prev and (a not in used or a in asked)),
+            next((a for a in cands if a != prev), cands[0]),
+        )
+        used.add(action)
         chosen = dict(ai) if ai and ai["action"] == action else {"action": action}
         chosen.setdefault("camera", cameras[i % len(cameras)])
         out.append(chosen)
         prev = action
-    return _ensure_variety(out, candidates, rotation=_SERIOUS_ROTATION if serious else _ROTATION)
+    rotation = _SERIOUS_ROTATION if serious else _STORY_ROTATION if story else _ROTATION
+    return _ensure_variety(out, candidates, rotation=rotation)
 
 
 def _ensure_variety(

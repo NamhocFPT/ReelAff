@@ -17,7 +17,7 @@ router = APIRouter(prefix="/api/brief", tags=["brief"])
 
 
 class BriefIn(BaseModel):
-    source: Literal["product", "topic", "reference", "draft"] | None = None
+    source: Literal["product", "topic", "idea", "reference", "draft"] | None = None
     mode: Literal["manual", "auto"] = "manual"
     count: Literal["one", "batch"] = "one"
     style: Literal["auto", "default", "stickman"] = "auto"
@@ -29,6 +29,9 @@ class BriefIn(BaseModel):
     host: int | None = None
     series: int | None = None
     length: Literal["short", "medium", "long"] = "medium"
+    idea: int | None = None  # ý tưởng đã lưu (1 video)
+    ideas: list[int] = Field(default_factory=list, max_length=20)  # nhiều ý tưởng (hàng loạt)
+    voice: str = Field(default="", max_length=40)  # "" = giọng của người dẫn
 
 
 def get_brief(session: Session, user: User) -> dict:

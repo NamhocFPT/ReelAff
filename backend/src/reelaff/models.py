@@ -461,6 +461,9 @@ class AutoRun(SQLModel, table=True):
     preset: str = ""  # "" | stickman_story (Người que kể chuyện) | auto (tự chọn theo nội dung)
     reference_id: int | None = None  # làm từ video mẫu (Xoay mới / áp cấu trúc)
     rewrite: str = "close"  # Bám sát | Cân bằng | Sáng tạo (references/engage.Style)
+    # làm từ ý tưởng đã lưu: giữ đúng móc mở đầu, hướng và kịch bản của ý tưởng
+    idea_id: int | None = None
+    voice: str = ""  # giọng người dẫn bạn chọn ("" = giọng của người dẫn / mặc định)
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 

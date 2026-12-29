@@ -20,8 +20,9 @@ from reelaff.auto import (
     start_run,
 )
 from reelaff.characters import owned_character, owned_series
-from reelaff.models import AutoRun, Product, Reference, User
+from reelaff.models import AutoRun, Idea, Product, Reference, User
 from reelaff.storyboard.split import strip_links
+from reelaff.tts.engine import PRESET_VOICES
 
 router = APIRouter(prefix="/api/auto", tags=["auto"])
 StockMode = Literal["off", "auto", "pixabay", "pexels"]
@@ -43,12 +44,21 @@ class AutoIn(BaseModel):
     # Từ video mẫu: không có sản phẩm = Xoay mới cùng câu chuyện; có sản phẩm = áp cấu trúc mẫu
     reference_id: int | None = None
     rewrite: Literal["close", "balanced", "creative"] = "close"
+    idea_id: int | None = None  # từ ý tưởng đã lưu (giữ kịch bản của ý tưởng)
+    voice: str = ""  # "" = giọng của người dẫn / mặc định
 
     @model_validator(mode="after")
     def _need_subject(self):
         self.topic = strip_links(self.topic.strip())
-        if self.product_id is None and not self.topic and self.reference_id is None:
-            raise ValueError("Chọn một sản phẩm, video mẫu hoặc nhập chủ đề")
+        if (
+            self.product_id is None
+            and not self.topic
+            and self.reference_id is None
+            and self.idea_id is None
+        ):
+            raise ValueError("Chọn một sản phẩm, ý tưởng, video mẫu hoặc nhập chủ đề")
+        if self.voice and self.voice not in PRESET_VOICES:
+            raise ValueError("Giọng đọc không có trong danh sách giọng VieNeu")
         return self
 
 
@@ -79,6 +89,15 @@ def validate_subject(session: Session, user: User, body: AutoIn) -> None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy video mẫu")
         if not body.topic and body.product_id is None:
             body.topic = (ref.title or "Video mẫu")[:120]
+    if body.idea_id is not None:
+        idea = session.get(Idea, body.idea_id)
+        if idea is None or idea.user_id != user.id:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy ý tưởng")
+        if body.product_id is None and idea.product_id is not None:
+            body.product_id = idea.product_id  # ý tưởng của sản phẩm: làm cho đúng sản phẩm đó
+            validate_subject(session, user, body)
+        if not body.topic and body.product_id is None:
+            body.topic = strip_links(idea.topic or idea.hook)[:120]
 
 
 def _stock_mode(session: Session, user: User, body: AutoIn) -> str:
@@ -113,6 +132,8 @@ def new_run(
         preset=body.preset,
         reference_id=body.reference_id,
         rewrite=body.rewrite,
+        idea_id=body.idea_id,
+        voice=body.voice,
     )
     if ref_notes:  # học từ video mẫu: giữ đúng ý chính (xem references/fidelity.py)
         run.state_json = json.dumps({"ref_notes": ref_notes}, ensure_ascii=False)
@@ -183,16 +204,21 @@ class BatchIn(BaseModel):
     preset: Literal["", "stickman_story", "auto"] = ""
     reference_ids: list[int] = Field(default_factory=list, max_length=MAX_BATCH)  # nhiều mẫu
     rewrite: Literal["close", "balanced", "creative"] = "close"
+    idea_ids: list[int] = Field(default_factory=list, max_length=MAX_BATCH)  # nhiều ý tưởng
+    voice: str = ""
 
     @model_validator(mode="after")
     def _clean(self):
         self.product_ids = list(dict.fromkeys(self.product_ids))
         self.reference_ids = list(dict.fromkeys(self.reference_ids))
+        self.idea_ids = list(dict.fromkeys(self.idea_ids))
         topics = [strip_links(t.strip())[:120] for t in self.topics]
         self.topics = list(dict.fromkeys(t for t in topics if t))
-        n = len(self.product_ids) + len(self.topics) + len(self.reference_ids)
+        n = len(self.product_ids) + len(self.topics) + len(self.reference_ids) + len(self.idea_ids)
         if n == 0:
-            raise ValueError("Chọn ít nhất một sản phẩm, video mẫu hoặc nhập một chủ đề")
+            raise ValueError("Chọn ít nhất một sản phẩm, ý tưởng, video mẫu hoặc nhập một chủ đề")
+        if self.voice and self.voice not in PRESET_VOICES:
+            raise ValueError("Giọng đọc không có trong danh sách giọng VieNeu")
         if n > MAX_BATCH:
             raise ValueError(f"Mỗi lần tối đa {MAX_BATCH} video")
         return self
@@ -243,12 +269,13 @@ def create_batch(
         "stock_mode": body.stock_mode,
         "length": body.length,
         "preset": body.preset,
+        "voice": body.voice,
     }
     validate_subject(session, user, AutoIn(topic="x", **shared))
     active = session.exec(
         select(AutoRun.id).where(AutoRun.user_id == user.id, AutoRun.status.in_(ACTIVE))
     ).all()
-    n = len(body.product_ids) + len(body.topics) + len(body.reference_ids)
+    n = len(body.product_ids) + len(body.topics) + len(body.reference_ids) + len(body.idea_ids)
     if len(active) + n > MAX_ACTIVE:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
@@ -276,6 +303,19 @@ def create_batch(
             item = AutoIn(reference_id=rid, rewrite=body.rewrite, **shared)
             item.topic = (ref.title or "Video mẫu")[:120]
             subjects.append(item)
+    for iid in body.idea_ids:
+        idea = session.get(Idea, iid)
+        if idea is None or idea.user_id != user.id:
+            skipped.append({"idea_id": iid, "name": None, "reason": "Không tìm thấy ý tưởng"})
+            continue
+        product = session.get(Product, idea.product_id) if idea.product_id else None
+        if product is not None and not has_real_photo(product):
+            skipped.append({"idea_id": iid, "name": idea.hook[:60], "reason": NO_PHOTO})
+            continue
+        item = AutoIn(idea_id=iid, product_id=idea.product_id, **shared)
+        if product is None:
+            item.topic = strip_links(idea.topic or idea.hook)[:120]
+        subjects.append(item)
     if not subjects:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,

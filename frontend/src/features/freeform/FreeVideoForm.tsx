@@ -367,7 +367,7 @@ export function FreeVideoForm({ embedded = false, preset = "", cast }: { embedde
             Video không gắn sản phẩm nên <strong>không</strong> có dòng công khai tiếp thị và không mời xem link. Lời kết gợi ý: “{opts.soft_cta}”. Không đưa lời khuyên y tế, tài chính, pháp lý.
           </p>
           <div className="grid gap-4 md:grid-cols-3">
-            <VoiceField name="voice" label="Giọng người dẫn" ariaLabel="Giọng đọc" emptyLabel="Mặc định" voices={voices.data ?? []} className={field} />
+            <VoiceField name="voice" label="Giọng người dẫn" ariaLabel="Giọng đọc" emptyLabel="Mặc định" voices={voices.data ?? []} className={field} defaultValue={cast?.voice ?? ""} />
             {useFriend && <VoiceField name="friend_voice" label={`Giọng ${friend}`} ariaLabel="Giọng bạn diễn" emptyLabel="Giống giọng người dẫn" voices={voices.data ?? []} className={field} />}
             <fieldset className="space-y-1">
               <legend className="text-sm font-medium">Tỉ lệ khung hình</legend>

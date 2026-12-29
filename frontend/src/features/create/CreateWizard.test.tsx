@@ -99,3 +99,36 @@ describe("CreateWizard", () => {
     expect(replace).toHaveBeenLastCalledWith("/create?source=draft&mode=manual&count=one", { scroll: false });
   });
 });
+
+describe("nguồn Ý tưởng đã lưu", () => {
+  const IDEA = { id: 7, product_id: null, product_name: "", topic: "Chuyện xưa", kind: "free", pillar: "", hook: "Nghề lạ nhất triều đình", angle: "", why: "", templates: [], slots: [], lines: ["Câu một.", "Câu hai."], caption: "", status: "new", source: "rules", created_at: "2026-12-29T00:00:00Z" };
+  beforeEach(() => replace.mockReset());
+
+  it("đọc ý tưởng và giọng từ URL; bước 2 đúng phần", () => {
+    expect(from("source=idea&idea=7&voice=Trúc Ly")).toMatchObject({ source: "idea", idea: 7, voice: "Trúc Ly" });
+    expect(from("source=idea&count=batch&ideas=7,8")).toMatchObject({ ideas: [7, 8], mode: "auto" });
+    expect(bodyFor(from("source=idea&idea=7&step=2"))).toBe("idea");
+    expect(bodyFor(from("source=idea&idea=7&mode=auto&step=2"))).toBe("auto");
+    expect(bodyFor(from("source=idea&ideas=7,8&count=batch&step=2"))).toBe("batch");
+  });
+
+  it("tự động 1 bấm từ ý tưởng gửi idea_id, giọng, phong cách đã chọn", async () => {
+    const f = routeFetch({ "GET /api/ideas": [IDEA], "POST /api/auto/runs": { id: 1, status: "queued", stages: [], progress: 0 }, "GET /api/auto/runs": [] });
+    search = new URLSearchParams("source=idea&mode=auto&count=one&style=stickman&idea=7&voice=Trúc Ly&step=2");
+    render(<CreateWizard />);
+    expect(await screen.findByText("“Nghề lạ nhất triều đình”")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Bắt đầu tự động|Tự động tạo video|Bắt đầu/ }));
+    const call = f.mock.calls.find(([u, i]) => String(u) === "/api/auto/runs" && i?.method === "POST");
+    expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({ idea_id: 7, voice: "Trúc Ly", preset: "stickman_story", topic: "", product_id: null });
+  });
+
+  it("hàng loạt từ nhiều ý tưởng gửi idea_ids và giọng", async () => {
+    const f = routeFetch({ "GET /api/ideas": [IDEA, { ...IDEA, id: 8, hook: "Nghề quạt cho vua" }], "POST /api/auto/batches": { id: "b", created_at: "2026-12-29T09:00:00Z", total: 2, active: 2, done: 0, failed: 0, cancelled: 0, ready_for_review: 0, progress: 0, runs: [], skipped: [] }, "GET /api/auto/batches": [], "GET /api/products": [], "GET /api/series": [] });
+    search = new URLSearchParams("source=idea&mode=auto&count=batch&ideas=7,8&voice=Mai Anh&step=2");
+    render(<CreateWizard />);
+    expect(await screen.findByText("Nghề quạt cho vua")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Tạo \d+ video|Tạo hàng loạt|Bắt đầu/ }));
+    const call = f.mock.calls.find(([u, i]) => String(u) === "/api/auto/batches" && i?.method === "POST");
+    expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({ idea_ids: [7, 8], voice: "Mai Anh" });
+  });
+});

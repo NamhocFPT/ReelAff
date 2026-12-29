@@ -2,7 +2,7 @@
 
 import type { Brief, ContentLength, Rewrite } from "@/lib/types";
 
-export type Source = "product" | "topic" | "reference" | "draft";
+export type Source = "product" | "topic" | "idea" | "reference" | "draft";
 export type Mode = "manual" | "auto";
 export type Count = "one" | "batch";
 export type Style = "auto" | "default" | "stickman";
@@ -24,9 +24,14 @@ export interface Flow {
   host?: number;
   series?: number;
   length: ContentLength;
+  /** ý tưởng đã lưu (1 video) / nhiều ý tưởng (hàng loạt) */
+  idea?: number;
+  ideas: number[];
+  /** "" = giọng của người dẫn */
+  voice: string;
 }
 
-const SOURCES: Source[] = ["product", "topic", "reference", "draft"];
+const SOURCES: Source[] = ["product", "topic", "idea", "reference", "draft"];
 const STYLES: Style[] = ["auto", "default", "stickman"];
 const REWRITES: Rewrite[] = ["close", "balanced", "creative"];
 const LENGTHS: ContentLength[] = ["short", "medium", "long"];
@@ -53,6 +58,7 @@ export function parseFlow(get: (k: string) => string | null | undefined, saved?:
   const ready = !!source || count === "batch" || !!run;
   const style: Style = source === "draft" ? "default" : pick(get("style") ?? b.style, STYLES, "auto");
   const refsRaw = has("refs") ? (get("refs") ?? "").split(",").map(Number).filter((n) => n > 0) : (b.refs ?? []);
+  const ideasRaw = has("ideas") ? (get("ideas") ?? "").split(",").map(Number).filter((n) => n > 0) : source === "idea" ? (b.ideas ?? []) : [];
   return {
     source: source ?? (ready ? "product" : null),
     mode,
@@ -67,6 +73,9 @@ export function parseFlow(get: (k: string) => string | null | undefined, saved?:
     host: has("host") ? Math.max(0, Number(get("host")) || 0) : (b.host ?? undefined),
     series: has("series") ? Math.max(0, Number(get("series")) || 0) : (b.series ?? undefined),
     length: pick(get("length") ?? b.length, LENGTHS, "medium"),
+    idea: num(get("idea")) ?? (source === "idea" && !has("idea") ? (b.idea ?? undefined) : undefined),
+    ideas: ideasRaw.slice(0, 20),
+    voice: (has("voice") ? get("voice") : b.voice) ?? "",
   };
 }
 
@@ -85,6 +94,9 @@ export function flowQuery(f: Partial<Flow>): string {
   if (f.host !== undefined && f.source !== "draft") q.set("host", String(f.host));
   if (f.series !== undefined && f.source !== "draft") q.set("series", String(f.series));
   if (f.length && f.source !== "draft") q.set("length", f.length);
+  if (f.idea) q.set("idea", String(f.idea));
+  if (f.ideas?.length) q.set("ideas", f.ideas.join(","));
+  if (f.voice && f.source !== "draft") q.set("voice", f.voice);
   const s = q.toString();
   return s ? `/create?${s}` : "/create";
 }
@@ -104,6 +116,9 @@ export function briefOf(f: Flow): Brief {
     host: f.host || null,
     series: f.series || null,
     length: f.length,
+    idea: f.idea ?? null,
+    ideas: f.ideas,
+    voice: f.voice,
   };
 }
 
@@ -112,15 +127,16 @@ export function briefOf(f: Flow): Brief {
 export const createFromRef = (ref: number, rewrite?: Rewrite) => `/create?source=reference&ref=${ref}${rewrite && rewrite !== "close" ? `&rewrite=${rewrite}` : ""}`;
 
 /** Lựa chọn người dẫn / chuỗi / độ dài gửi kèm khi tạo video */
-export const castOf = (f: Flow) => ({ host_id: f.series ? null : f.host || null, series_id: f.series || null, length: f.length });
+export const castOf = (f: Flow) => ({ host_id: f.series ? null : f.host || null, series_id: f.series || null, length: f.length, voice: f.voice });
 
 /** Bước 2 hiển thị phần nào (dùng lại các form có sẵn, không lặp code). */
-export type Body = "batch" | "auto" | "product" | "topic" | "reference" | "draft";
+export type Body = "batch" | "auto" | "product" | "topic" | "idea" | "reference" | "draft";
 export function bodyFor(f: Flow): Body {
   if (f.source === "draft") return "draft";
   if (f.count === "batch") return "batch";
   if (f.source === "reference") return f.mode === "auto" ? "auto" : "reference";
   if (f.mode === "auto") return "auto";
+  if (f.source === "idea") return "idea";
   return f.source === "topic" ? "topic" : "product";
 }
 
@@ -132,6 +148,7 @@ export const WIZARD_STEPS = ["Nguồn nội dung", "Nội dung", "Phân cảnh",
 export const SOURCE_INFO: Record<Source, { title: string; text: string }> = {
   product: { title: "Từ sản phẩm", text: "Sản phẩm affiliate đã lưu, dùng ảnh thật. Vẹt giới thiệu, link nằm ở bình luận đầu." },
   topic: { title: "Chủ đề tự do", text: "Mẹo, kiến thức, giải trí — không bán hàng. Gõ chủ đề, AI viết nội dung chính." },
+  idea: { title: "Từ ý tưởng đã lưu", text: "Ý tưởng đã lên ở Xưởng sản xuất: giữ đúng móc mở đầu và kịch bản của ý tưởng. Làm được tự làm, tự động hoặc hàng loạt." },
   reference: { title: "Từ video mẫu", text: "Chọn mẫu đã lưu hoặc dán link / lời thoại; xoay mới cùng câu chuyện hoặc áp cấu trúc cho sản phẩm. Làm được tự động, hàng loạt, với bất kỳ nhân vật nào." },
   draft: { title: "Tiếp tục bản nháp", text: "Mở lại video đang làm dở, chạy tiếp từ bước đang dừng." },
 };

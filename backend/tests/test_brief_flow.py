@@ -159,3 +159,49 @@ def test_suggestions_from_posted_videos(auth_client):
     out = auth_client.get("/api/brief/suggestions").json()
     assert out[0]["video_id"] == vid and out[0]["why"] == "đã đăng gần đây"
     assert out[0]["brief"]["style"] == "stickman" and out[0]["brief"]["source"] == "topic"
+
+
+def test_suggestions_sorted_by_real_commission(auth_client):
+    """Làm thêm kiểu này: video có hoa hồng thật (Sub ID r<id>) đứng trước, đơn huỷ không tính."""
+    from datetime import UTC, datetime, timedelta
+
+    from reelaff.models import Conversion, ConversionKind, VideoStatus
+
+    ids = []
+    for t in ("Một", "Hai", "Ba"):
+        r = auth_client.post(
+            "/api/videos",
+            json={"topic": f"Chuyện {t}", "script": STORY, "preset": "stickman_story"},
+        )
+        ids.append(r.json()["video"]["id"])
+    now = datetime.now(UTC)
+    with Session(auth_client.app.state.engine) as s:
+        for i, vid in enumerate(ids):  # video mới nhất là ids[2]
+            v = s.get(Video, vid)
+            v.status = VideoStatus.PUBLISHED
+            v.published_at = now - timedelta(days=3 - i)
+            s.add(v)
+
+        def conv(n, sub, commission, status="COMPLETED"):
+            s.add(
+                Conversion(
+                    user_id=1,
+                    kind=ConversionKind.PROVISIONAL,
+                    conversion_id=f"c{n}",
+                    order_id=f"o{n}",
+                    item_id="1",
+                    item_name="x",
+                    order_status=status,
+                    sub_id2=sub,
+                    commission=commission,
+                )
+            )
+
+        conv(1, f"r{ids[0]}", 12000)
+        conv(2, f"r{ids[0]}", 3000)
+        conv(3, f"r{ids[1]}", 50000, status="CANCELLED")  # huỷ: không tính
+        s.commit()
+    out = auth_client.get("/api/brief/suggestions").json()
+    assert [o["video_id"] for o in out] == [ids[0], ids[2], ids[1]]
+    assert out[0]["why"] == "2 đơn · 15.000đ hoa hồng"
+    assert out[1]["why"] == out[2]["why"] == "đã đăng gần đây"

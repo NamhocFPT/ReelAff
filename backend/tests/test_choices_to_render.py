@@ -164,3 +164,66 @@ def test_serious_topic_auto_never_fun_music_end_to_end(auth_client):
     v, _ = _check(auth_client, vid, tts)
     with Session(auth_client.app.state.engine) as s:
         assert s.get(MusicTrack, v.music_track_id).list_id not in lib.NEVER_SERIOUS
+
+
+def _lines(hook: str) -> list[str]:
+    """Lời riêng của từng ý tưởng (để biết câu nào thuộc video nào khi kiểm giọng)."""
+    return [f"{hook} — {x[0].lower()}{x[1:]}" for x in STORY.split("\n")]
+
+
+def _idea(client, hook: str) -> int:
+    with Session(client.app.state.engine) as s:
+        idea = Idea(
+            user_id=1,
+            topic="Chuyện xưa",
+            hook=hook,
+            angle="kể chuyện",
+            caption="Mô tả của ý tưởng",
+            script_json=json.dumps(_lines(hook), ensure_ascii=False),
+        )
+        s.add(idea)
+        s.commit()
+        return idea.id
+
+
+def test_idea_auto_and_batch_keep_script_host_style_voice(auth_client):
+    """Ý tưởng ở chế độ tự động và hàng loạt: giữ nguyên kịch bản của ý tưởng (không viết lại,
+    không lên ý tưởng khác), đúng phong cách, người dẫn và giọng đã chọn."""
+    tts = _use(auth_client, ToneTTS())
+    _two_per_list(auth_client)
+    one = _idea(auth_client, "Nghề lạ nhất triều đình")
+    run = start(auth_client, idea_id=one, preset="stickman_story", voice="Trúc Ly")
+    cat = auth_client.post(
+        "/api/characters", json={"name": "Mèo Mun", "species": "cat", "voice": "Mai Anh"}
+    ).json()
+    two = [_idea(auth_client, "Nghề nếm cơm cho vua"), _idea(auth_client, "Nghề quạt cho vua")]
+    r = auth_client.post(
+        "/api/auto/batches", json={"idea_ids": two, "host_id": cat["id"], "voice": "Hải Đăng"}
+    )
+    assert r.status_code == 201, r.text
+    run_all(auth_client)
+    run = get(auth_client, run["id"])
+    assert run["status"] == "done", run
+    assert run["idea_id"] == one and run["voice"] == "Trúc Ly"
+    v, _ = _check(auth_client, run["video_id"], tts, voice="Trúc Ly", stick=True)
+    batch = [get(auth_client, x["id"]) for x in r.json()["runs"]]
+    with Session(auth_client.app.state.engine) as s:
+        hooks = ["Nghề nếm cơm cho vua", "Nghề quạt cho vua"]
+        for vid, iid, hook, expect in [(v.id, one, "Nghề lạ nhất triều đình", None)] + [
+            (b["video_id"], i, h, "cat") for b, i, h in zip(batch, two, hooks, strict=True)
+        ]:
+            video = s.get(Video, vid)
+            said = [
+                sc.narration
+                for sc in s.exec(
+                    select(Scene).where(Scene.video_id == vid).order_by(Scene.position)
+                )
+            ]
+            assert " ".join(said).split() == " ".join(_lines(hook)).split()  # lời của ý tưởng
+            assert video.idea_id == iid and s.get(Idea, iid).status == "used"
+            if expect:
+                assert s.get(Character, video.host_id).species == "cat"
+                assert video.voice == "Hải Đăng"
+    for b in batch:
+        assert b["status"] == "done", b
+        _check(auth_client, b["video_id"], tts, voice="Hải Đăng", stick=False)

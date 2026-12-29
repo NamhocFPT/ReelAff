@@ -155,6 +155,13 @@ export interface CastInit {
   host_id?: number | null;
   series_id?: number | null;
   length?: ContentLength;
+  /** "" = giọng của người dẫn */
+  voice?: string;
+}
+/** Ý tưởng đã chọn ở bước 1 */
+export interface IdeaInit {
+  id: number;
+  title: string;
 }
 /** Video mẫu đã chọn ở bước 1 */
 export interface RefInit {
@@ -164,14 +171,14 @@ export interface RefInit {
 }
 const REWRITE_LABEL: Record<Rewrite, string> = { close: "Bám sát", balanced: "Cân bằng", creative: "Sáng tạo" };
 
-function StartForm({ productId, onStarted, fixedMode, preset = "", cast, reference }: { productId?: number; onStarted: (r: AutoRun) => void; fixedMode?: "product" | "topic"; preset?: Preset; cast?: CastInit; reference?: RefInit }) {
+function StartForm({ productId, onStarted, fixedMode, preset = "", cast, reference, idea }: { productId?: number; onStarted: (r: AutoRun) => void; fixedMode?: "product" | "topic"; preset?: Preset; cast?: CastInit; reference?: RefInit; idea?: IdeaInit }) {
   const toast = useToast();
   const products = useApi(api.products);
   const lib = useApi(api.characters);
   const series = useApi(api.series);
   const ai = useApi(api.aiSettings);
   const [mode, setMode] = useState<"product" | "topic">(fixedMode ?? "product");
-  const [form, setForm] = useState<AutoInput>({ product_id: productId ?? null, topic: "", series_id: cast?.series_id ?? null, host_id: cast?.host_id ?? null, guest_id: null, pillar: "", stock_mode: "auto", length: cast?.length ?? "medium" });
+  const [form, setForm] = useState<AutoInput>({ product_id: productId ?? null, topic: "", series_id: cast?.series_id ?? null, host_id: cast?.host_id ?? null, guest_id: null, pillar: "", stock_mode: "auto", length: cast?.length ?? "medium", voice: cast?.voice ?? "" });
   const [preview, setPreview] = useState<ScriptsResult | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -194,7 +201,7 @@ function StartForm({ productId, onStarted, fixedMode, preset = "", cast, referen
 
   const chosen = products.data?.find((p) => p.id === form.product_id);
   const noPhoto = mode === "product" && chosen && !hasPhoto(chosen);
-  const ready = reference ? true : mode === "product" ? !!chosen && !noPhoto : !!form.topic?.trim();
+  const ready = reference || idea ? true : mode === "product" ? !!chosen && !noPhoto : !!form.topic?.trim();
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -202,7 +209,9 @@ function StartForm({ productId, onStarted, fixedMode, preset = "", cast, referen
     setBusy(true);
     setError(null);
     try {
-      const body: AutoInput = reference
+      const body: AutoInput = idea
+        ? { ...form, product_id: null, topic: "", idea_id: idea.id, ...(preset ? { preset } : {}) }
+        : reference
         ? { ...form, product_id: productId ?? null, topic: "", reference_id: reference.id, rewrite: reference.rewrite, ...(preset ? { preset } : {}) }
         : { ...form, product_id: mode === "product" ? form.product_id : null, topic: mode === "topic" ? form.topic : "", ...(preset ? { preset } : {}) };
       onStarted(await api.startAuto(body));
@@ -219,13 +228,19 @@ function StartForm({ productId, onStarted, fixedMode, preset = "", cast, referen
     <Card title="Bắt đầu" subtitle="Một lần bấm: ý tưởng → kịch bản → cảnh → giọng → phụ đề → dựng video. Dừng ở bước chờ duyệt.">
       <form onSubmit={submit} className="space-y-4" noValidate>
         {reference && (
-          <p className="rounded-2xl bg-primary/10 px-4 py-3 text-sm">
-            Từ video mẫu <b>“{reference.title}”</b> · {productId ? "áp cấu trúc cho sản phẩm đã chọn" : `Xoay mới (${REWRITE_LABEL[reference.rewrite]})`}. Lời luôn viết mới, giữ đúng ý chính; video dừng ở Chờ duyệt.
-            <br />
+          <div className="space-y-1 rounded-2xl bg-primary/10 px-4 py-3 text-sm">
+            <p>
+              Từ video mẫu <b>“{reference.title}”</b> · {productId ? "áp cấu trúc cho sản phẩm đã chọn" : `Xoay mới (${REWRITE_LABEL[reference.rewrite]})`}. Lời luôn viết mới, giữ đúng ý chính; video dừng ở Chờ duyệt.
+            </p>
             <AiEstimate refIds={[reference.id]} />
+          </div>
+        )}
+        {idea && (
+          <p className="rounded-2xl bg-primary/10 px-4 py-3 text-sm">
+            Từ ý tưởng <b>“{idea.title}”</b>: giữ đúng kịch bản của ý tưởng (bỏ các chỗ cần trải nghiệm thật); video dừng ở Chờ duyệt.
           </p>
         )}
-        {!fixedMode && !reference && (
+        {!fixedMode && !reference && !idea && (
         <div role="radiogroup" aria-label="Tạo từ" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {(["product", "topic"] as const).map((m) => (
             <button
@@ -244,7 +259,7 @@ function StartForm({ productId, onStarted, fixedMode, preset = "", cast, referen
         </div>
         )}
 
-        {reference ? null : mode === "product" ? (
+        {reference || idea ? null : mode === "product" ? (
           products.error && !products.data ? (
             <LoadError error={products.error} onRetry={products.reload} />
           ) : !products.data ? (
@@ -401,7 +416,7 @@ function StartForm({ productId, onStarted, fixedMode, preset = "", cast, referen
   );
 }
 
-export function AutoView({ productId, runId, mode, preset = "", cast, reference }: { productId?: number; runId?: number; mode?: "product" | "topic"; preset?: Preset; cast?: CastInit; reference?: RefInit }) {
+export function AutoView({ productId, runId, mode, preset = "", cast, reference, idea }: { productId?: number; runId?: number; mode?: "product" | "topic"; preset?: Preset; cast?: CastInit; reference?: RefInit; idea?: IdeaInit }) {
   const { data, error, reload, setData } = useApi(api.autoRuns);
   const [selected, setSelected] = useState<number | undefined>(runId);
   const anyActive = (data ?? []).some((r) => ACTIVE.has(r.status));
@@ -423,6 +438,7 @@ export function AutoView({ productId, runId, mode, preset = "", cast, reference 
         preset={preset}
         cast={cast}
         reference={reference}
+        idea={idea}
         onStarted={(r) => {
           upsert(r);
           setSelected(r.id);

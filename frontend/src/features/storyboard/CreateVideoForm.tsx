@@ -215,7 +215,7 @@ export function CreateVideoForm({ productId, embedded = false, preset = "", cast
           </span>
         </div>
         <div className="grid gap-4 md:grid-cols-2">
-          <VoiceField name="voice" label="Giọng đọc (preset VieNeu)" ariaLabel="Giọng đọc" emptyLabel="Mặc định" voices={voices.data ?? []} className={field} />
+          <VoiceField name="voice" label="Giọng đọc (preset VieNeu)" ariaLabel="Giọng đọc" emptyLabel="Mặc định" voices={voices.data ?? []} className={field} defaultValue={cast?.voice ?? ""} />
           <fieldset className="space-y-1">
             <legend className="text-sm font-medium">Tỉ lệ khung hình</legend>
             <div className="flex gap-3 pt-1 text-sm">

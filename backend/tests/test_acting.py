@@ -145,3 +145,41 @@ def test_keywords_do_not_misread_folded_words():
     assert keyword_actions("Nghề hầu vua đi vệ sinh") == []  # đi vệ sinh không phải dọn dẹp
     assert "eat" in keyword_actions("Hôm nay ăn gì")
     assert "clean" in keyword_actions("Dọn vệ sinh nhà cửa")
+
+
+def test_story_actions_do_not_repeat_or_default_to_celebrate():
+    """Chuyện kể không sản phẩm: không lặp hành động khi lời không đòi, không mặc định ăn mừng."""
+    from reelaff.storyboard.acting import direct
+
+    lines = [
+        "Chuyện nghề hầu vua — nghe tưởng đùa mà có thật.",
+        "Nhân vật chính trong chuyện này là một viên quan.",
+        "Ít ai biết hậu trường của nghề này.",
+        "Ông được vua tin cẩn nhất triều đình.",
+        "Nhưng rồi một ngày mọi thứ thay đổi.",
+        "Đoạn kết mới là chỗ khó đoán nhất.",
+    ]
+    roles = ["hook", "problem", "proof", "proof", "proof", "cta"]
+    out = direct(
+        [
+            {"narration": t, "role": r, "template": "classic"}
+            for t, r in zip(lines, roles, strict=True)
+        ],
+        False,
+    )
+    acts = [a["action"] for a in out if a]
+    assert "celebrate" not in acts and "laugh" not in acts
+    assert len(set(acts)) == len(acts)  # 6 cảnh, 6 hành động khác nhau
+    # lời đọc nói tới ăn mừng thì vẫn được ăn mừng (kể cả lặp lại)
+    cheer = direct(
+        [
+            {"narration": "Cả làng ăn mừng chiến thắng.", "role": "proof", "template": "classic"},
+            {
+                "narration": "Rồi mọi người lại ăn mừng lần nữa.",
+                "role": "proof",
+                "template": "classic",
+            },
+        ],
+        False,
+    )
+    assert [a["action"] for a in cheer if a].count("celebrate") >= 1

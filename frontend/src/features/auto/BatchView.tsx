@@ -32,7 +32,7 @@ export interface BatchRefs {
   rewrite: Rewrite;
 }
 
-function BatchForm({ onStarted, preset = "", cast, refs }: { onStarted: (b: AutoBatch) => void; preset?: Preset; cast?: CastInit; refs?: BatchRefs }) {
+function BatchForm({ onStarted, preset = "", cast, refs, ideas }: { onStarted: (b: AutoBatch) => void; preset?: Preset; cast?: CastInit; refs?: BatchRefs; ideas?: BatchRefs["items"] }) {
   const toast = useToast();
   const products = useApi(api.products);
   const series = useApi(api.series);
@@ -42,10 +42,11 @@ function BatchForm({ onStarted, preset = "", cast, refs }: { onStarted: (b: Auto
   const [stockMode, setStockMode] = useState<StockMode | null>(null);
   const [length, setLength] = useState<ContentLength>(cast?.length ?? "medium");
   const [refIds, setRefIds] = useState<number[]>(() => (refs?.items ?? []).map((r) => r.id));
+  const [ideaIds, setIdeaIds] = useState<number[]>(() => (ideas ?? []).map((r) => r.id));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const topics = parseTopics(topicText);
-  const total = picked.length + topics.length + refIds.length;
+  const total = picked.length + topics.length + refIds.length + ideaIds.length;
   const withPhoto = useMemo(() => (products.data ?? []).filter(hasPhoto), [products.data]);
   const without = (products.data ?? []).length - withPhoto.length;
 
@@ -65,16 +66,19 @@ function BatchForm({ onStarted, preset = "", cast, refs }: { onStarted: (b: Auto
         stock_mode: stockMode,
         length,
         ...(refIds.length ? { reference_ids: refIds, rewrite: refs?.rewrite ?? "close" } : {}),
+        ...(ideaIds.length ? { idea_ids: ideaIds } : {}),
+        ...(cast?.voice ? { voice: cast.voice } : {}),
         ...(preset ? { preset } : {}),
       });
       onStarted(b);
       setPicked([]);
       setTopicText("");
       setRefIds([]);
+      setIdeaIds([]);
       toast({
         kind: "success",
         title: `Đã xếp ${b.total} video vào hàng tạo`,
-        body: b.skipped?.length ? `Bỏ qua ${b.skipped.length} sản phẩm chưa có ảnh thật.` : undefined,
+        body: b.skipped?.length ? `Bỏ qua ${b.skipped.length} mục: ${[...new Set(b.skipped.map((s) => s.reason))].join("; ")}` : undefined,
       });
     } catch (err) {
       setError((err as Error).message);
@@ -100,6 +104,21 @@ function BatchForm({ onStarted, preset = "", cast, refs }: { onStarted: (b: Auto
               ))}
             </ul>
             {refIds.length > 0 && <AiEstimate refIds={refIds} />}
+          </fieldset>
+        )}
+        {ideas && ideas.length > 0 && (
+          <fieldset className="space-y-2">
+            <legend className="text-sm text-muted">Ý tưởng (mỗi ý tưởng thành một video, giữ kịch bản của ý tưởng)</legend>
+            <ul className="space-y-1">
+              {ideas.map((r) => (
+                <li key={r.id}>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" className="size-4 accent-[var(--color-primary)]" checked={ideaIds.includes(r.id)} onChange={() => setIdeaIds((x) => (x.includes(r.id) ? x.filter((y) => y !== r.id) : [...x, r.id]))} />
+                    <span className="min-w-0 truncate">{r.title}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
           </fieldset>
         )}
         <fieldset className="space-y-2">
@@ -283,7 +302,7 @@ function BatchCard({ batch, onChange }: { batch: AutoBatch; onChange: (b: AutoBa
   );
 }
 
-export function BatchView({ preset = "", cast, refs }: { preset?: Preset; cast?: CastInit; refs?: BatchRefs } = {}) {
+export function BatchView({ preset = "", cast, refs, ideas }: { preset?: Preset; cast?: CastInit; refs?: BatchRefs; ideas?: BatchRefs["items"] } = {}) {
   const { data, error, reload, setData } = useApi(api.autoBatches);
   const anyActive = (data ?? []).some((b) => b.active > 0);
   useEffect(() => {
@@ -295,7 +314,7 @@ export function BatchView({ preset = "", cast, refs }: { preset?: Preset; cast?:
 
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-      <BatchForm onStarted={upsert} preset={preset} cast={cast} refs={refs} />
+      <BatchForm onStarted={upsert} preset={preset} cast={cast} refs={refs} ideas={ideas} />
       <Card title="Các lô" subtitle="Tự cập nhật. Duyệt là bước của bạn — không có video nào tự đăng khi chưa duyệt.">
         {error && !data ? (
           <LoadError error={error} onRetry={reload} />

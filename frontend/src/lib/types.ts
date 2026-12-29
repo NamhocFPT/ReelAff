@@ -900,11 +900,15 @@ export interface AutoInput {
   /** Từ video mẫu: không có sản phẩm = Xoay mới; có sản phẩm = áp cấu trúc mẫu */
   reference_id?: number | null;
   rewrite?: Rewrite;
+  /** Từ ý tưởng đã lưu: giữ đúng kịch bản của ý tưởng */
+  idea_id?: number | null;
+  /** "" = giọng của người dẫn */
+  voice?: string;
 }
 export type Rewrite = "close" | "balanced" | "creative";
 /** Phiếu sản xuất: mọi lựa chọn của luồng Tạo video, lưu trên máy chủ. */
 export interface Brief {
-  source: "product" | "topic" | "reference" | "draft" | null;
+  source: "product" | "topic" | "idea" | "reference" | "draft" | null;
   mode: "manual" | "auto";
   count: "one" | "batch";
   style: "auto" | "default" | "stickman";
@@ -916,6 +920,9 @@ export interface Brief {
   host: number | null;
   series: number | null;
   length: ContentLength;
+  idea?: number | null;
+  ideas?: number[];
+  voice?: string;
 }
 /** Mẫu phong cách: "" = mặc định, "stickman_story" = Người que kể chuyện */
 export type Preset = "" | "stickman_story" | "auto";
@@ -931,7 +938,7 @@ export interface AutoBatch {
   ready_for_review: number;
   progress: number;
   runs: AutoRun[];
-  skipped?: { product_id?: number; video_id?: number; name?: string | null; title?: string; reason: string }[];
+  skipped?: { product_id?: number; video_id?: number; idea_id?: number; reference_id?: number; name?: string | null; title?: string; reason: string }[];
   kept_rendering?: number;
   approved?: number[];
   scheduled?: { video_id: number; title: string; at: string }[];
@@ -949,6 +956,8 @@ export interface BatchInput {
   preset?: Preset;
   reference_ids?: number[];
   rewrite?: Rewrite;
+  idea_ids?: number[];
+  voice?: string;
 }
 
 /** Nội dung chính do AI (hoặc mẫu dự phòng) viết: đủ ý, không chỉ tiêu đề. */
