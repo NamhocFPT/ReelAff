@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { ToastProvider } from "@/components/ui/Toast";
@@ -68,4 +68,26 @@ it("yêu thích, sửa nhãn và dùng cảnh nền cho một cảnh của video
   await waitFor(() => expect(fetch.mock.calls.some(([u]) => String(u).endsWith("/api/assets/stock/7/use"))).toBe(true));
   const use = fetch.mock.calls.find(([u]) => String(u).endsWith("/api/assets/stock/7/use"));
   expect(JSON.parse(String(use?.[1]?.body))).toEqual({ scene_id: 41 });
+});
+
+it("gắn nhãn tâm trạng cho nhạc bằng nút bấm", async () => {
+  const music: AssetItem = { ...base, kind: "music", kind_label: "Nhạc nền", ref: "5", title: "nhac.mp3", subtitle: "Trong video: A" } as AssetItem;
+  const fetch = routeFetch({
+    "GET /api/assets": { ...DATA, items: [music], counts: { ...DATA.counts, music: 1 } },
+    "PUT /api/assets/music/5": { tags: ["kể chuyện"], favorite: false },
+  });
+  render(
+    <ToastProvider>
+      <AssetLibrary />
+    </ToastProvider>,
+  );
+  await screen.findByText("nhac.mp3");
+  await userEvent.click(screen.getByRole("button", { name: /nhãn/i }));
+  const group = screen.getByRole("group", { name: "Tâm trạng của nhạc" });
+  await userEvent.click(within(group).getByRole("button", { name: "kể chuyện" }));
+  expect(within(group).getByRole("button", { name: "kể chuyện" })).toHaveAttribute("aria-pressed", "true");
+  await userEvent.click(screen.getByRole("button", { name: "Lưu" }));
+  await waitFor(() => expect(fetch.mock.calls.some(([u, i]) => String(u).includes("/api/assets/music/5") && i?.method === "PUT")).toBe(true));
+  const put = fetch.mock.calls.find(([u, i]) => String(u).includes("/api/assets/music/5") && i?.method === "PUT");
+  expect(JSON.parse(String(put?.[1]?.body)).tags).toEqual(["kể chuyện"]);
 });

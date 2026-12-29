@@ -54,3 +54,26 @@ export function sfxCues(scenes: CueScene[], look: string): SfxCue[] {
   }
   return out;
 }
+
+export type DuckScene = { start: number; end: number; audio?: string | null; words?: { start: number; end: number }[] | null };
+
+/** Khoảng có giọng đọc (giây tuyệt đối): theo phụ đề từng chữ nếu có, không thì cả cảnh có file giọng. */
+export function voiceSpans(scenes: DuckScene[]): [number, number][] {
+  const out: [number, number][] = [];
+  for (const s of scenes) {
+    if (s.words?.length) out.push([s.start + s.words[0].start, s.start + s.words[s.words.length - 1].end]);
+    else if (s.audio) out.push([s.start, s.end]);
+  }
+  return out;
+}
+
+/** Hệ số âm lượng nhạc nền: nhỏ lại (0.4) khi có lời, lên dần trong 0.3 giây quanh chỗ nói. */
+export function duckGain(spans: [number, number][], t: number, low = 0.4, ramp = 0.3): number {
+  let g = 1;
+  for (const [a, b] of spans) {
+    if (t >= a && t <= b) return low;
+    const d = t < a ? a - t : t - b;
+    if (d < ramp) g = Math.min(g, low + (1 - low) * (d / ramp));
+  }
+  return g;
+}

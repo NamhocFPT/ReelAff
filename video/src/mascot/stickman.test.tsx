@@ -78,3 +78,20 @@ describe("Stickman", () => {
     }
   });
 });
+
+describe("nhạc nền nhỏ lại khi có lời", () => {
+  it("giảm trong lúc nói, lên lại khi im", async () => {
+    const { duckGain, voiceSpans } = await import("../acting/sfx");
+    const spans = voiceSpans([
+      { start: 0, end: 3, words: [{ start: 0.5, end: 2.5 }] },
+      { start: 3, end: 6, audio: null },
+      { start: 6, end: 9, audio: "x.mp3" },
+    ]);
+    expect(spans).toEqual([[0.5, 2.5], [6, 9]]);
+    expect(duckGain(spans, 1)).toBe(0.4);
+    expect(duckGain(spans, 4.5)).toBe(1);
+    const mid = duckGain(spans, 2.65);
+    expect(mid).toBeGreaterThan(0.4);
+    expect(mid).toBeLessThan(1);
+  });
+});

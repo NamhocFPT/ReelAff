@@ -3,6 +3,7 @@
 import dataclasses
 import json
 import re
+import shutil
 import unicodedata
 from typing import Literal
 
@@ -20,7 +21,7 @@ from reelaff.characters import (
     series_guest_id,
     stickman_host,
 )
-from reelaff.editor_tools import TextStyle
+from reelaff.editor_tools import TextStyle, pacing_changes
 from reelaff.freeform import (
     FREE_TEMPLATES,
     PRODUCT_ONLY,
@@ -32,6 +33,7 @@ from reelaff.freeform import (
 from reelaff.ideas.content import SLOT
 from reelaff.jobs.queue import JobQueue
 from reelaff.models import (
+    AssetMeta,
     BrandKit,
     Idea,
     MascotPose,
@@ -74,7 +76,7 @@ from reelaff.storyboard.split import (
     split_script,
     strip_links,
 )
-from reelaff.storyboard.style_pick import StylePick, pick_style
+from reelaff.storyboard.style_pick import PACING_LABEL, StylePick, music_has_mood, pick_style
 from reelaff.tts.engine import PRESET_VOICES
 
 router = APIRouter(prefix="/api", tags=["storyboard"])
@@ -107,6 +109,8 @@ class CreateVideoIn(BaseModel):
     # mọi cảnh đều có hoạt cảnh)
     # "auto" = tự chọn phong cách + người dẫn theo nội dung (storyboard/style_pick.py)
     preset: Literal["", "stickman_story", "auto"] = ""
+    # loại nội dung AI đã ghi kèm lúc viết kịch bản (chỉ dùng khi từ khoá không chắc)
+    content_kind: str = Field(default="", max_length=12)
 
     @field_validator("script")
     @classmethod
@@ -543,7 +547,11 @@ def build_video(
     host = owned_character(session, user, body.host_id or (series.host_id if series else None))
     if body.preset == "auto" and pick is None:
         pick = pick_style(
-            f"{body.topic}\n{body.script}", product is not None, recent_looks(session, user)
+            body.script,
+            product is not None,
+            recent_looks(session, user),
+            body.content_kind,
+            topic=body.topic,
         )
     # Người que khi: chọn mẫu Người que, hoặc máy chọn người que (trừ khi chuỗi / bạn đã chọn
     # người dẫn, hoặc video sản phẩm vẫn để người dẫn của kênh)
@@ -609,7 +617,6 @@ def build_video(
     apply_series(video, series, session)
     if body.preset == "auto" and pick is not None:
         video.look, video.sfx = pick.look, pick.sfx
-        video.style_reason = f"Tự chọn: {pick.label} – {pick.reason}"
     stick_board = (
         body.preset == "auto"
         and host.species == "stickman"
@@ -631,9 +638,65 @@ def build_video(
         zip(drafts, direct_drafts(drafts, product is not None), strict=True)
     ):
         session.add(_scene_from_draft(video.id, i, d, a))
+    if body.preset == "auto" and pick is not None:
+        session.flush()
+        parts = [pick.label]
+        if not video.pacing:  # chuỗi / bạn chưa đặt nhịp -> áp mẫu nhịp theo loại nội dung
+            apply_pacing(session, video, pick.pacing)
+            parts.append(f"nhịp {PACING_LABEL[pick.pacing].lower()}")
+        parts.append(auto_music(session, c, user, video, pick.moods))
+        video.style_reason = f"Tự chọn: {', '.join(parts)} – {pick.reason}"
+        session.add(video)
     session.commit()
     session.refresh(video)
     return video, product
+
+
+def apply_pacing(session: Session, video: Video, preset: str) -> None:
+    """Chuyển cảnh + kiểu chữ theo mẫu nhịp. Không đụng thời lượng: cảnh luôn dài ít nhất bằng
+    giọng đọc (effective_duration), phần thừa theo mẫu được áp khi bấm lại mẫu nhịp sau khi đọc."""
+    scenes = session.exec(
+        select(Scene).where(Scene.video_id == video.id).order_by(Scene.position)
+    ).all()
+    for ch in pacing_changes(preset, list(scenes)):
+        s = next(x for x in scenes if x.id == ch["scene_id"])
+        s.transition = ch["changes"]["transition"]
+        s.text_style_json = json.dumps(ch["changes"]["text_style"], ensure_ascii=False)
+        if "duration" in ch["changes"]:
+            s.duration = ch["changes"]["duration"]
+        session.add(s)
+    video.pacing = preset
+
+
+def auto_music(session: Session, c: AppContext, user: User, video: Video, moods) -> str:
+    """Chọn nhạc nền CHỈ từ nhạc bạn đã tải lên (Kho tài nguyên) theo nhãn tâm trạng.
+    Không có bản hợp -> không nhạc. Trả về phần mô tả cho dòng lý do."""
+    if video.music_path:
+        return "giữ nhạc bạn đã chọn"
+    metas = session.exec(
+        select(AssetMeta).where(AssetMeta.user_id == user.id, AssetMeta.kind == "music")
+    ).all()
+    for mood in moods:
+        cands = [m for m in metas if music_has_mood(json.loads(m.tags_json or "[]"), mood)]
+        cands.sort(key=lambda m: (m.last_used_at is not None, m.last_used_at or m.updated_at))
+        for m in cands:  # bản ít dùng gần đây trước, để các video không trùng nhạc
+            src = session.get(Video, int(m.ref)) if m.ref.isdigit() else None
+            if src is None or src.user_id != user.id or not src.music_path or src.id == video.id:
+                continue
+            file = c.pipeline.media_dir(src.id) / src.music_path
+            if not file.is_file():
+                continue
+            folder = c.pipeline.media_dir(video.id)
+            folder.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(file, folder / src.music_path)
+            video.music_path, video.music_name = src.music_path, src.music_name
+            video.music_volume = min(src.music_volume, 0.15)
+            m.use_count += 1
+            m.last_used_at = utcnow()
+            session.add(m)
+            return f"nhạc “{src.music_name or src.music_path}” ({mood})"
+    want = " / ".join(moods)
+    return f"không nhạc (chưa có nhạc gắn nhãn {want} trong Kho tài nguyên)"
 
 
 @router.post("/videos/{video_id}/resplit")

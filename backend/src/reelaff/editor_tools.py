@@ -145,7 +145,9 @@ def pacing_changes(preset: str, scenes: list[Scene]) -> list[dict]:
             "text_style": style,
         }
         if s.audio_duration:
-            ch["duration"] = round(min(8.0, max(3.0, s.audio_duration + p["tail"])), 2)
+            # không bao giờ ngắn hơn giọng đọc (trần 8 giây chỉ áp dụng cho phần thừa)
+            want = min(8.0, max(3.0, s.audio_duration + p["tail"]))
+            ch["duration"] = round(max(want, s.audio_duration + 0.2), 2)
         out.append({"scene_id": s.id, "changes": ch})
     return out
 

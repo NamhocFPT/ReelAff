@@ -173,6 +173,7 @@ class Video(SQLModel, table=True):
     look: str = "color"
     sfx: bool = False  # hiệu ứng âm thanh tự tổng hợp theo hành động
     style_reason: str = ""  # "Tự chọn: … – vì …" khi để máy chọn phong cách theo nội dung
+    pacing: str = ""  # mẫu nhịp đã áp dụng khi tạo (editor_tools.PACING_PRESETS), "" = chưa
     aspect: str = "9:16"  # 9:16 | 1:1 | 16:9
     script_text: str | None = None
     split_source: str | None = None  # "claude" | "rules"

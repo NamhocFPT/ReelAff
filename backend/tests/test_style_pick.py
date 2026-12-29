@@ -1,9 +1,9 @@
 """Tự chọn phong cách + người dẫn theo nội dung."""
 
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from reelaff.models import Character, Video
-from reelaff.storyboard.style_pick import classify, pick_style
+from reelaff.storyboard.style_pick import classify, classify_scored, pick_style
 from tests.test_freeform import create_free
 from tests.test_storyboard import product_id  # noqa: F401
 
@@ -35,7 +35,10 @@ def test_classify_and_pick():
 def test_auto_preset_on_create_and_override(auth_client):
     sb = create_free(auth_client, script=STORY, topic="Nghề hầu vua", preset="auto")["video"]
     assert sb["look"] == "whiteboard" and sb["sfx"] is True
-    assert sb["style_reason"].startswith("Tự chọn: Người que bảng trắng – vì nội dung kể chuyện")
+    assert sb["style_reason"].startswith(
+        "Tự chọn: Người que bảng trắng, nhịp kể chuyện, không nhạc"
+    )
+    assert sb["style_reason"].endswith("vì nội dung kể chuyện / lịch sử")
     with Session(auth_client.app.state.engine) as s:
         assert s.get(Character, s.get(Video, sb["id"]).host_id).species == "stickman"
     tips = create_free(auth_client, script=TIPS, topic="Ngủ trưa", preset="auto")["video"]
@@ -67,3 +70,43 @@ def test_auto_run_topic_story_uses_stickman_but_product_keeps_parrot(auth_client
         assert s.get(Character, v.host_id).species == "stickman"
         p = s.get(Video, get(auth_client, prod["id"])["video_id"])
         assert p.look == "color" and s.get(Character, p.host_id).species == "parrot"
+
+
+def test_pacing_and_music_from_own_tagged_tracks(auth_client):
+    import json
+
+    from reelaff.models import Scene
+    from tests.test_assets import MP3
+
+    # chưa có nhạc gắn nhãn -> không nhạc, nói rõ trong lý do
+    first = create_free(auth_client, script=STORY, topic="Chuyện xưa", preset="auto")["video"]
+    assert "không nhạc" in first["style_reason"]
+    up = auth_client.post(
+        f"/api/videos/{first['id']}/music", files={"file": ("ke.mp3", MP3, "audio/mpeg")}
+    )
+    assert up.status_code == 200, up.text
+    r = auth_client.put(f"/api/assets/music/{first['id']}", json={"tags": ["Kể chuyện"]})
+    assert r.status_code == 200, r.text
+    sb = create_free(auth_client, script=STORY, topic="Chuyện xưa 2", preset="auto")["video"]
+    assert (
+        "nhạc “ke.mp3” (kể chuyện)" in sb["style_reason"] and "nhịp kể chuyện" in sb["style_reason"]
+    )
+    with Session(auth_client.app.state.engine) as s:
+        v = s.get(Video, sb["id"])
+        assert v.music_path and v.pacing == "ke_chuyen" and v.music_volume <= 0.15
+        scenes = s.exec(select(Scene).where(Scene.video_id == v.id).order_by(Scene.position)).all()
+        assert scenes[0].transition == "cut"
+        assert {sc.transition for sc in scenes[1:]} <= {"slide", "fade"}
+        assert json.loads(scenes[0].text_style_json)["position"] == "middle"
+    # mẹo -> nhạc "vui": chưa có -> không nhạc (không lấy nhạc kể chuyện cho video vui)
+    tips = create_free(auth_client, script=TIPS, topic="Ngủ trưa", preset="auto")["video"]
+    assert "không nhạc" in tips["style_reason"] and "nhịp nhanh" in tips["style_reason"]
+
+
+def test_ai_kind_only_when_keywords_unsure():
+    vague = "Hôm qua tôi gặp một chuyện lạ ngoài chợ."
+    assert not classify_scored(vague, False)[1]
+    p = pick_style(vague, False, ai_kind="comedy")
+    assert p.kind == "comedy" and p.by_ai and "AI nhận ra" in p.reason
+    # từ khoá đã chắc thì không nghe AI
+    assert pick_style(STORY, False, ai_kind="comedy").kind == "story"

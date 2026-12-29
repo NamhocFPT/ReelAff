@@ -11,6 +11,7 @@ sản phẩm và ghi chú của người dùng. Luật giữ nguyên ở mọi n
 
 import re
 from dataclasses import asdict, dataclass, field
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -59,6 +60,7 @@ class MainContent:
     length: str = "medium"
     mode: str = "manual"
     note: str = ""
+    kind: str = ""  # loại nội dung AI ghi kèm (style_pick.KINDS), "" khi viết bằng mẫu
 
     def out(self) -> dict:
         d = asdict(self)
@@ -88,6 +90,13 @@ class MainOut(BaseModel):
     narration: list[str] = Field(description="Lời đọc theo thứ tự, mỗi phần tử là lời của 1 cảnh")
     caption: str = Field(description="Caption Facebook theo giọng kênh, 2–4 câu, không link")
     hashtags: list[str] = Field(description="3–5 hashtag không dấu #")
+    kind: Literal["review", "tips", "story", "facts", "comedy", "news"] = Field(
+        default="tips",
+        description=(
+            "Loại nội dung: review (giới thiệu sản phẩm), tips (mẹo/hướng dẫn), story (kể chuyện/"
+            "lịch sử), facts (sự thật/kiến thức), comedy (hài/đối thoại), news (tin tức)"
+        ),
+    )
 
 
 class SectionOut(BaseModel):
@@ -260,6 +269,7 @@ def ai_main(
         source=llm.provider,
         length=length,
         mode=mode,
+        kind=out.kind,
     )
     return _finish(c, persona, product)
 

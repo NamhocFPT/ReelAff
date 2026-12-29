@@ -1,7 +1,7 @@
 import { AbsoluteFill, Audio, Loop, Sequence, spring, useCurrentFrame, useVideoConfig } from "remotion";
 
 import { ActingScene } from "../../acting/ActingScene";
-import { sfxCues } from "../../acting/sfx";
+import { duckGain, sfxCues, voiceSpans } from "../../acting/sfx";
 import { Background, type Brand, hasOwnTitle, LAYOUTS, resolveSrc, shortLine, Stickers } from "./scenes";
 import {
   activeIndex,
@@ -87,6 +87,7 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
       : wordsForLine(line);
   const wordIdx = activeIndex(lineWords, t);
 
+  const spans = voiceSpans(timeline); // nhạc nền nhỏ lại khi có lời
   const sceneIdx = Math.max(0, activeIndex(timeline, t));
   const current = timeline[sceneIdx];
   const currentTemplate = (current?.template ?? "classic") as SceneTemplate;
@@ -101,7 +102,7 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
       {voiceAudio && !scenes?.length ? <Audio src={resolveSrc(voiceAudio)} /> : null}
       {music ? (
         <Loop durationInFrames={Math.max(1, Math.round(total * fps))}>
-          <Audio src={resolveSrc(music)} volume={musicVolume} loop />
+          <Audio src={resolveSrc(music)} volume={(f) => musicVolume * duckGain(spans, f / fps)} loop />
         </Loop>
       ) : null}
 

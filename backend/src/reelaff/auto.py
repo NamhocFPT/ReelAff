@@ -409,6 +409,7 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
             script="\n".join(lines),
             caption=caption.strip()[:1000],
             main_points=[{"title": p.title, "detail": p.detail} for p in content.points],
+            kind=content.kind,  # loại nội dung AI ghi kèm (không tốn thêm lượt)
         )
         mark(run, "script", "done", note or f"{len(lines)} câu")
         _save(session, run)
@@ -447,8 +448,11 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
             series_id=series.id if series else None,
             use_friend=bool(guest),
             preset=run.preset if run.preset in ("stickman_story", "auto") else "",
+            content_kind=st.get("kind", ""),
         )
-        video, _ = build_video(session, c, user, body, pick=pick)
+        # chọn lại theo kịch bản đã viết (+ loại AI ghi kèm khi từ khoá không chắc);
+        # người dẫn đã chọn ở trên được giữ (host_id)
+        video, _ = build_video(session, c, user, body)
         run.video_id = video.id
         scenes = ensure_editable(session, video)
         mark(run, "split", "done", f"{len(scenes)} cảnh ({video.split_source})")

@@ -37,9 +37,25 @@ function Thumb({ item }: { item: AssetItem }) {
   );
 }
 
+/** Nhãn tâm trạng: "Tự chọn theo nội dung" chọn nhạc nền theo các nhãn này. */
+export const MUSIC_MOODS = ["vui", "kể chuyện", "hồi hộp", "nhẹ nhàng"] as const;
+
 function TagEditor({ item, onSave }: { item: AssetItem; onSave: (tags: string[]) => void }) {
   const [text, setText] = useState(item.tags.join(", "));
+  const list = text.split(",").map((t) => t.trim()).filter(Boolean);
+  const toggle = (m: string) => setText((list.includes(m) ? list.filter((t) => t !== m) : [...list, m]).join(", "));
   return (
+    <div className="space-y-2">
+    {item.kind === "music" && (
+      <div role="group" aria-label="Tâm trạng của nhạc" className="flex flex-wrap items-center gap-1.5 text-xs">
+        <span className="text-muted">Tâm trạng:</span>
+        {MUSIC_MOODS.map((m) => (
+          <button key={m} type="button" aria-pressed={list.includes(m)} onClick={() => toggle(m)} className={`rounded-full px-2.5 py-1 ${list.includes(m) ? "bg-primary text-white" : "bg-surface-2"}`}>
+            {m}
+          </button>
+        ))}
+      </div>
+    )}
     <form
       onSubmit={(e) => {
         e.preventDefault();
@@ -52,6 +68,7 @@ function TagEditor({ item, onSave }: { item: AssetItem; onSave: (tags: string[])
         Lưu
       </button>
     </form>
+    </div>
   );
 }
 
