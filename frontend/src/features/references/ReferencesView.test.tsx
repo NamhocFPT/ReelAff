@@ -104,7 +104,7 @@ describe("ReferencesView", () => {
     expect(bodies).toHaveLength(2);
   });
 
-  it("xoay mới nội dung: hiện kiểm tra trùng lời và đưa sang Video tự do bằng bản nháp", async () => {
+  it("xoay mới nội dung: hiện kiểm tra trùng lời và đưa sang sửa thêm bằng bản nháp", async () => {
     routeFetch({
       "GET /api/references": [REF],
       "GET /api/videos": [],
@@ -115,7 +115,7 @@ describe("ReferencesView", () => {
     await userEvent.click(await screen.findByRole("radio", { name: /Xoay mới nội dung/ }));
     await userEvent.click(screen.getByRole("button", { name: "Xoay mới nội dung" }));
     expect(await screen.findByText(/Không trùng lời gốc/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Dùng trong Video tự do" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sửa thêm rồi mới tạo" }));
     expect(push).toHaveBeenCalledWith("/create?source=topic&mode=manual&count=one&step=2");
     const draft = JSON.parse(window.localStorage.getItem("reelaff.draft.free") || "{}");
     expect(draft.script).toBe(APPLY.script);

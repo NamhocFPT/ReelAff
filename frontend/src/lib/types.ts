@@ -888,6 +888,25 @@ export interface AutoInput {
   stock_mode?: StockMode | null;
   length?: ContentLength;
   preset?: Preset;
+  /** Từ video mẫu: không có sản phẩm = Xoay mới; có sản phẩm = áp cấu trúc mẫu */
+  reference_id?: number | null;
+  rewrite?: Rewrite;
+}
+export type Rewrite = "close" | "balanced" | "creative";
+/** Phiếu sản xuất: mọi lựa chọn của luồng Tạo video, lưu trên máy chủ. */
+export interface Brief {
+  source: "product" | "topic" | "reference" | "draft" | null;
+  mode: "manual" | "auto";
+  count: "one" | "batch";
+  style: "auto" | "default" | "stickman";
+  ref: number | null;
+  refs: number[];
+  rewrite: Rewrite;
+  product: number | null;
+  topic: string;
+  host: number | null;
+  series: number | null;
+  length: ContentLength;
 }
 /** Mẫu phong cách: "" = mặc định, "stickman_story" = Người que kể chuyện */
 export type Preset = "" | "stickman_story" | "auto";
@@ -919,6 +938,8 @@ export interface BatchInput {
   stock_mode?: StockMode | null;
   length?: ContentLength;
   preset?: Preset;
+  reference_ids?: number[];
+  rewrite?: Rewrite;
 }
 
 /** Nội dung chính do AI (hoặc mẫu dự phòng) viết: đủ ý, không chỉ tiêu đề. */

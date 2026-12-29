@@ -18,11 +18,13 @@ vi.mock("next/navigation", () => ({
 const from = (q: string) => parseFlow((k) => new URLSearchParams(q).get(k));
 
 describe("luồng Tạo video", () => {
-  it("đọc lựa chọn từ URL, hàng loạt luôn tự động, video mẫu / bản nháp chỉ làm từng bước", () => {
+  it("đọc lựa chọn từ URL, hàng loạt luôn tự động, chỉ bản nháp mới khoá từng bước", () => {
     expect(from("")).toMatchObject({ source: null, step: 1 });
     expect(from("source=topic&step=2")).toMatchObject({ source: "topic", mode: "manual", count: "one", step: 2 });
     expect(from("source=product&count=batch&mode=manual&step=2")).toMatchObject({ mode: "auto", count: "batch" });
-    expect(from("source=reference&mode=auto&count=batch&step=2")).toMatchObject({ mode: "manual", count: "one" });
+    // video mẫu làm được tự động và hàng loạt (nhiều mẫu)
+    expect(from("source=reference&mode=auto&count=batch&step=2&refs=4,5")).toMatchObject({ mode: "auto", count: "batch", refs: [4, 5] });
+    expect(from("source=draft&mode=auto&count=batch&step=2")).toMatchObject({ mode: "manual", count: "one" });
     expect(from("run=5&step=2")).toMatchObject({ source: "product", mode: "auto", run: 5, step: 2 });
     expect(from("step=2")).toMatchObject({ step: 1 }); // chưa chọn nguồn thì chưa sang bước 2
   });
@@ -32,6 +34,8 @@ describe("luồng Tạo video", () => {
     expect(bodyFor(from("source=topic&mode=auto&step=2"))).toBe("auto");
     expect(bodyFor(from("source=topic&count=batch&step=2"))).toBe("batch");
     expect(bodyFor(from("source=reference&step=2"))).toBe("reference");
+    expect(bodyFor(from("source=reference&mode=auto&step=2"))).toBe("auto");
+    expect(bodyFor(from("source=reference&count=batch&step=2"))).toBe("batch");
     expect(bodyFor(from("source=draft&step=2"))).toBe("draft");
     expect(flowQuery({ source: "product", mode: "manual", count: "one", step: 2, product: 3 })).toBe("/create?source=product&mode=manual&count=one&step=2&product=3");
   });
@@ -51,7 +55,7 @@ describe("phong cách Người que", () => {
     routeFetch({});
     render(<CreateWizard />);
     await userEvent.click(screen.getByRole("radio", { name: /Người que kể chuyện/ }));
-    expect(replace).toHaveBeenLastCalledWith("/create?source=topic&mode=manual&count=one&style=stickman", { scroll: false });
+    expect(replace).toHaveBeenLastCalledWith("/create?source=topic&mode=manual&count=one&style=stickman&length=medium", { scroll: false });
   });
 });
 
@@ -61,24 +65,27 @@ describe("CreateWizard", () => {
     search = new URLSearchParams();
   });
 
-  it("bước 1: chọn nguồn, cách làm, số lượng rồi Tiếp tục; nguồn video mẫu khoá tự động / hàng loạt", async () => {
-    routeFetch({});
+  it("bước 1: chọn nguồn, cách làm, số lượng rồi Tiếp tục; video mẫu không bị khoá", async () => {
+    routeFetch({ "GET /api/references": [{ id: 4, title: "Mẫu nghề hầu vua", source_kind: "youtube", attribution: "Kênh A" }] });
     const { rerender } = render(<CreateWizard />);
     expect(screen.getByRole("button", { name: /Tiếp tục/ })).toBeDisabled();
     await userEvent.click(screen.getByRole("radio", { name: /Chủ đề tự do/ }));
-    expect(replace).toHaveBeenLastCalledWith("/create?source=topic&mode=manual&count=one", { scroll: false });
+    expect(replace).toHaveBeenLastCalledWith("/create?source=topic&mode=manual&count=one&style=auto&length=medium", { scroll: false });
 
     search = new URLSearchParams("source=topic&mode=manual&count=one");
     rerender(<CreateWizard />);
     await userEvent.click(screen.getByRole("radio", { name: /Hàng loạt/ }));
-    expect(replace).toHaveBeenLastCalledWith("/create?source=topic&mode=auto&count=batch", { scroll: false });
+    expect(replace).toHaveBeenLastCalledWith("/create?source=topic&mode=auto&count=batch&style=auto&length=medium", { scroll: false });
     await userEvent.click(screen.getByRole("button", { name: /Tiếp tục/ }));
-    expect(replace).toHaveBeenLastCalledWith("/create?source=topic&mode=manual&count=one&step=2", { scroll: false });
+    expect(replace).toHaveBeenLastCalledWith("/create?source=topic&mode=manual&count=one&style=auto&step=2&length=medium", { scroll: false });
 
-    search = new URLSearchParams("source=reference");
+    search = new URLSearchParams("source=reference&mode=auto&count=one&style=stickman");
     rerender(<CreateWizard />);
-    expect(screen.getByRole("radio", { name: /Tự động 1 bấm/ })).toBeDisabled();
-    expect(screen.getByRole("radio", { name: /Hàng loạt/ })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: /Tự động 1 bấm/ })).toBeEnabled();
+    expect(screen.getByRole("radio", { name: /Hàng loạt/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Tiếp tục/ })).toBeDisabled(); // chưa chọn mẫu
+    await userEvent.click(await screen.findByRole("radio", { name: /Mẫu nghề hầu vua/ }));
+    expect(replace).toHaveBeenLastCalledWith("/create?source=reference&mode=auto&count=one&style=stickman&ref=4&rewrite=close&length=medium", { scroll: false });
   });
 
   it("bước 2: hiện lựa chọn đã chọn và nút Sửa quay về bước 1", async () => {

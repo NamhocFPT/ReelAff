@@ -10,10 +10,10 @@ import { LoadError } from "@/components/ui/PageState";
 import { useToast } from "@/components/ui/Toast";
 import { vnSlotLabel } from "@/features/queue/time";
 import { api } from "@/lib/api";
-import type { AutoBatch, Preset } from "@/lib/types";
+import type { AutoBatch, Preset, Rewrite } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
-import { ACTIVE, hasPhoto, STATUS_LABEL } from "./AutoView";
+import { ACTIVE, hasPhoto, STATUS_LABEL, type CastInit } from "./AutoView";
 import { LengthSelect } from "./LengthSelect";
 import { StockModeSelect } from "./StockModeSelect";
 import type { ContentLength, StockMode } from "@/lib/types";
@@ -26,19 +26,25 @@ export function parseTopics(text: string): string[] {
   return [...new Set(text.split("\n").map((t) => t.trim()).filter(Boolean))];
 }
 
-function BatchForm({ onStarted, preset = "" }: { onStarted: (b: AutoBatch) => void; preset?: Preset }) {
+export interface BatchRefs {
+  items: { id: number; title: string }[];
+  rewrite: Rewrite;
+}
+
+function BatchForm({ onStarted, preset = "", cast, refs }: { onStarted: (b: AutoBatch) => void; preset?: Preset; cast?: CastInit; refs?: BatchRefs }) {
   const toast = useToast();
   const products = useApi(api.products);
   const series = useApi(api.series);
   const [picked, setPicked] = useState<number[]>([]);
   const [topicText, setTopicText] = useState("");
-  const [seriesId, setSeriesId] = useState<number | null>(null);
+  const [seriesId, setSeriesId] = useState<number | null>(cast?.series_id ?? null);
   const [stockMode, setStockMode] = useState<StockMode | null>(null);
-  const [length, setLength] = useState<ContentLength>("medium");
+  const [length, setLength] = useState<ContentLength>(cast?.length ?? "medium");
+  const [refIds, setRefIds] = useState<number[]>(() => (refs?.items ?? []).map((r) => r.id));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const topics = parseTopics(topicText);
-  const total = picked.length + topics.length;
+  const total = picked.length + topics.length + refIds.length;
   const withPhoto = useMemo(() => (products.data ?? []).filter(hasPhoto), [products.data]);
   const without = (products.data ?? []).length - withPhoto.length;
 
@@ -50,10 +56,20 @@ function BatchForm({ onStarted, preset = "" }: { onStarted: (b: AutoBatch) => vo
     setBusy(true);
     setError(null);
     try {
-      const b = await api.startBatch({ product_ids: picked, topics, series_id: seriesId, stock_mode: stockMode, length, ...(preset ? { preset } : {}) });
+      const b = await api.startBatch({
+        product_ids: picked,
+        topics,
+        series_id: seriesId,
+        host_id: seriesId ? null : (cast?.host_id ?? null),
+        stock_mode: stockMode,
+        length,
+        ...(refIds.length ? { reference_ids: refIds, rewrite: refs?.rewrite ?? "close" } : {}),
+        ...(preset ? { preset } : {}),
+      });
       onStarted(b);
       setPicked([]);
       setTopicText("");
+      setRefIds([]);
       toast({
         kind: "success",
         title: `Đã xếp ${b.total} video vào hàng tạo`,
@@ -69,6 +85,21 @@ function BatchForm({ onStarted, preset = "" }: { onStarted: (b: AutoBatch) => vo
   return (
     <Card title="Tạo hàng loạt" subtitle={`Chọn tối đa ${MAX_BATCH} sản phẩm và/hoặc chủ đề. Máy tạo lần lượt từng video, xong video nào chờ duyệt video đó.`}>
       <form onSubmit={submit} className="space-y-5" noValidate>
+        {refs && refs.items.length > 0 && (
+          <fieldset className="space-y-2">
+            <legend className="text-sm text-muted">Video mẫu (xoay mới từng mẫu thành một video)</legend>
+            <ul className="space-y-1">
+              {refs.items.map((r) => (
+                <li key={r.id}>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" className="size-4 accent-[var(--color-primary)]" checked={refIds.includes(r.id)} onChange={() => setRefIds((x) => (x.includes(r.id) ? x.filter((y) => y !== r.id) : [...x, r.id]))} />
+                    <span className="min-w-0 truncate">{r.title}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </fieldset>
+        )}
         <fieldset className="space-y-2">
           <legend className="flex w-full items-center justify-between text-sm text-muted">
             <span>Sản phẩm có ảnh thật</span>
@@ -250,7 +281,7 @@ function BatchCard({ batch, onChange }: { batch: AutoBatch; onChange: (b: AutoBa
   );
 }
 
-export function BatchView({ preset = "" }: { preset?: Preset } = {}) {
+export function BatchView({ preset = "", cast, refs }: { preset?: Preset; cast?: CastInit; refs?: BatchRefs } = {}) {
   const { data, error, reload, setData } = useApi(api.autoBatches);
   const anyActive = (data ?? []).some((b) => b.active > 0);
   useEffect(() => {
@@ -262,7 +293,7 @@ export function BatchView({ preset = "" }: { preset?: Preset } = {}) {
 
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-      <BatchForm onStarted={upsert} preset={preset} />
+      <BatchForm onStarted={upsert} preset={preset} cast={cast} refs={refs} />
       <Card title="Các lô" subtitle="Tự cập nhật. Duyệt là bước của bạn — không có video nào tự đăng khi chưa duyệt.">
         {error && !data ? (
           <LoadError error={error} onRetry={reload} />

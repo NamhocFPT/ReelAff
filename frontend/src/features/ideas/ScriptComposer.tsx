@@ -10,6 +10,7 @@ import type { ScriptsResult } from "@/lib/types";
 
 import { AiSourceBanner } from "./AiSourceBanner";
 import { findSlots, removeSlots } from "./slots";
+import { presetFor } from "@/features/create/flow";
 
 const field = "w-full rounded-2xl bg-surface-2 px-4 py-3 text-sm outline-none focus:ring-1 focus:ring-primary/60";
 
@@ -37,7 +38,10 @@ export function ScriptComposer({
     setBusy(true);
     setError(null);
     try {
+      // giữ phong cách / người dẫn / chuỗi của phiếu sản xuất đang soạn
+      const brief = await api.getBrief().catch(() => null);
       const sb = await api.createVideo({
+        ...(brief ? { preset: presetFor({ style: brief.style }), host_id: brief.series ? null : brief.host, series_id: brief.series } : {}),
         product_id: productId,
         script,
         idea_id: ideaId,

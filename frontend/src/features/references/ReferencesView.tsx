@@ -11,7 +11,8 @@ import { LoadError, PageSkeleton } from "@/components/ui/PageState";
 import { DRAFT_KEY } from "@/features/freeform/FreeVideoForm";
 import { api } from "@/lib/api";
 import { useBgTask } from "@/lib/useBgTask";
-import type { Reference, ReferenceApply, RemixStyle } from "@/lib/types";
+import { createFromRef, presetFor } from "@/features/create/flow";
+import type { Preset, Reference, ReferenceApply, RemixStyle } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
 const field = "w-full rounded-xl bg-surface-2 px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-primary/60";
@@ -40,7 +41,7 @@ export const SOURCE_LABEL: Record<Reference["source_kind"], string> = {
 const PROVIDER_LABEL = { gemini: "Gemini phân tích", claude: "Claude phân tích", rules: "Phân tích bằng luật" };
 
 /** Thêm video mẫu: link / file / lời thoại / video của mình. */
-function AddReference({ onAdded }: { onAdded: (r: Reference) => void }) {
+export function AddReference({ onAdded }: { onAdded: (r: Reference) => void }) {
   const [tab, setTab] = useState<Tab>("link");
   const [url, setUrl] = useState("");
   const [transcript, setTranscript] = useState("");
@@ -234,7 +235,7 @@ function List({ title, items, tone }: { title: string; items: string[]; tone: st
 }
 
 /** Kết quả phân tích: mở đầu, nhịp, nhịp độ, kỹ thuật, vì sao hiệu quả, điểm yếu. */
-function AnalysisPanel({ r }: { r: Reference }) {
+export function AnalysisPanel({ r }: { r: Reference }) {
   const a = r.analysis;
   const total = a.beats.reduce((s, b) => s + (b.seconds ?? 0), 0);
   const p = r.pacing;
@@ -309,14 +310,32 @@ function AnalysisPanel({ r }: { r: Reference }) {
   );
 }
 
+/** Lựa chọn của phiếu sản xuất mà video tạo ra phải giữ (phong cách, người dẫn, chuỗi). */
+export interface Cast {
+  preset: Preset;
+  host_id: number | null;
+  series_id: number | null;
+  rewrite?: RemixStyle;
+  product?: number;
+}
+
+/** Ngoài luồng Tạo video (trang Video mẫu): đọc phiếu đã lưu để không rơi lựa chọn. */
+function useSavedCast(cast?: Cast): Cast {
+  const saved = useApi(api.getBrief);
+  if (cast) return cast;
+  const b = saved.data;
+  return { preset: presetFor({ style: b?.style ?? "auto" }), host_id: b?.series ? null : (b?.host ?? null), series_id: b?.series ?? null };
+}
+
 /** Viết nội dung mới: áp dụng cấu trúc cho sản phẩm / chủ đề, hoặc xoay mới chủ đề gốc. */
-function ApplyPanel({ r, initialMode = "structure" }: { r: Reference; initialMode?: "structure" | "remix" }) {
+export function ApplyPanel({ r, initialMode = "structure", cast: given }: { r: Reference; initialMode?: "structure" | "remix"; cast?: Cast }) {
   const products = useApi(api.products);
   const router = useRouter();
-  const [mode, setMode] = useState<"structure" | "remix">(initialMode);
-  const [productId, setProductId] = useState("");
+  const cast = useSavedCast(given);
+  const [mode, setMode] = useState<"structure" | "remix">(given?.product ? "structure" : initialMode);
+  const [productId, setProductId] = useState(given?.product ? String(given.product) : "");
   const [topic, setTopic] = useState("");
-  const [style, setStyle] = useState<RemixStyle>("close");
+  const [style, setStyle] = useState<RemixStyle>(given?.rewrite ?? "close");
   const [pick, setPick] = useState<number[]>([]);
   const [busy, setBusy] = useState<"write" | "create" | "footage" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -350,7 +369,21 @@ function ApplyPanel({ r, initialMode = "structure" }: { r: Reference; initialMod
     } catch {
       /* bỏ qua */
     }
-    router.push("/create?source=topic&mode=manual&count=one&step=2");
+    router.push("/create?source=topic&mode=manual&count=one&step=2"); // phong cách / người dẫn lấy từ phiếu
+  }
+
+  async function createNow() {
+    if (!out) return;
+    setBusy("create");
+    setError(null);
+    try {
+      const caption = [out.caption, out.hashtags.map((h) => `#${h}`).join(" ")].filter(Boolean).join("\n\n");
+      const sb = await api.createVideo({ product_id: null, topic: out.topic, script: out.script, caption, preset: cast.preset, host_id: cast.host_id, series_id: cast.series_id });
+      router.push(`/videos/${sb.video.id}`);
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(null);
+    }
   }
 
   async function fromFootage() {
@@ -371,7 +404,7 @@ function ApplyPanel({ r, initialMode = "structure" }: { r: Reference; initialMod
     setBusy("create");
     setError(null);
     try {
-      const sb = await api.createVideo({ product_id: out.product_id, topic: out.topic, script: out.script, caption: out.caption });
+      const sb = await api.createVideo({ product_id: out.product_id, topic: out.topic, script: out.script, caption: out.caption, preset: cast.preset, host_id: cast.host_id, series_id: cast.series_id });
       router.push(`/videos/${sb.video.id}`);
     } catch (e) {
       setError((e as Error).message);
@@ -498,9 +531,14 @@ function ApplyPanel({ r, initialMode = "structure" }: { r: Reference; initialMod
                   <Wand2 size={16} /> {busyNow === "create" ? "Đang chia cảnh..." : "Tạo video với sản phẩm này"}
                 </button>
               ) : (
-                <button type="button" onClick={useInFree} className={primary}>
-                  <Wand2 size={16} /> Dùng trong Video tự do
-                </button>
+                <>
+                  <button type="button" onClick={() => void createNow()} disabled={busyNow !== null} className={primary}>
+                    <Wand2 size={16} /> {busyNow === "create" ? "Đang chia cảnh..." : "Tạo video từ bản này"}
+                  </button>
+                  <button type="button" onClick={useInFree} className="rounded-full border border-border px-4 py-2 text-sm font-semibold hover:bg-surface">
+                    Sửa thêm rồi mới tạo
+                  </button>
+                </>
               )}
               {r.own_footage && (
                 <button type="button" onClick={() => void fromFootage()} disabled={busyNow !== null} className="rounded-full border border-primary px-4 py-2 text-sm font-semibold text-primary hover:bg-primary/8">
@@ -586,6 +624,9 @@ export function ReferencesView({ initialId = null, initialMode = "structure" }: 
             <div data-arrival-target={selected.id === initialId ? "" : undefined}>
             <Card title={selected.title}>
               <AnalysisPanel r={selected} />
+              <Link href={createFromRef(selected.id)} className={`${primary} mt-4`}>
+                <Wand2 size={16} /> Làm video từ mẫu này
+              </Link>
             </Card>
             </div>
             <ApplyPanel key={selected.id} r={selected} initialMode={selected.id === initialId ? initialMode : "structure"} />

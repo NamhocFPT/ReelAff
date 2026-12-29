@@ -19,6 +19,7 @@ import { api } from "@/lib/api";
 import { useBgTask } from "@/lib/useBgTask";
 import type { AiSettings, Aspect, Idea, IdeasResult, ScriptsResult, SettingId, Preset } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
+import type { CastInit } from "@/features/auto/AutoView";
 
 const field = "w-full rounded-xl bg-surface-2 px-3 py-2 text-sm outline-none focus:ring-1 focus:ring-primary/60";
 const chip = "rounded-full px-3 py-1 text-xs";
@@ -44,7 +45,7 @@ function goTo(id: string) {
  * Video nội dung tự do (không cần sản phẩm): chủ đề → ý tưởng → 2 kịch bản → chia cảnh.
  * Không có link tiếp thị nên video không có dòng công khai và không mời xem link ở bình luận.
  */
-export function FreeVideoForm({ embedded = false, preset = "" }: { embedded?: boolean; preset?: Preset } = {}) {
+export function FreeVideoForm({ embedded = false, preset = "", cast }: { embedded?: boolean; preset?: Preset; cast?: CastInit } = {}) {
   const options = useApi(api.freeformOptions);
   const voices = useApi(api.voices);
   const router = useRouter();
@@ -168,6 +169,8 @@ export function FreeVideoForm({ embedded = false, preset = "" }: { embedded?: bo
     const sb = await guard("create", () =>
       api.createVideo({
         ...(preset ? { preset } : {}),
+        ...(cast?.host_id ? { host_id: cast.host_id } : {}),
+        ...(cast?.series_id ? { series_id: cast.series_id } : {}),
         product_id: null,
         topic: titleText,
         title: titleText || undefined,

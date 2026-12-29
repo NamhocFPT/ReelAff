@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from "react";
 
 import { ArrivalFocus } from "@/components/layout/ArrivalFocus";
 
+import { HubTabs } from "@/components/layout/HubTabs";
 import { Shortcuts } from "@/components/layout/Shortcuts";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Topbar } from "@/components/layout/Topbar";
@@ -19,7 +20,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             <Sidebar />
             <div className="flex min-w-0 flex-1 flex-col">
               <Topbar />
-              <main className="mx-auto w-full min-w-0 max-w-[1440px] px-4 pb-10 md:px-8">{children}</main>
+              <main className="mx-auto w-full min-w-0 max-w-[1440px] px-4 pb-10 md:px-8">
+                <HubTabs />
+                {children}
+              </main>
             </div>
           </div>
           <Shortcuts />

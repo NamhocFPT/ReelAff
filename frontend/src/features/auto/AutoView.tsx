@@ -11,7 +11,7 @@ import { useToast } from "@/components/ui/Toast";
 import { AiSourceBanner } from "@/features/ideas/AiSourceBanner";
 import { api } from "@/lib/api";
 import { useBgTask } from "@/lib/useBgTask";
-import type { AutoInput, AutoRun, AutoStage, Product, ScriptsResult, Preset } from "@/lib/types";
+import type { AutoInput, AutoRun, AutoStage, ContentLength, Product, Rewrite, ScriptsResult, Preset } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
 import { LengthSelect } from "./LengthSelect";
@@ -149,14 +149,28 @@ export function RunProgress({ run, onChange }: { run: AutoRun; onChange: (r: Aut
   );
 }
 
-function StartForm({ productId, onStarted, fixedMode, preset = "" }: { productId?: number; onStarted: (r: AutoRun) => void; fixedMode?: "product" | "topic"; preset?: Preset }) {
+/** Người dẫn / chuỗi / độ dài lấy từ phiếu sản xuất (bước 1 của Tạo video). */
+export interface CastInit {
+  host_id?: number | null;
+  series_id?: number | null;
+  length?: ContentLength;
+}
+/** Video mẫu đã chọn ở bước 1 */
+export interface RefInit {
+  id: number;
+  title: string;
+  rewrite: Rewrite;
+}
+const REWRITE_LABEL: Record<Rewrite, string> = { close: "Bám sát", balanced: "Cân bằng", creative: "Sáng tạo" };
+
+function StartForm({ productId, onStarted, fixedMode, preset = "", cast, reference }: { productId?: number; onStarted: (r: AutoRun) => void; fixedMode?: "product" | "topic"; preset?: Preset; cast?: CastInit; reference?: RefInit }) {
   const toast = useToast();
   const products = useApi(api.products);
   const lib = useApi(api.characters);
   const series = useApi(api.series);
   const ai = useApi(api.aiSettings);
   const [mode, setMode] = useState<"product" | "topic">(fixedMode ?? "product");
-  const [form, setForm] = useState<AutoInput>({ product_id: productId ?? null, topic: "", series_id: null, host_id: null, guest_id: null, pillar: "", stock_mode: "auto", length: "medium" });
+  const [form, setForm] = useState<AutoInput>({ product_id: productId ?? null, topic: "", series_id: cast?.series_id ?? null, host_id: cast?.host_id ?? null, guest_id: null, pillar: "", stock_mode: "auto", length: cast?.length ?? "medium" });
   const [preview, setPreview] = useState<ScriptsResult | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -179,7 +193,7 @@ function StartForm({ productId, onStarted, fixedMode, preset = "" }: { productId
 
   const chosen = products.data?.find((p) => p.id === form.product_id);
   const noPhoto = mode === "product" && chosen && !hasPhoto(chosen);
-  const ready = mode === "product" ? !!chosen && !noPhoto : !!form.topic?.trim();
+  const ready = reference ? true : mode === "product" ? !!chosen && !noPhoto : !!form.topic?.trim();
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -187,7 +201,9 @@ function StartForm({ productId, onStarted, fixedMode, preset = "" }: { productId
     setBusy(true);
     setError(null);
     try {
-      const body: AutoInput = { ...form, product_id: mode === "product" ? form.product_id : null, topic: mode === "topic" ? form.topic : "", ...(preset ? { preset } : {}) };
+      const body: AutoInput = reference
+        ? { ...form, product_id: productId ?? null, topic: "", reference_id: reference.id, rewrite: reference.rewrite, ...(preset ? { preset } : {}) }
+        : { ...form, product_id: mode === "product" ? form.product_id : null, topic: mode === "topic" ? form.topic : "", ...(preset ? { preset } : {}) };
       onStarted(await api.startAuto(body));
       toast({ kind: "success", title: "Đã bắt đầu tự động tạo video" });
     } catch (err) {
@@ -201,7 +217,12 @@ function StartForm({ productId, onStarted, fixedMode, preset = "" }: { productId
   return (
     <Card title="Bắt đầu" subtitle="Một lần bấm: ý tưởng → kịch bản → cảnh → giọng → phụ đề → dựng video. Dừng ở bước chờ duyệt.">
       <form onSubmit={submit} className="space-y-4" noValidate>
-        {!fixedMode && (
+        {reference && (
+          <p className="rounded-2xl bg-primary/10 px-4 py-3 text-sm">
+            Từ video mẫu <b>“{reference.title}”</b> · {productId ? "áp cấu trúc cho sản phẩm đã chọn" : `Xoay mới (${REWRITE_LABEL[reference.rewrite]})`}. Lời luôn viết mới, giữ đúng ý chính; video dừng ở Chờ duyệt.
+          </p>
+        )}
+        {!fixedMode && !reference && (
         <div role="radiogroup" aria-label="Tạo từ" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {(["product", "topic"] as const).map((m) => (
             <button
@@ -220,7 +241,7 @@ function StartForm({ productId, onStarted, fixedMode, preset = "" }: { productId
         </div>
         )}
 
-        {mode === "product" ? (
+        {reference ? null : mode === "product" ? (
           products.error && !products.data ? (
             <LoadError error={products.error} onRetry={products.reload} />
           ) : !products.data ? (
@@ -377,7 +398,7 @@ function StartForm({ productId, onStarted, fixedMode, preset = "" }: { productId
   );
 }
 
-export function AutoView({ productId, runId, mode, preset = "" }: { productId?: number; runId?: number; mode?: "product" | "topic"; preset?: Preset }) {
+export function AutoView({ productId, runId, mode, preset = "", cast, reference }: { productId?: number; runId?: number; mode?: "product" | "topic"; preset?: Preset; cast?: CastInit; reference?: RefInit }) {
   const { data, error, reload, setData } = useApi(api.autoRuns);
   const [selected, setSelected] = useState<number | undefined>(runId);
   const anyActive = (data ?? []).some((r) => ACTIVE.has(r.status));
@@ -397,6 +418,8 @@ export function AutoView({ productId, runId, mode, preset = "" }: { productId?: 
         productId={productId}
         fixedMode={mode}
         preset={preset}
+        cast={cast}
+        reference={reference}
         onStarted={(r) => {
           upsert(r);
           setSelected(r.id);

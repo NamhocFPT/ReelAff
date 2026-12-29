@@ -1,8 +1,9 @@
 "use client";
 
-import { ArrowRight, BookOpenCheck, Check, FileClock, Layers, Lock, Pencil, ShoppingBag, Sparkles, Wand2, type LucideIcon, Palette, PenLine } from "lucide-react";
+import { ArrowRight, BookOpenCheck, Check, FileClock, Layers, Lock, Pencil, Repeat2, ShoppingBag, Sparkles, UserRound, Wand2, type LucideIcon, Palette, PenLine } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/Feedback";
@@ -11,12 +12,19 @@ import { AutoView } from "@/features/auto/AutoView";
 import { BatchView } from "@/features/auto/BatchView";
 import { FreeVideoForm } from "@/features/freeform/FreeVideoForm";
 import { unfinished } from "@/features/home/QuickStart";
-import { ReferencesView } from "@/features/references/ReferencesView";
+import { AnalysisPanel, ApplyPanel } from "@/features/references/ReferencesView";
+import { ResearchView } from "@/features/research/ResearchView";
+import { TrendsView } from "@/features/trends/TrendsView";
 import { CreateVideoForm } from "@/features/storyboard/CreateVideoForm";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 
-import { bodyFor, flowQuery, parseFlow, SOURCE_INFO, WIZARD_STEPS, type Count, type Flow, type Mode, type Source, presetFor } from "./flow";
+import type { Brief, ContentLength } from "@/lib/types";
+
+import { briefOf, bodyFor, castOf, flowQuery, parseFlow, SOURCE_INFO, WIZARD_STEPS, type Count, type Flow, type Mode, type Source, presetFor } from "./flow";
+import { CastDrawer, castLabel, Drawer, REWRITE_INFO, SamplePanel } from "./Pickers";
+
+const LENGTH_LABEL: Record<ContentLength, string> = { short: "Ngắn ~20s", medium: "Vừa ~40s", long: "Dài ~60s" };
 
 const SOURCE_ICON: Record<Source, LucideIcon> = { product: ShoppingBag, topic: Sparkles, reference: BookOpenCheck, draft: FileClock };
 
@@ -78,8 +86,47 @@ function Choice({ on, onClick, icon: Icon, title, text, disabled }: { on: boolea
   );
 }
 
+/** Khép vòng: video đã đăng có kết quả -> "làm thêm kiểu này" */
+function MoreLikeThis({ set }: { set: (p: Partial<Flow>) => void }) {
+  const { data } = useApi(api.briefSuggestions);
+  if (!data?.length) return null;
+  return (
+    <div>
+      <p className="mb-2 text-sm font-semibold">Làm thêm kiểu này</p>
+      <ul className="grid gap-2 md:grid-cols-2">
+        {data.map((s) => (
+          <li key={s.video_id} className="min-w-0">
+            <button
+              type="button"
+              onClick={() => set({ source: s.brief.source, product: s.brief.product ?? undefined, style: s.brief.style, host: s.brief.host ?? undefined, series: s.brief.series ?? undefined })}
+              className="flex w-full min-w-0 items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-left text-sm hover:border-primary/40"
+            >
+              <Repeat2 size={15} className="shrink-0 text-primary" aria-hidden />
+              <span className="min-w-0">
+                <span className="block truncate font-semibold">{s.title}</span>
+                <span className="block truncate text-xs text-muted">{s.why}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function SourceStep({ flow, set }: { flow: Flow; set: (p: Partial<Flow>) => void }) {
-  const single = flow.source === "reference" || flow.source === "draft";
+  const single = flow.source === "draft";
+  const [castOpen, setCastOpen] = useState(false);
+  const [find, setFind] = useState<"trends" | "research" | null>(null);
+  const lib = useApi(api.characters);
+  const series = useApi(api.series);
+  const lastRef = useRef(flow.ref);
+  useEffect(() => {
+    // chọn được mẫu từ Xu hướng / Nghiên cứu -> đóng ngăn tìm mẫu
+    if (flow.ref !== lastRef.current) setFind(null);
+    lastRef.current = flow.ref;
+  }, [flow.ref]);
+  const needRef = flow.source === "reference" && !flow.ref && !flow.refs.length;
   return (
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <Card title="1. Nguồn nội dung" subtitle="Chọn video làm từ đâu và muốn tự làm từng bước hay để máy làm hết.">
@@ -89,6 +136,8 @@ function SourceStep({ flow, set }: { flow: Flow; set: (p: Partial<Flow>) => void
               <Choice key={s} on={flow.source === s} onClick={() => set({ source: s })} icon={SOURCE_ICON[s]} title={SOURCE_INFO[s].title} text={SOURCE_INFO[s].text} />
             ))}
           </div>
+          {flow.source === "reference" && <SamplePanel flow={flow} set={set} onFind={() => setFind("trends")} />}
+          <MoreLikeThis set={set} />
           <div>
             <p className="mb-2 text-sm font-semibold">Cách làm</p>
             <div role="radiogroup" aria-label="Cách làm" className="grid gap-3 md:grid-cols-2">
@@ -99,7 +148,7 @@ function SourceStep({ flow, set }: { flow: Flow; set: (p: Partial<Flow>) => void
                 disabled={single}
                 icon={Wand2}
                 title="Tự động 1 bấm"
-                text={single ? "Không áp dụng cho nguồn này." : "Máy làm từ ý tưởng đến video, dừng ở Chờ duyệt."}
+                text={single ? "Bản nháp mở lại đúng chỗ đang dừng." : "Máy làm từ ý tưởng (hoặc video mẫu) đến video, dừng ở Chờ duyệt."}
               />
             </div>
           </div>
@@ -113,7 +162,7 @@ function SourceStep({ flow, set }: { flow: Flow; set: (p: Partial<Flow>) => void
                 disabled={single}
                 icon={Layers}
                 title="Hàng loạt"
-                text={single ? "Không áp dụng cho nguồn này." : "Nhiều sản phẩm / chủ đề, tạo lần lượt, duyệt cả lô."}
+                text={single ? "Bản nháp mở lại từng video." : "Nhiều sản phẩm / chủ đề / video mẫu, tạo lần lượt, duyệt cả lô."}
               />
             </div>
           </div>
@@ -139,10 +188,36 @@ function SourceStep({ flow, set }: { flow: Flow; set: (p: Partial<Flow>) => void
               />
             </div>
           </div>
-          <div className="flex justify-end border-t border-border pt-4">
+          <div className="grid gap-4 md:grid-cols-2">
+            <div>
+              <p className="mb-2 text-sm font-semibold">Người dẫn & chuỗi</p>
+              <button
+                type="button"
+                disabled={single}
+                onClick={() => setCastOpen(true)}
+                className="flex h-11 w-full min-w-0 items-center gap-2 rounded-2xl border border-border bg-surface-2/50 px-4 text-left text-sm hover:border-primary/40 disabled:opacity-45"
+              >
+                <UserRound size={16} className="shrink-0 text-primary" />
+                <span className="min-w-0 flex-1 truncate font-medium">{castLabel(flow, lib.data?.characters ?? [], series.data ?? [])}</span>
+                <span className="shrink-0 text-xs text-primary">Đổi</span>
+              </button>
+            </div>
+            <div>
+              <p className="mb-2 text-sm font-semibold">Độ dài</p>
+              <div role="radiogroup" aria-label="Độ dài" className="grid grid-cols-3 gap-2">
+                {(Object.keys(LENGTH_LABEL) as ContentLength[]).map((l) => (
+                  <button key={l} type="button" role="radio" aria-checked={flow.length === l} disabled={single} onClick={() => set({ length: l })} className={`h-11 truncate rounded-2xl border px-2 text-sm disabled:opacity-45 ${flow.length === l ? "border-primary bg-primary/10 font-semibold" : "border-border bg-surface-2/50"}`}>
+                    {LENGTH_LABEL[l]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
+            {needRef && <p className="text-sm text-amber">Chọn ít nhất một video mẫu ở trên.</p>}
             <button
               type="button"
-              disabled={!flow.source}
+              disabled={!flow.source || needRef}
               onClick={() => set({ step: 2 })}
               className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full bg-primary px-6 text-sm font-semibold text-on-accent shadow-sm shadow-primary/30 hover:brightness-110 disabled:opacity-50"
             >
@@ -152,16 +227,33 @@ function SourceStep({ flow, set }: { flow: Flow; set: (p: Partial<Flow>) => void
         </div>
       </Card>
       <Summary flow={flow} />
+      <CastDrawer open={castOpen} onClose={() => setCastOpen(false)} flow={flow} set={set} />
+      <Drawer open={find !== null} title="Tìm video mẫu" onClose={() => setFind(null)}>
+        <div role="tablist" aria-label="Tìm mẫu ở" className="mb-4 flex gap-2">
+          {(["trends", "research"] as const).map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={find === k} onClick={() => setFind(k)} className={`h-9 rounded-full px-4 text-sm ${find === k ? "bg-primary font-semibold text-on-accent" : "bg-surface-2"}`}>
+              {k === "trends" ? "Xu hướng" : "Nghiên cứu"}
+            </button>
+          ))}
+        </div>
+        <p className="mb-4 text-xs text-muted">Bấm “Phân tích” rồi “Làm video từ mẫu”: mẫu được chọn ngay trong phiếu, giữ phong cách và người dẫn bạn đã chọn.</p>
+        {find === "trends" && <TrendsView />}
+        {find === "research" && <ResearchView />}
+      </Drawer>
     </div>
   );
 }
 
 function summaryLines(flow: Flow): [string, string][] {
+  const refN = flow.refs.length || (flow.ref ? 1 : 0);
   return [
     ["Nguồn", flow.source ? SOURCE_INFO[flow.source].title : "Chưa chọn"],
+    ...(flow.source === "reference" ? ([["Video mẫu", refN ? `${refN} mẫu · ${REWRITE_INFO[flow.rewrite].title}` : "Chưa chọn"]] as [string, string][]) : []),
     ["Cách làm", flow.mode === "auto" ? "Tự động 1 bấm" : "Tự làm từng bước"],
     ["Số lượng", flow.count === "batch" ? "Hàng loạt" : "1 video"],
     ["Phong cách", flow.style === "stickman" ? "Người que kể chuyện" : flow.style === "auto" ? "Tự chọn theo nội dung" : "Mặc định"],
+    ["Người dẫn", flow.series ? "Theo chuỗi" : flow.host ? "Đã chọn" : "Tự chọn"],
+    ["Độ dài", LENGTH_LABEL[flow.length]],
   ];
 }
 
@@ -177,7 +269,7 @@ function Summary({ flow }: { flow: Flow }) {
         ))}
       </dl>
       <p className="mt-4 border-t border-border pt-3 text-xs text-muted">
-        Chuỗi, nhân vật, độ dài, khung hình và cảnh nền chọn ở bước 2 ngay cạnh nội dung. Video không tự đăng: luôn dừng ở Duyệt.
+        Mọi lựa chọn được lưu thành phiếu sản xuất trên máy chủ: đi sang Xu hướng, Video mẫu hay Sản phẩm rồi quay lại vẫn còn. Video không tự đăng: luôn dừng ở Duyệt.
       </p>
     </Card>
   );
@@ -227,13 +319,50 @@ function DraftList() {
   );
 }
 
+/** Bước 2 khi làm từng bước từ một video mẫu: xem phân tích + viết lại, giữ phong cách / người dẫn. */
+function ReferenceStep({ flow }: { flow: Flow }) {
+  const { data: r, error } = useApi(() => (flow.ref ? api.reference(flow.ref) : Promise.resolve(null)), [flow.ref]);
+  if (!flow.ref) return <Card><EmptyState icon={BookOpenCheck} title="Chưa chọn video mẫu" description="Bấm “Sửa lựa chọn” để chọn một mẫu." /></Card>;
+  if (error) return <Card><p className="text-sm text-danger">{error.message}</p></Card>;
+  if (!r) return <Card><p className="text-sm text-muted">Đang tải mẫu…</p></Card>;
+  const cast = castOf(flow);
+  return (
+    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <ApplyPanel r={r} initialMode="remix" cast={{ preset: presetFor(flow), host_id: cast.host_id, series_id: cast.series_id, rewrite: flow.rewrite, product: flow.product }} />
+      <Card title={r.title}>
+        <AnalysisPanel r={r} />
+      </Card>
+    </div>
+  );
+}
+
 export function CreateWizard() {
   const params = useSearchParams();
   const router = useRouter();
-  const flow = parseFlow((k) => params.get(k));
+  const saved = useApi(api.getBrief);
+  const refList = useApi(api.references);
+  const bare = params.toString() === "";
+  const flow = parseFlow((k) => params.get(k), saved.data);
+  const lastSaved = useRef<string>("");
+  // Vào /create không kèm gì: mở lại phiếu đang soạn
+  useEffect(() => {
+    if (bare && saved.data?.source) router.replace(flowQuery({ ...parseFlow(() => null, saved.data), source: saved.data.source }), { scroll: false });
+  }, [bare, saved.data, router]);
+  // Lưu phiếu lên máy chủ mỗi khi đổi lựa chọn (sau khi đã đọc phiếu cũ)
+  const brief: Brief = briefOf(flow);
+  const key = JSON.stringify(brief);
+  useEffect(() => {
+    if (!saved.data || (bare && saved.data.source) || key === lastSaved.current) return;
+    lastSaved.current = key;
+    const t = window.setTimeout(() => void api.saveBrief(JSON.parse(key) as Brief).catch(() => undefined), 300);
+    return () => window.clearTimeout(t);
+  }, [key, saved.data, bare]);
+
   const set = (p: Partial<Flow>) => {
     const next: Flow = { ...flow, ...p };
-    if (p.source === "reference" || p.source === "draft") Object.assign(next, { mode: "manual" as Mode, count: "one" as Count });
+    if (p.source === "draft") Object.assign(next, { mode: "manual" as Mode, count: "one" as Count });
+    if (p.count === "batch") next.mode = "auto";
+    if (p.source && p.source !== "reference") Object.assign(next, { ref: undefined, refs: [] });
     router.replace(flowQuery(next), { scroll: false });
   };
 
@@ -246,16 +375,30 @@ export function CreateWizard() {
     );
   }
   const body = bodyFor(flow);
+  const cast = castOf(flow);
+  const refTitle = (id: number) => refList.data?.find((r) => r.id === id)?.title ?? `Mẫu #${id}`;
+  const refItems = (f: Flow) => (f.refs.length ? f.refs : f.ref ? [f.ref] : []).map((id) => ({ id, title: refTitle(id) }));
   return (
     <>
       <WizardSteps current={2} />
       <SummaryBar flow={flow} onEdit={() => set({ step: 1, run: undefined })} />
-      {body === "batch" && <BatchView preset={presetFor(flow)} />}
-      {body === "auto" && <AutoView key={flow.source} productId={flow.product} runId={flow.run} mode={flow.source === "topic" ? "topic" : "product"} preset={presetFor(flow)} />}
-      {body === "product" && <CreateVideoForm productId={flow.product} embedded preset={presetFor(flow)} />}
-      {body === "topic" && <FreeVideoForm embedded preset={presetFor(flow)} />}
-      {body === "reference" && <ReferencesView />}
+      {body === "batch" && <BatchView key={refList.data ? "r" : "n"} preset={presetFor(flow)} cast={cast} refs={flow.source === "reference" ? { items: refItems(flow), rewrite: flow.rewrite } : undefined} />}
+      {body === "auto" && (
+        <AutoView
+          key={`${flow.source}-${flow.ref ?? ""}-${refList.data ? "r" : "n"}`}
+          productId={flow.product}
+          runId={flow.run}
+          mode={flow.source === "topic" ? "topic" : "product"}
+          preset={presetFor(flow)}
+          cast={cast}
+          reference={flow.source === "reference" && flow.ref ? { id: flow.ref, title: refTitle(flow.ref), rewrite: flow.rewrite } : undefined}
+        />
+      )}
+      {body === "product" && <CreateVideoForm productId={flow.product} embedded preset={presetFor(flow)} cast={cast} />}
+      {body === "topic" && <FreeVideoForm embedded preset={presetFor(flow)} cast={cast} />}
+      {body === "reference" && <ReferenceStep flow={flow} />}
       {body === "draft" && <DraftList />}
     </>
   );
 }
+

@@ -10,6 +10,7 @@ import { LoadError, PageSkeleton } from "@/components/ui/PageState";
 import { api, ApiError } from "@/lib/api";
 import type { TrendQuery, TrendResult, TrendVideo } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
+import { createFromRef } from "@/features/create/flow";
 
 const num = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(".", ",")} tr` : n >= 1e3 ? `${Math.round(n / 1e3)} N` : String(Math.round(n)));
 const ago = (iso: string) => {
@@ -146,7 +147,7 @@ export function TrendsView() {
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         <div className="rounded-2xl border border-border bg-surface-2/50 p-4 text-sm">
-          Bấm <b>Phân tích</b>: Gemini xem video và lưu cấu trúc vào <Link href="/references" className="underline">Video mẫu</Link>. Từ đó <b>Xoay mới cho Vẹt</b> hoặc <b>Áp dụng cho sản phẩm</b> — lời luôn viết mới, không chép. Lái tự động cũng lấy các mẫu đã phân tích làm chủ đề.
+          Bấm <b>Phân tích</b>: Gemini xem video và lưu cấu trúc vào <Link href="/references" className="underline">Video mẫu</Link>. Từ đó <b>Làm video từ mẫu</b> (xoay mới hoặc áp cho sản phẩm, với nhân vật / phong cách bạn chọn) — lời luôn viết mới, không chép. Lái tự động cũng lấy các mẫu đã phân tích làm chủ đề.
         </div>
         <Link href="/products?sort=sales&top=1" className="flex min-w-0 items-center gap-3 rounded-2xl border border-border bg-surface p-4 hover:border-primary/60">
           <ShoppingBag size={20} className="shrink-0 text-primary" aria-hidden />
@@ -231,11 +232,11 @@ export function TrendsView() {
                       </p>
                     ) : a.state === "done" ? (
                       <div className="grid grid-cols-2 gap-2">
-                        <Link href={`/references?ref=${a.refId}&mode=remix`} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3 py-2 text-xs font-semibold text-on-accent">
-                          <Repeat2 size={14} aria-hidden /> Xoay mới cho Vẹt
+                        <Link href={createFromRef(a.refId)} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3 py-2 text-xs font-semibold text-on-accent">
+                          <Repeat2 size={14} aria-hidden /> Làm video từ mẫu
                         </Link>
                         <Link href={`/references?ref=${a.refId}&mode=structure`} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-surface-2 px-3 py-2 text-xs hover:text-primary">
-                          <Wand2 size={14} aria-hidden /> Cho sản phẩm
+                          <Wand2 size={14} aria-hidden /> Xem phân tích
                         </Link>
                       </div>
                     ) : (

@@ -56,6 +56,7 @@ it("xem thịnh hành theo danh mục, phân tích rồi mở Xoay mới cho V�
   expect(url).toContain("mode=popular");
   expect(url).toContain("category=26");
   await userEvent.click(within(list).getByRole("button", { name: /Phân tích Mẹo gấp áo/ }));
-  await waitFor(() => expect(within(list).getByRole("link", { name: /Xoay mới cho Vẹt/ })).toHaveAttribute("href", "/references?ref=42&mode=remix"));
-  expect(within(list).getByRole("link", { name: /Cho sản phẩm/ })).toHaveAttribute("href", "/references?ref=42&mode=structure");
+  // vào thẳng luồng Tạo video (giữ phong cách / người dẫn đã chọn trong phiếu)
+  await waitFor(() => expect(within(list).getByRole("link", { name: /Làm video từ mẫu/ })).toHaveAttribute("href", "/create?source=reference&ref=42"));
+  expect(within(list).getByRole("link", { name: /Xem phân tích/ })).toHaveAttribute("href", "/references?ref=42&mode=structure");
 });

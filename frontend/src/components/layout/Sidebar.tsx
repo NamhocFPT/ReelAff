@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, BookOpenCheck, Bot, CalendarClock, ChevronsLeft, ChevronsRight, CircleHelp, Clapperboard, Factory, FolderOpen, LayoutDashboard, LayoutTemplate, Lightbulb, Microscope, Plus, Settings, ShoppingBag, TrendingUp, Users, Wand2, X, type LucideIcon } from "lucide-react";
+import { BarChart3, ChevronsLeft, ChevronsRight, CircleHelp, Factory, FolderOpen, LayoutDashboard, Plus, Settings, Wand2, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
@@ -18,51 +18,79 @@ const DOT: Partial<Record<Health, string>> = {
 const WORST: Health[] = ["error", "missing", "warning", "unchecked"];
 
 type NavItem = { href: string; label: string; icon: LucideIcon };
+export type HubTab = { href: string; label: string };
+export type Hub = NavItem & { tabs: HubTab[] };
 
-/** Menu chia nhóm; "Hướng dẫn" và "Cài đặt" nằm riêng ở cuối. */
-export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
-  { label: null, items: [{ href: "/", label: "Tổng quan", icon: LayoutDashboard }] },
+/** 5 mục chính; mỗi mục gom các trang liên quan thành thẻ (tab) trên cùng một chỗ.
+ *  Mọi đường dẫn cũ vẫn mở đúng trang, chỉ nằm dưới mục chính của nó. */
+export const HUBS: Hub[] = [
+  { href: "/", label: "Tổng quan", icon: LayoutDashboard, tabs: [] },
   {
+    href: "/create",
     label: "Tạo video",
-    items: [
-      { href: "/studio", label: "Xưởng sản xuất", icon: Factory },
-      { href: "/create", label: "Tạo video", icon: Wand2 },
-      { href: "/autopilot", label: "Lái tự động", icon: Bot },
-      { href: "/trends", label: "Xu hướng", icon: TrendingUp },
-      { href: "/research", label: "Nghiên cứu", icon: Microscope },
-      { href: "/ideas", label: "Ý tưởng", icon: Lightbulb },
-      { href: "/references", label: "Video mẫu", icon: BookOpenCheck },
+    icon: Wand2,
+    tabs: [
+      { href: "/create", label: "Tạo video" },
+      { href: "/references", label: "Video mẫu" },
+      { href: "/trends", label: "Xu hướng" },
+      { href: "/research", label: "Nghiên cứu" },
+      { href: "/ideas", label: "Ý tưởng" },
     ],
   },
   {
-    label: "Kho & đăng",
-    items: [
-      { href: "/videos", label: "Kho video", icon: Clapperboard },
-      { href: "/queue", label: "Hàng đợi đăng", icon: CalendarClock },
-      { href: "/reports", label: "Báo cáo", icon: BarChart3 },
+    href: "/studio",
+    label: "Xưởng sản xuất",
+    icon: Factory,
+    tabs: [
+      { href: "/studio", label: "Bảng sản xuất" },
+      { href: "/videos", label: "Kho video" },
+      { href: "/queue", label: "Hàng đợi đăng" },
+      { href: "/autopilot", label: "Lái tự động" },
     ],
   },
   {
+    href: "/products",
     label: "Tài nguyên",
-    items: [
-      { href: "/products", label: "Sản phẩm", icon: ShoppingBag },
-      { href: "/characters", label: "Nhân vật & chuỗi", icon: Users },
-      { href: "/assets", label: "Kho tài nguyên", icon: FolderOpen },
-      { href: "/library", label: "Thư viện cảnh", icon: LayoutTemplate },
+    icon: FolderOpen,
+    tabs: [
+      { href: "/products", label: "Sản phẩm" },
+      { href: "/characters", label: "Nhân vật & chuỗi" },
+      { href: "/library", label: "Thư viện cảnh" },
+      { href: "/assets", label: "Kho tài nguyên" },
     ],
   },
+  { href: "/reports", label: "Báo cáo", icon: BarChart3, tabs: [] },
 ];
+/** Trang thuộc mục nào (ngoài các thẻ): video lẻ thuộc Xưởng, video tự do thuộc Tạo video */
+const EXTRA: [string, string][] = [
+  ["/videos/free", "/create"],
+  ["/review", "/studio"],
+  ["/schedule", "/studio"],
+];
+export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [{ label: null, items: HUBS }];
 const GUIDE_ITEM: NavItem = { href: "/guide", label: "Hướng dẫn", icon: CircleHelp };
 const SETTINGS_ITEM: NavItem = { href: "/settings", label: "Cài đặt", icon: Settings };
 
-export const NAV_ITEMS: NavItem[] = [...NAV_GROUPS.flatMap((g) => g.items), GUIDE_ITEM, SETTINGS_ITEM];
+export const NAV_ITEMS: NavItem[] = [...HUBS, GUIDE_ITEM, SETTINGS_ITEM];
+
+const under = (path: string, prefix: string) => prefix === "/" ? path === "/" : path === prefix || path.startsWith(`${prefix}/`);
+
+/** Mục chính của một trang (khớp tiền tố dài nhất). */
+export function hubOf(pathname: string | null): Hub | undefined {
+  if (!pathname) return undefined;
+  let best: { hub: Hub; len: number } | undefined;
+  for (const hub of HUBS) {
+    const prefixes = [hub.href, ...hub.tabs.map((t) => t.href), ...EXTRA.filter(([, h]) => h === hub.href).map(([p]) => p)];
+    for (const p of prefixes) if (under(pathname, p) && (!best || p.length > best.len)) best = { hub, len: p.length };
+  }
+  return best?.hub;
+}
 
 export function isActive(href: string, pathname: string | null): boolean {
   if (!pathname) return false;
-  if (href === "/") return pathname === "/";
-  // "/videos" không sáng khi đang ở "/videos/free" (có mục riêng)
-  const more = NAV_ITEMS.some((i) => i.href !== href && i.href.startsWith(href) && pathname.startsWith(i.href));
-  return pathname.startsWith(href) && !more;
+  const hub = HUBS.find((h) => h.href === href);
+  if (hub) return hubOf(pathname)?.href === href;
+  return under(pathname, href);
 }
 
 /** Trang con không có mục menu riêng. */
@@ -74,6 +102,8 @@ const SUB_TITLES: [RegExp, string][] = [
 export function pageTitle(pathname: string | null): string {
   const sub = pathname ? SUB_TITLES.find(([re]) => re.test(pathname)) : undefined;
   if (sub) return sub[1];
+  const tab = hubOf(pathname)?.tabs.find((t) => pathname === t.href);
+  if (tab) return tab.label;
   return NAV_ITEMS.find((i) => isActive(i.href, pathname))?.label ?? "ReelAff";
 }
 
