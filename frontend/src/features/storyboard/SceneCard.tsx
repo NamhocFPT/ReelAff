@@ -122,6 +122,7 @@ export function SceneCard({
   actions,
   templates,
   friendName,
+  hostName,
 }: {
   scene: Scene;
   index: number;
@@ -138,6 +139,8 @@ export function SceneCard({
   templates?: SceneTemplate[];
   /** Tên bạn diễn (có = video tự do bật bạn diễn: chọn ai nói trong cảnh). */
   friendName?: string | null;
+  /** Tên người dẫn thật của video (Que, Vẹt Vàng…) */
+  hostName?: string;
 }) {
   const busy = isBusy(scene.status);
   const disabled = locked || busy;
@@ -204,7 +207,7 @@ export function SceneCard({
             onChange={(t) => actions.edit(scene.id, { template: t })}
           />
           <label className="block space-y-1">
-            <span className="text-xs text-muted">Tư thế linh vật</span>
+            <span className="text-xs text-muted">Tư thế {hostName || "linh vật"}</span>
             <select
               aria-label={`Tư thế linh vật cảnh ${index + 1}`}
               className={field}

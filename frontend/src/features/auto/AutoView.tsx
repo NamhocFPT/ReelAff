@@ -1,5 +1,6 @@
 "use client";
 
+import { AiEstimate } from "@/features/references/AiEstimate";
 import { Ban, Check, CircleDashed, Clock3, ImageOff, Loader2, Play, RotateCcw, Sparkles, Wand2, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
@@ -220,6 +221,8 @@ function StartForm({ productId, onStarted, fixedMode, preset = "", cast, referen
         {reference && (
           <p className="rounded-2xl bg-primary/10 px-4 py-3 text-sm">
             Từ video mẫu <b>“{reference.title}”</b> · {productId ? "áp cấu trúc cho sản phẩm đã chọn" : `Xoay mới (${REWRITE_LABEL[reference.rewrite]})`}. Lời luôn viết mới, giữ đúng ý chính; video dừng ở Chờ duyệt.
+            <br />
+            <AiEstimate refIds={[reference.id]} />
           </p>
         )}
         {!fixedMode && !reference && (

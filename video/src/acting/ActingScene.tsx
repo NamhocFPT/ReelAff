@@ -63,6 +63,14 @@ function placeProp(id: string, x0: number, s: number, lift: number): { x: number
   switch (id) {
     case "sun":
       return { x: 850, y: 260, front: false };
+    case "map":
+      return { x: x0 + s * 0.62, y: feet - s * 0.95, scale: 1.1, front: false };
+    case "vehicle":
+      return { x: 640, y: feet - 40, scale: 1.05, front: false };
+    case "gate":
+      return { x: 300, y: feet, scale: 1, front: false };
+    case "flag":
+      return { x: x0 + s * 0.45, y: feet, scale: 1, front: false };
     case "lounger":
       return { x: 540, y: 1250, front: false };
     case "bed":

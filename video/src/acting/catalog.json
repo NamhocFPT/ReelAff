@@ -26,7 +26,12 @@
     { "id": "work", "label": "Làm việc máy tính", "emoji": "💻", "pose": "point_down", "motion": "type", "stage": "office", "props": ["desk", "laptop"], "particles": "notes", "emotion": "neutral" },
     { "id": "save_money", "label": "Đếm tiền, tiết kiệm", "emoji": "💰", "pose": "point_down", "motion": "bounce", "stage": "living_room", "props": ["coins"], "particles": "coins", "emotion": "happy" },
     { "id": "late", "label": "Chạy vội, trễ giờ", "emoji": "⏰", "pose": "wing_up", "motion": "run", "stage": "street", "props": ["clock"], "particles": "sweat", "emotion": "surprised" },
-    { "id": "laugh", "label": "Cười lớn", "emoji": "😂", "pose": "wing_up", "motion": "shake", "stage": "studio", "props": [], "particles": "notes", "emotion": "excited" }
+    { "id": "laugh", "label": "Cười lớn", "emoji": "😂", "pose": "wing_up", "motion": "shake", "stage": "studio", "props": [], "particles": "notes", "emotion": "excited" },
+    { "id": "tell", "label": "Kể chuyện nghiêm túc", "emoji": "🗣️", "pose": "point_right", "motion": "breathe", "stage": "studio", "props": [], "particles": "none", "emotion": "neutral", "serious": true },
+    { "id": "point_map", "label": "Chỉ vào bản đồ", "emoji": "🗺️", "pose": "point_right", "motion": "breathe", "stage": "studio", "props": ["map"], "particles": "none", "emotion": "neutral", "serious": true },
+    { "id": "vehicle_arrive", "label": "Xe chạy tới", "emoji": "🚚", "pose": "point_right", "motion": "breathe", "stage": "street", "props": ["vehicle"], "particles": "none", "emotion": "surprised", "serious": true },
+    { "id": "gate_fall", "label": "Cổng đổ", "emoji": "🚧", "pose": "point_right", "motion": "breathe", "stage": "street", "props": ["gate"], "particles": "none", "emotion": "surprised", "serious": true },
+    { "id": "raise_flag", "label": "Cắm cờ", "emoji": "🚩", "pose": "point_right", "motion": "breathe", "stage": "outdoor", "props": ["flag"], "particles": "none", "emotion": "neutral", "serious": true }
   ],
   "stages": [
     { "id": "studio", "label": "Studio" },
@@ -45,7 +50,7 @@
     { "id": "bathroom", "label": "Phòng tắm" },
     { "id": "street", "label": "Đường phố" }
   ],
-  "props": ["sun", "lounger", "sunglasses", "bed", "dumbbell", "food", "water", "pot", "book", "phone", "bag", "cart", "gift", "umbrella", "broom", "towel", "desk", "laptop", "coins", "clock"],
+  "props": ["sun", "lounger", "sunglasses", "bed", "dumbbell", "food", "water", "pot", "book", "phone", "bag", "cart", "gift", "umbrella", "broom", "towel", "desk", "laptop", "coins", "clock", "map", "vehicle", "gate", "flag"],
   "emotions": ["happy", "neutral", "surprised", "sad", "excited", "sleepy"],
   "cameras": ["static", "zoom_in", "zoom_out", "pan_left", "pan_right"]
 }

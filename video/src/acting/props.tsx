@@ -161,6 +161,47 @@ const PROP_ART: Record<string, (t: number, accent: string) => React.ReactNode> =
       <circle cx={60} cy={-90} r={22} fill="#EF4444" />
     </>
   ),
+  // Đạo cụ cho chuyện lịch sử / sự kiện: nét đơn giản, không bạo lực
+  map: (_t, accent) => (
+    <>
+      <rect x={-190} y={-130} width={380} height={260} rx={10} fill="#FEF3C7" stroke="#92400E" strokeWidth={8} />
+      <path d="M -150 60 Q -60 -40 20 30 T 150 -60" stroke={accent} strokeWidth={10} fill="none" strokeDasharray="22 16" strokeLinecap="round" />
+      <path d="M 130 -80 L 170 -40 M 170 -80 L 130 -40" stroke="#DC2626" strokeWidth={10} strokeLinecap="round" />
+      <path d="M -110 -90 Q -90 -60 -120 -30" stroke="#92400E" strokeWidth={5} fill="none" opacity={0.5} />
+    </>
+  ),
+  vehicle: (t) => (
+    <g transform={`translate(${-260 + Math.min(1, t / 2.5) * 260} 0)`}>
+      <rect x={-170} y={-90} width={340} height={90} rx={18} fill="#4B5563" />
+      <rect x={-80} y={-150} width={170} height={66} rx={14} fill="#6B7280" />
+      <rect x={80} y={-128} width={170} height={20} rx={8} fill="#6B7280" />
+      <rect x={-190} y={-6} width={380} height={56} rx={28} fill="#1F2937" />
+      {[-140, -70, 0, 70, 140].map((x) => (
+        <circle key={x} cx={x} cy={22} r={20} fill="#9CA3AF" transform={`rotate(${t * 240} ${x} 22)`} />
+      ))}
+    </g>
+  ),
+  gate: (t) => {
+    const fall = Math.min(1, Math.max(0, (t - 0.8) / 0.9));
+    return (
+      <>
+        <rect x={-230} y={-330} width={40} height={340} fill="#374151" />
+        <rect x={190} y={-330} width={40} height={340} fill="#374151" />
+        <g transform={`rotate(${fall * 78} -190 0)`}>
+          <rect x={-190} y={-300} width={380} height={300} fill="none" stroke="#6B7280" strokeWidth={14} />
+          {[-120, -50, 20, 90, 160].map((x) => (
+            <line key={x} x1={x} y1={-300} x2={x} y2={0} stroke="#6B7280" strokeWidth={10} />
+          ))}
+        </g>
+      </>
+    );
+  },
+  flag: (t, accent) => (
+    <>
+      <line x1={0} y1={0} x2={0} y2={-320} stroke="#374151" strokeWidth={12} strokeLinecap="round" />
+      <path d={`M 0 -320 Q 70 ${-340 + Math.sin(t * 4) * 12} 150 -310 L 150 -220 Q 70 ${-250 + Math.sin(t * 4) * 12} 0 -230 Z`} fill={accent} />
+    </>
+  ),
 };
 
 export const PROP_IDS = Object.keys(PROP_ART);

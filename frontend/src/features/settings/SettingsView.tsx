@@ -245,9 +245,12 @@ function StorageCard() {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Tự kiểm tra lại (không chặn giao diện) các kết nối đã lâu hơn 24 giờ chưa kiểm tra. */
+/** Khoá AI tính tiền mỗi lần gọi: chỉ kiểm tra khi lưu hoặc bấm "Kiểm tra", không tự kiểm. */
+const PAID_AI = new Set(["gemini", "anthropic"]);
+
+/** Tự kiểm tra lại (không chặn giao diện) các kết nối miễn phí đã lâu hơn 24 giờ chưa kiểm tra. */
 export function needsRecheck(it: Integration, now = Date.now()): boolean {
-  if (!it.connected || it.source !== "account") return false;
+  if (!it.connected || it.source !== "account" || PAID_AI.has(it.provider)) return false;
   const at = it.last_check?.checked_at;
   if (!at) return true;
   return now - new Date(at.endsWith("Z") || at.includes("+") ? at : `${at}Z`).getTime() > DAY_MS;

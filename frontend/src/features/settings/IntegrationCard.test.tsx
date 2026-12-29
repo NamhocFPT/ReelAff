@@ -149,6 +149,8 @@ describe("validateCredentials / needsRecheck", () => {
     expect(needsRecheck(connected({ last_check: checkResult({ checked_at: "2026-12-17T08:00:00Z" }) }), now)).toBe(false);
     expect(needsRecheck(integration(), now)).toBe(false);
     expect(needsRecheck(connected({ source: "env" }), now)).toBe(false);
+    // khoá AI tính tiền: không tự kiểm khi mở trang
+    expect(needsRecheck(connected({ provider: "gemini" }), now)).toBe(false);
   });
 });
 

@@ -16,6 +16,8 @@ export interface ActionSpec {
   particles: Particles;
   emotion: string;
   product?: boolean;
+  /** Hợp chuyện nghiêm túc (chiến tranh, lịch sử, sự kiện quốc gia) */
+  serious?: boolean;
 }
 
 export const ACTIONS = data.actions as ActionSpec[];

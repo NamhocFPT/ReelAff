@@ -1,5 +1,6 @@
 "use client";
 
+import { AiEstimate } from "./AiEstimate";
 import { BookOpenCheck, ClipboardList, Film, Flame, Link2, Repeat2, ShieldCheck, Sparkles, Target, Trash2, Upload, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -482,7 +483,7 @@ export function ApplyPanel({ r, initialMode = "structure", cast: given }: { r: R
         <button type="button" onClick={() => void write()} disabled={busyNow !== null || needSubject} className={primary}>
           <Sparkles size={16} /> {busyNow === "write" ? "AI đang viết..." : mode === "remix" ? "Xoay mới nội dung" : "Viết theo cấu trúc"}
         </button>
-        {needSubject && <p className="text-xs text-muted">Chọn sản phẩm hoặc nhập chủ đề.</p>}
+        {needSubject ? <p className="text-xs text-muted">Chọn sản phẩm hoặc nhập chủ đề.</p> : <AiEstimate refIds={[r.id]} />}
         {error && <Notice kind="error">{error}</Notice>}
         {out && (
           <div data-arrival-target="primary" className="space-y-3 rounded-2xl bg-surface-2 p-4" aria-label="Nội dung mới">

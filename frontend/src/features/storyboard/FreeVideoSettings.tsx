@@ -48,6 +48,19 @@ export function FreeVideoSettings({
           <Sparkles size={13} className="shrink-0" aria-hidden /> <span className="min-w-0">{video.style_reason}. Đổi phong cách bên dưới nếu muốn.</span>
         </p>
       )}
+      {video.style_mismatch && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber/40 bg-amber/10 p-3 text-sm">
+          <span className="min-w-0 flex-1">{video.style_mismatch}. Các cảnh chưa khớp phong cách đã chọn.</span>
+          <button
+            type="button"
+            disabled={locked}
+            onClick={() => void run(() => api.applyStyle(video.id), "Đã áp người dẫn và hoạt cảnh cho mọi cảnh (đã lưu phiên bản trước)")}
+            className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-primary px-4 text-sm font-semibold text-on-accent disabled:opacity-50"
+          >
+            Áp dụng người dẫn này cho mọi cảnh
+          </button>
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="block space-y-1">
           <span className="text-xs text-muted">Bối cảnh (khi cảnh không có cảnh nền)</span>

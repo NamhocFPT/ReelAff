@@ -6,7 +6,7 @@ import type { ReviewNhanhProps } from "@video/templates/ReviewNhanh/schema";
 
 import { ApiError } from "./api-error";
 import { startTask } from "./tasks";
-import type { Brief, ChannelReport, KeywordReport, NicheChannel, OutlierVideo, ResearchHistoryItem, ResearchMeta, ResearchOptions, ResearchVideo, ScriptScoreResult, VideoInsight, ImageGenOptions, ImageGenResult, ImageKind, TikTokPack, TrendOptions, TrendQuery, TrendResult, StudioAction, StudioBoard, StudioBulkResult, McpState, AssetLibraryData, AiUsage, Acting, BrandDna, BrandDnaState, DnaAnalysis, AiCommandResult, EditOp, EditorPresets, TimedWord, VariationResult, VideoVersionItem, AutopilotConfig, AutopilotData, AutopilotDigest, PlanItem, ActingCatalog, AiChoice, AiSettings, Aspect, AutoBatch, AutoInput, AutoRun, BatchInput, BrandKit, ChannelProfile, Character, CharacterInput, CharacterLibrary, CheckResponse, CheckResult, ContentLength, ContentSection, DashboardData, FreeformOptions, Idea, IdeasResult, IdeaStatus, Integration, MainContent, ManualProductInput, Offer, OfferPage, OfferSort, Onboarding, PostDraft, Product, Provider, QueueData, QueueItem, Reference, ReferenceApply, ReferenceLinkResult, ReportSummary, SaveResult, SceneEdit, ScriptsResult, Series, SeriesInput, SettingId, StockItem, StockProvider, Storyboard, User, Video, Workflow, RemixStyle, Preset, Look } from "./types";
+import type { Brief, ChannelReport, KeywordReport, NicheChannel, OutlierVideo, ResearchHistoryItem, ResearchMeta, ResearchOptions, ResearchVideo, ScriptScoreResult, VideoInsight, ImageGenOptions, ImageGenResult, ImageKind, TikTokPack, TrendOptions, TrendQuery, TrendResult, StudioAction, StudioBoard, StudioBulkResult, McpState, AssetLibraryData, AiUsage, Acting, BrandDna, BrandDnaState, DnaAnalysis, AiCommandResult, EditOp, EditorPresets, TimedWord, VariationResult, VideoVersionItem, AutopilotConfig, AutopilotData, AutopilotDigest, PlanItem, ActingCatalog, AiChoice, AiSettings, Aspect, AutoBatch, AutoInput, AutoRun, BatchInput, BrandKit, ChannelProfile, Character, CharacterInput, CharacterLibrary, CheckResponse, CheckResult, ContentLength, ContentSection, DashboardData, FreeformOptions, Idea, IdeasResult, IdeaStatus, Integration, MainContent, ManualProductInput, Offer, OfferPage, OfferSort, Onboarding, PostDraft, Product, Provider, QueueData, QueueItem, Reference, ReferenceApply, ReferenceLinkResult, ReportSummary, SaveResult, SceneEdit, ScriptsResult, Series, SeriesInput, SettingId, StockItem, StockProvider, Storyboard, User, Video, Workflow, RemixStyle, Preset, Look, AiCallEstimate } from "./types";
 
 export { ApiError } from "./api-error";
 
@@ -248,6 +248,7 @@ export const api = {
   briefSuggestions: () => request<{ video_id: number; title: string; why: string; brief: Pick<Brief, "source" | "product" | "topic" | "style" | "host" | "series"> & { source: "product" | "topic" } }[]>("GET", "/api/brief/suggestions"),
   saveBrief: (b: Brief) => request<Brief>("PUT", "/api/brief", b),
   reference: (id: number) => request<Reference>("GET", `/api/references/${id}`),
+  referenceEstimate: (id: number, count = 1) => request<AiCallEstimate>("GET", `/api/references/${id}/estimate?count=${count}`),
   storyboard: (id: number) => request<Storyboard>("GET", `/api/videos/${id}/storyboard`),
   updateVideo: (
     id: number,
@@ -316,6 +317,8 @@ export const api = {
   autoBackgrounds: (videoId: number, replace = false) =>
     startTask<Storyboard & { auto_background: { picked: number; skipped: number; note: string } }>({ label: "Tự chọn cảnh nền", path: `/api/videos/${videoId}/auto-backgrounds`, body: { provider: "auto", replace } }),
   clearBackground: (sceneId: number) => request<Storyboard>("DELETE", `/api/scenes/${sceneId}/background`),
+  applyStyle: (videoId: number) =>
+    request<{ changed: { host: boolean; acting: number; backgrounds: number }; storyboard: Storyboard }>("POST", `/api/videos/${videoId}/apply-style`).then((r) => r.storyboard),
   addScene: (videoId: number, afterId?: number) =>
     request<Storyboard>("POST", `/api/videos/${videoId}/scenes`, { after_id: afterId }),
   deleteScene: (id: number) => request<Storyboard>("DELETE", `/api/scenes/${id}`),

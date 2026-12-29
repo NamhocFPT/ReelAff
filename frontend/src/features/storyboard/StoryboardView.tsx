@@ -130,10 +130,7 @@ export function StoryboardView({ videoId, pollMs = POLL_MS }: { videoId: number;
             <p className="mt-1 flex flex-wrap items-center gap-3 text-sm text-muted">
               <StatusBadge status={video.status} />
               <span>{video.affiliate ? video.product_name : `Nội dung tự do${video.topic ? ` · ${video.topic}` : ""}`}</span>
-              <span>
-                Chia cảnh bằng {video.split_source === "claude" ? "Claude" : "luật có sẵn"}
-                {video.split_source !== "claude" ? " (chưa có khoá Claude)" : ""}
-              </span>
+              <span>{splitLabel(video.split_source)}</span>
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -235,7 +232,7 @@ export function StoryboardView({ videoId, pollMs = POLL_MS }: { videoId: number;
 
       <section id="scenes" className="scroll-mt-[260px] space-y-3" aria-label="Danh sách cảnh">
         {scenes.map((s, i) => (
-          <SceneCard key={s.id} scene={s} index={i} count={scenes.length} productImage={video.product_image} images={video.product_images} locked={locked} requeueLocked={pending || video.status === "rendering"} actions={actions} templates={data.templates} friendName={video.use_friend && !video.affiliate ? video.friend_name : null} />
+          <SceneCard key={s.id} scene={s} index={i} count={scenes.length} hostName={video.host_name} productImage={video.product_image} images={video.product_images} locked={locked} requeueLocked={pending || video.status === "rendering"} actions={actions} templates={data.templates} friendName={video.use_friend && !video.affiliate ? video.friend_name : null} />
         ))}
         <Button onClick={() => void run(() => api.addScene(video.id, scenes[scenes.length - 2]?.id))} disabled={locked || scenes.length >= 8}>
           <Plus size={16} /> Thêm cảnh
@@ -244,4 +241,15 @@ export function StoryboardView({ videoId, pollMs = POLL_MS }: { videoId: number;
       <PostDraftCard videoId={video.id} version={`${video.affiliate}:${scenes.map((s) => s.background?.id ?? 0).join(",")}`} />
     </div>
   );
+}
+
+const AI_NAME: Record<string, string> = { gemini: "Gemini", claude: "Claude" };
+
+/** Nói đúng cái đã dùng: AI nào chia cảnh / chọn hoạt cảnh, hay luật có sẵn. */
+export function splitLabel(source: string | null): string {
+  source = source ?? "rules";
+  if (AI_NAME[source]) return `Chia cảnh bằng ${AI_NAME[source]}`;
+  const [, ai] = source.split("+");
+  if (ai) return `Chia theo câu kịch bản · hoạt cảnh do ${AI_NAME[ai] ?? ai} chọn`;
+  return "Chia cảnh và chọn hoạt cảnh bằng luật có sẵn (không gọi AI)";
 }

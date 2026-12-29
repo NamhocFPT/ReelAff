@@ -605,6 +605,11 @@ export interface Storyboard {
     sfx?: boolean;
     /** "Tự chọn: … – vì …" khi máy chọn phong cách theo nội dung */
     style_reason?: string;
+    host_id?: number | null;
+    host_name?: string;
+    host_species?: string;
+    /** Phong cách nói một đằng, cảnh dùng một nẻo (rỗng = khớp) */
+    style_mismatch?: string;
     status: VideoStatus;
     script_text: string | null;
     split_source: "claude" | "rules" | null;
@@ -1282,4 +1287,12 @@ export interface ResearchHistoryItem {
   units: number;
   created_at: string;
   data?: unknown;
+}
+
+/** Trước khi bấm: số lần gọi AI tối đa và chi phí tối đa (ước tính). */
+export interface AiCallEstimate {
+  has_key: boolean;
+  calls_max: number;
+  vnd_max: number;
+  count?: number;
 }

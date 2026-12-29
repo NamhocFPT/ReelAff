@@ -1,5 +1,6 @@
 "use client";
 
+import { AiEstimate } from "@/features/references/AiEstimate";
 import { Ban, CalendarCheck, CheckCheck, Layers, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
@@ -98,6 +99,7 @@ function BatchForm({ onStarted, preset = "", cast, refs }: { onStarted: (b: Auto
                 </li>
               ))}
             </ul>
+            {refIds.length > 0 && <AiEstimate refIds={refIds} />}
           </fieldset>
         )}
         <fieldset className="space-y-2">
