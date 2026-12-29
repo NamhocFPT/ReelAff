@@ -21,6 +21,10 @@ import {
  * Template "Review nhanh": dọc 9:16 (hoặc 1:1, 16:9). Mỗi cảnh một mẫu (Mở đầu, Vấn đề,
  * Sản phẩm, So sánh, Điểm nổi bật, Kêu gọi) + linh vật vẹt + phụ đề karaoke + dòng công khai.
  */
+/** Bảng trắng / tối giản: cảnh chưa có hoạt cảnh (thẻ số liệu, mẫu cũ) vẫn vẽ trên giấy trắng
+ * cùng người dẫn, không rơi về nền tối của mẫu màu. */
+const BOARD_FALLBACK = { action: "tell" } as const;
+
 export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
   productName,
   productImage,
@@ -95,7 +99,9 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
   const showCta = Boolean(ctaText) && t > total - 1.5 && lastTemplate !== "cta" && timeline[timeline.length - 1]?.caption !== ctaText;
   const enter = spring({ frame, fps, config: { damping: 14 } });
   const sub = current?.textStyle ?? null;
-  const subPos = sub?.position ?? "bottom";
+  // Cảnh có nhân vật diễn đứng giữa khung: chữ "giữa màn hình" sẽ đè lên người dẫn,
+  // nên đưa lên khoảng trống phía trên đầu (lựa chọn của bạn vẫn giữ nguyên trong dữ liệu).
+  const subPos = sub?.position === "middle" && (current?.acting || boardLook) ? "top" : (sub?.position ?? "bottom");
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#111827", fontFamily: "Inter, 'Segoe UI', sans-serif" }}>
@@ -116,11 +122,11 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
             <AbsoluteFill style={transitionStyle(i === 0 ? "cut" : s.transition, frame - Math.round(s.start * fps))}>
             {s.background?.footage ? (
               <Background scene={s} accent={brand.accent} color={brand.color} setting={null} />
-            ) : s.acting ? (
+            ) : s.acting || boardLook ? (
               <ActingScene
-                acting={s.acting}
+                acting={s.acting ?? BOARD_FALLBACK}
                 rig={brand}
-                caption={shortLine(s) || productName}
+                caption={(s.acting ? "" : s.bullets?.[0] ? `${s.bullets[0]} · ` : "") + (shortLine(s) || productName)}
                 duration={s.duration}
                 productImage={s.asset === "product" ? s.image || productImage || null : null}
                 words={s.words}
