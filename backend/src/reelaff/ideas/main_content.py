@@ -487,3 +487,48 @@ __all__ = [
     "content_from",
     "rules_main",
 ]
+
+
+RETELL_NOTE = (
+    "Không có khoá AI: đây là khung kể chuyện dựng từ tên, mốc thời gian trong mẫu (không chép "
+    "lời gốc). Sửa lời ở bước Duyệt, hoặc thêm khoá Gemini để AI kể lại trọn câu chuyện"
+)
+
+
+def rules_retell(
+    persona: Persona, topic: str, facts: list[str], entities: list[str], length: str = "medium"
+) -> MainContent:
+    """Dự phòng cho Xoay mới khi không có AI: giữ dáng KỂ CHUYỆN (không thành danh sách mẹo),
+    chỉ dùng tên riêng và con số có trong mẫu, lời là của mình."""
+    subject = topic.strip() or "câu chuyện hôm nay"
+    names = sorted((e for e in entities if " " in e or len(e) > 4), key=lambda e: " " not in e)[:3]
+    years = list(dict.fromkeys(m for f in facts for m in re.findall(r"\b1\d{3}\b|\b20\d{2}\b", f)))
+    nums = list(
+        dict.fromkeys(m for f in facts for m in re.findall(r"\d+(?:[.,]\d+)*", f) if m not in years)
+    )
+    hook = f"Chuyện {subject.lower()} — nghe tưởng đùa mà có thật."
+    beats = [hook]
+    if names:
+        beats.append(f"Nhân vật chính trong chuyện này: {', '.join(names)}.")
+    beats.append(f"Ít ai biết hậu trường của {subject.lower()}.")
+    if nums:
+        beats.append(f"Con số đáng nhớ: {', '.join(nums[:3])}.")
+    if years:
+        beats.append(f"Và tất cả xảy ra vào năm {years[0]} — đoạn kết mới là bất ngờ nhất.")
+    else:
+        beats.append("Đoạn kết mới là chỗ bất ngờ nhất.")
+    c = MainContent(
+        hook=hook,
+        points=[],
+        example="",
+        tip="",
+        cta="",
+        narration=beats,
+        caption=f"{hook} Xem tới cuối nha 👇",
+        hashtags=[persona.page_name.replace(" ", ""), subject.replace(" ", "")],
+        source="rules",
+        length=length,
+        mode="auto",
+        note=RETELL_NOTE,
+    )
+    return _finish(c, persona, None)

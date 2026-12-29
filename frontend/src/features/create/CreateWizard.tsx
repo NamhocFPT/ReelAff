@@ -345,8 +345,12 @@ export function CreateWizard() {
   const flow = parseFlow((k) => params.get(k), saved.data);
   const lastSaved = useRef<string>("");
   // Vào /create không kèm gì: mở lại phiếu đang soạn
+  const restored = useRef(false);
   useEffect(() => {
-    if (bare && saved.data?.source) router.replace(flowQuery({ ...parseFlow(() => null, saved.data), source: saved.data.source }), { scroll: false });
+    // chỉ một lần, ngay khi đọc xong phiếu — không ghi đè lựa chọn bạn vừa bấm
+    if (restored.current || !saved.data) return;
+    restored.current = true;
+    if (bare && saved.data.source) router.replace(flowQuery({ ...parseFlow(() => null, saved.data), source: saved.data.source }), { scroll: false });
   }, [bare, saved.data, router]);
   // Lưu phiếu lên máy chủ mỗi khi đổi lựa chọn (sau khi đã đọc phiếu cũ)
   const brief: Brief = briefOf(flow);
@@ -358,45 +362,51 @@ export function CreateWizard() {
     return () => window.clearTimeout(t);
   }, [key, saved.data, bare]);
 
+  // Bấm nhanh nhiều lựa chọn liền nhau: URL chưa kịp cập nhật thì gộp vào lựa chọn mới nhất,
+  // không để lần bấm sau ghi đè lần bấm trước.
+  const stateKey = `${params.toString()}|${saved.data ? 1 : 0}`;
+  const [pending, setPending] = useState<{ key: string; flow: Flow } | null>(null);
+  const current = pending?.key === stateKey ? pending.flow : flow;
   const set = (p: Partial<Flow>) => {
-    const next: Flow = { ...flow, ...p };
+    const next: Flow = { ...current, ...p };
     if (p.source === "draft") Object.assign(next, { mode: "manual" as Mode, count: "one" as Count });
     if (p.count === "batch") next.mode = "auto";
     if (p.source && p.source !== "reference") Object.assign(next, { ref: undefined, refs: [] });
+    setPending({ key: stateKey, flow: next });
     router.replace(flowQuery(next), { scroll: false });
   };
 
-  if (flow.step === 1) {
+  if (current.step === 1) {
     return (
       <>
         <WizardSteps current={1} />
-        <SourceStep flow={flow} set={set} />
+        <SourceStep flow={current} set={set} />
       </>
     );
   }
-  const body = bodyFor(flow);
-  const cast = castOf(flow);
+  const body = bodyFor(current);
+  const cast = castOf(current);
   const refTitle = (id: number) => refList.data?.find((r) => r.id === id)?.title ?? `Mẫu #${id}`;
   const refItems = (f: Flow) => (f.refs.length ? f.refs : f.ref ? [f.ref] : []).map((id) => ({ id, title: refTitle(id) }));
   return (
     <>
       <WizardSteps current={2} />
-      <SummaryBar flow={flow} onEdit={() => set({ step: 1, run: undefined })} />
-      {body === "batch" && <BatchView key={refList.data ? "r" : "n"} preset={presetFor(flow)} cast={cast} refs={flow.source === "reference" ? { items: refItems(flow), rewrite: flow.rewrite } : undefined} />}
+      <SummaryBar flow={current} onEdit={() => set({ step: 1, run: undefined })} />
+      {body === "batch" && <BatchView key={refList.data ? "r" : "n"} preset={presetFor(current)} cast={cast} refs={current.source === "reference" ? { items: refItems(current), rewrite: current.rewrite } : undefined} />}
       {body === "auto" && (
         <AutoView
-          key={`${flow.source}-${flow.ref ?? ""}-${refList.data ? "r" : "n"}`}
-          productId={flow.product}
-          runId={flow.run}
-          mode={flow.source === "topic" ? "topic" : "product"}
-          preset={presetFor(flow)}
+          key={`${current.source}-${current.ref ?? ""}-${refList.data ? "r" : "n"}`}
+          productId={current.product}
+          runId={current.run}
+          mode={current.source === "topic" ? "topic" : "product"}
+          preset={presetFor(current)}
           cast={cast}
-          reference={flow.source === "reference" && flow.ref ? { id: flow.ref, title: refTitle(flow.ref), rewrite: flow.rewrite } : undefined}
+          reference={current.source === "reference" && current.ref ? { id: current.ref, title: refTitle(current.ref), rewrite: current.rewrite } : undefined}
         />
       )}
-      {body === "product" && <CreateVideoForm productId={flow.product} embedded preset={presetFor(flow)} cast={cast} />}
-      {body === "topic" && <FreeVideoForm embedded preset={presetFor(flow)} cast={cast} />}
-      {body === "reference" && <ReferenceStep flow={flow} />}
+      {body === "product" && <CreateVideoForm productId={current.product} embedded preset={presetFor(current)} cast={cast} />}
+      {body === "topic" && <FreeVideoForm embedded preset={presetFor(current)} cast={cast} />}
+      {body === "reference" && <ReferenceStep flow={current} />}
       {body === "draft" && <DraftList />}
     </>
   );

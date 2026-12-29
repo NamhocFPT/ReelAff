@@ -176,11 +176,19 @@ export function withOwner<T>(owner: Owner, fn: () => Promise<T>): Promise<T> {
 }
 
 /** Kết quả đã xong mà chưa trang nào nhận (người dùng rời trang lúc đang chạy). */
+/** Kết quả cũ hơn mức này không tự đổ vào trang nữa (vd. mở tab mới hôm sau) — vẫn xem được ở Tác vụ. */
+export const DELIVER_WITHIN_MS = 15 * 60 * 1000;
+function finishedAgo(e: Entry): number {
+  if (!e.finished_at) return 0;
+  const iso = /[zZ]|[+-]\d\d:?\d\d$/.test(e.finished_at) ? e.finished_at : `${e.finished_at}Z`;
+  const t = Date.parse(iso);
+  return Number.isNaN(t) ? 0 : Date.now() - t;
+}
 export function takeUndelivered(key: string): Entry | undefined {
   const e = allTasks().find((t) => t.key === key);
   if (!e || isActive(e) || e.delivered) return undefined;
   markDelivered(e.id);
-  return e;
+  return finishedAgo(e) > DELIVER_WITHIN_MS ? undefined : e;
 }
 export const activeFor = (key: string) => allTasks().find((t) => t.key === key && isActive(t));
 

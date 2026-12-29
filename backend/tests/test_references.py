@@ -320,7 +320,10 @@ def test_apply_structure_and_remix_with_originality_guard(auth_client, gemini_bo
     assert d["reference"]["id"] == ref["id"] and d["mode"] == "remix"
     script = d["script"]
     assert "Xoay mới" not in script and "CẤU TRÚC" not in script and "Kỹ thuật" not in script
-    assert len(set(d["narration"])) == len(d["narration"]) and "khung chung" in d["note"]
+    assert len(set(d["narration"])) == len(d["narration"]) and "khung kể chuyện" in d["note"]
+    # dáng kể chuyện, không thành danh sách mẹo chung chung
+    assert not any(x.startswith(("Thứ nhất", "Thứ hai")) for x in d["narration"])
+    assert "Bắt đầu từ việc nhỏ" not in script
     assert (
         auth_client.post(
             f"/api/references/{ref['id']}/apply", json={"mode": "structure"}

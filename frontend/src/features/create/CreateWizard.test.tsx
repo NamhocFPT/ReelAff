@@ -77,7 +77,8 @@ describe("CreateWizard", () => {
     await userEvent.click(screen.getByRole("radio", { name: /Hàng loạt/ }));
     expect(replace).toHaveBeenLastCalledWith("/create?source=topic&mode=auto&count=batch&style=auto&length=medium", { scroll: false });
     await userEvent.click(screen.getByRole("button", { name: /Tiếp tục/ }));
-    expect(replace).toHaveBeenLastCalledWith("/create?source=topic&mode=manual&count=one&style=auto&step=2&length=medium", { scroll: false });
+    // bấm liền nhau trước khi URL kịp đổi: vẫn giữ lựa chọn Hàng loạt vừa bấm
+    expect(replace).toHaveBeenLastCalledWith("/create?source=topic&mode=auto&count=batch&style=auto&step=2&length=medium", { scroll: false });
 
     search = new URLSearchParams("source=reference&mode=auto&count=one&style=stickman");
     rerender(<CreateWizard />);

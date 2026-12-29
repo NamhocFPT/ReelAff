@@ -26,7 +26,7 @@ from reelaff.api.deps import (
 )
 from reelaff.api.ideas import _persona, owned_product
 from reelaff.api.storyboard import owned_video
-from reelaff.ideas.main_content import ai_main, rules_main
+from reelaff.ideas.main_content import ai_main, rules_main, rules_retell
 from reelaff.models import IntegrationProvider, Reference, Scene, StockAsset, User
 from reelaff.references.analysis import (
     LINK_BLOCKED,
@@ -707,11 +707,14 @@ def write_from_ref(
     if content is None:
         # Mẫu dự phòng chỉ dựng khung chung từ chủ đề / sản phẩm: ghi chú cấu trúc là chỉ dẫn
         # cho AI, không được đọc thành lời.
-        content = rules_main(persona, product, topic, "", length, "auto", "")
-        content.note = (
-            "Mẫu dự phòng – khung chung, chưa áp dụng đúng cấu trúc mẫu. "
-            "Thêm khoá Gemini để AI viết theo cấu trúc"
-        )
+        if body.mode == "remix":  # cùng câu chuyện: giữ dáng kể chuyện, không thành list mẹo
+            content = rules_retell(persona, core.topic or topic, core.facts, core.entities, length)
+        else:
+            content = rules_main(persona, product, topic, "", length, "auto", "")
+            content.note = (
+                "Mẫu dự phòng – khung chung, chưa áp dụng đúng cấu trúc mẫu. "
+                "Thêm khoá Gemini để AI viết theo cấu trúc"
+            )
     if regen:  # câu đã khoá giữ y nguyên
         content.narration = merge_locked(
             body.prev, content.narration, regen, _fixed(persona, content)
