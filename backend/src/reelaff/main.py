@@ -36,6 +36,7 @@ from reelaff.api import (
     writer,
 )
 from reelaff.api import autopilot as autopilot_api
+from reelaff.api import brief as brief_api
 from reelaff.api import images as images_api
 from reelaff.api import mcp as mcp_api
 from reelaff.api import research as research_api
@@ -316,6 +317,7 @@ def create_app(
         images_api,
         tiktok_api,
         research_api,
+        brief_api,
     ):
         app.include_router(module.router)
     return app

@@ -206,6 +206,8 @@ def run_out(session: Session, run: AutoRun) -> dict:
         "main_points": st.get("main_points") or [],
         "idea": st.get("idea"),
         "pick_reason": st.get("pick_reason"),
+        "reference_id": run.reference_id,
+        "rewrite": run.rewrite,
         "batch_id": run.batch_id,
         "stock_mode": run.stock_mode,
         "length": run.length,
@@ -317,6 +319,30 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
     st = state_of(run)
     pillar = run.pillar or (series.pillar if series else "")
 
+    ref = None
+    if run.reference_id:
+        from reelaff.models import Reference
+
+        ref = session.get(Reference, run.reference_id)
+        if ref is None or ref.user_id != run.user_id:
+            raise AutoError("Không tìm thấy video mẫu")
+    # 1–2. Từ video mẫu: ý tưởng chính là câu chuyện / cấu trúc của mẫu (không cần lên ý tưởng)
+    if ref is not None and "ideas" not in st:
+        from reelaff.references.engage import STYLE_LABEL
+
+        how = (
+            f"Xoay mới ({STYLE_LABEL.get(run.rewrite, 'Bám sát')})"
+            if product is None
+            else "Áp cấu trúc"
+        )
+        idea0 = IdeaDraft(pillar=pillar, hook=ref.title[:120], angle=how, why="Từ video mẫu")
+        set_state(
+            run, ideas=[idea0.__dict__], idea=idea0.__dict__, hook=idea0.hook, pick_reason=how
+        )
+        mark(run, "ideas", "done", f"Từ video mẫu “{ref.title[:60]}”")
+        mark(run, "pick", "done", how)
+        _save(session, run)
+        st = state_of(run)
     # 1. Ý tưởng
     if "ideas" not in st:
         mark(run, "ideas", "running")
@@ -376,25 +402,50 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
         idea_text = f"{idea.hook} — {idea.angle}".strip(" —")
         # Nội dung chính đầy đủ (mở đầu, ý chính có chi tiết, ví dụ, mẹo, kêu gọi) ở chế độ
         # tự động: không xưng đã dùng, bỏ khẳng định chưa kiểm chứng, chỉ dùng dữ liệu thật.
-        content, note = _ai_or_rules(
-            run,
-            "script",
-            (
-                lambda: ai_main(
-                    llm,
-                    persona,
-                    product,
-                    run.topic,
-                    st.get("ref_notes", ""),
-                    length,
-                    "auto",
-                    idea_text,
-                )
+        if ref is not None:  # cùng bộ kiểm tra với nút Viết ở Video mẫu (giữ ý, không chép lời)
+            from reelaff.api.references import ApplyIn, write_from_ref
+            from reelaff.ideas.main_content import content_from
+
+            out = write_from_ref(
+                session,
+                c,
+                user,
+                ref,
+                ApplyIn(
+                    mode="remix" if product is None else "structure",
+                    product_id=product.id if product else None,
+                    topic="" if product else run.topic,
+                    style=run.rewrite
+                    if run.rewrite in ("close", "balanced", "creative")
+                    else "close",
+                ),
             )
-            if llm is not None
-            else None,
-            lambda: rules_main(persona, product, run.topic, "", length, "auto", idea_text),
-        )
+            content = content_from(out)
+            fid = out.get("fidelity") or {}
+            note = (out.get("ai_error") or out.get("note") or "") + (
+                f" · giữ ý {fid.get('score', 0):g}/10" if fid else ""
+            )
+            note = note.strip(" ·")
+        else:
+            content, note = _ai_or_rules(
+                run,
+                "script",
+                (
+                    lambda: ai_main(
+                        llm,
+                        persona,
+                        product,
+                        run.topic,
+                        st.get("ref_notes", ""),
+                        length,
+                        "auto",
+                        idea_text,
+                    )
+                )
+                if llm is not None
+                else None,
+                lambda: rules_main(persona, product, run.topic, "", length, "auto", idea_text),
+            )
         lines = [x for x in content.narration if x]
         if len(lines) < 2:
             raise AutoError("Kịch bản tự động quá ngắn sau khi bỏ các chỗ cần trải nghiệm thật")

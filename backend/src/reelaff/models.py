@@ -454,6 +454,8 @@ class AutoRun(SQLModel, table=True):
     stock_mode: str = "auto"  # tự chọn cảnh nền: off | auto | pixabay | pexels
     length: str = "medium"  # độ dài nội dung chính: short | medium | long
     preset: str = ""  # "" | stickman_story (Người que kể chuyện) | auto (tự chọn theo nội dung)
+    reference_id: int | None = None  # làm từ video mẫu (Xoay mới / áp cấu trúc)
+    rewrite: str = "close"  # Bám sát | Cân bằng | Sáng tạo (references/engage.Style)
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 
@@ -619,6 +621,16 @@ class AiBudget(SQLModel, table=True):
     monthly_vnd: float = 0
     warn_percent: int = 80
     hard_stop: bool = False  # vượt trần -> ngừng gọi AI (dùng mẫu có sẵn) cho tới tháng sau
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class Brief(SQLModel, table=True):
+    """Phiếu sản xuất đang soạn: mọi lối vào (Video mẫu, Xu hướng, Ý tưởng, Sản phẩm…) chỉ điền
+    sẵn phiếu này rồi mở cùng một luồng Tạo video; các bước sau đọc lại từ đây."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True, unique=True)
+    data_json: str = "{}"
     updated_at: datetime = Field(default_factory=utcnow)
 
 

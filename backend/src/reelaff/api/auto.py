@@ -20,7 +20,7 @@ from reelaff.auto import (
     start_run,
 )
 from reelaff.characters import owned_character, owned_series
-from reelaff.models import AutoRun, Product, User
+from reelaff.models import AutoRun, Product, Reference, User
 from reelaff.storyboard.split import strip_links
 
 router = APIRouter(prefix="/api/auto", tags=["auto"])
@@ -40,12 +40,15 @@ class AutoIn(BaseModel):
     stock_mode: StockMode | None = None  # None = theo chuỗi, không có chuỗi thì "auto"
     length: Length = "medium"  # độ dài nội dung chính (~20 / ~40 / ~60 giây)
     preset: Literal["", "stickman_story", "auto"] = ""  # Người que / tự chọn theo nội dung
+    # Từ video mẫu: không có sản phẩm = Xoay mới cùng câu chuyện; có sản phẩm = áp cấu trúc mẫu
+    reference_id: int | None = None
+    rewrite: Literal["close", "balanced", "creative"] = "close"
 
     @model_validator(mode="after")
     def _need_subject(self):
         self.topic = strip_links(self.topic.strip())
-        if self.product_id is None and not self.topic:
-            raise ValueError("Chọn một sản phẩm hoặc nhập chủ đề")
+        if self.product_id is None and not self.topic and self.reference_id is None:
+            raise ValueError("Chọn một sản phẩm, video mẫu hoặc nhập chủ đề")
         return self
 
 
@@ -70,6 +73,12 @@ def validate_subject(session: Session, user: User, body: AutoIn) -> None:
     for cid in (body.host_id, body.guest_id):
         if cid is not None and owned_character(session, user, cid) is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy nhân vật")
+    if body.reference_id is not None:
+        ref = session.get(Reference, body.reference_id)
+        if ref is None or ref.user_id != user.id:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy video mẫu")
+        if not body.topic and body.product_id is None:
+            body.topic = (ref.title or "Video mẫu")[:120]
 
 
 def _stock_mode(session: Session, user: User, body: AutoIn) -> str:
@@ -102,6 +111,8 @@ def new_run(
         stock_mode=_stock_mode(session, user, body),
         length=body.length,
         preset=body.preset,
+        reference_id=body.reference_id,
+        rewrite=body.rewrite,
     )
     if ref_notes:  # học từ video mẫu: giữ đúng ý chính (xem references/fidelity.py)
         run.state_json = json.dumps({"ref_notes": ref_notes}, ensure_ascii=False)
@@ -170,15 +181,18 @@ class BatchIn(BaseModel):
     stock_mode: StockMode | None = None
     length: Length = "medium"
     preset: Literal["", "stickman_story", "auto"] = ""
+    reference_ids: list[int] = Field(default_factory=list, max_length=MAX_BATCH)  # nhiều mẫu
+    rewrite: Literal["close", "balanced", "creative"] = "close"
 
     @model_validator(mode="after")
     def _clean(self):
         self.product_ids = list(dict.fromkeys(self.product_ids))
+        self.reference_ids = list(dict.fromkeys(self.reference_ids))
         topics = [strip_links(t.strip())[:120] for t in self.topics]
         self.topics = list(dict.fromkeys(t for t in topics if t))
-        n = len(self.product_ids) + len(self.topics)
+        n = len(self.product_ids) + len(self.topics) + len(self.reference_ids)
         if n == 0:
-            raise ValueError("Chọn ít nhất một sản phẩm hoặc nhập một chủ đề")
+            raise ValueError("Chọn ít nhất một sản phẩm, video mẫu hoặc nhập một chủ đề")
         if n > MAX_BATCH:
             raise ValueError(f"Mỗi lần tối đa {MAX_BATCH} video")
         return self
@@ -234,7 +248,7 @@ def create_batch(
     active = session.exec(
         select(AutoRun.id).where(AutoRun.user_id == user.id, AutoRun.status.in_(ACTIVE))
     ).all()
-    n = len(body.product_ids) + len(body.topics)
+    n = len(body.product_ids) + len(body.topics) + len(body.reference_ids)
     if len(active) + n > MAX_ACTIVE:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
@@ -252,6 +266,16 @@ def create_batch(
         else:
             subjects.append(AutoIn(product_id=pid, **shared))
     subjects += [AutoIn(topic=t, **shared) for t in body.topics]
+    for rid in body.reference_ids:
+        ref = session.get(Reference, rid)
+        if ref is None or ref.user_id != user.id:
+            skipped.append(
+                {"reference_id": rid, "name": None, "reason": "Không tìm thấy video mẫu"}
+            )
+        else:
+            item = AutoIn(reference_id=rid, rewrite=body.rewrite, **shared)
+            item.topic = (ref.title or "Video mẫu")[:120]
+            subjects.append(item)
     if not subjects:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,

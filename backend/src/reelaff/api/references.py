@@ -591,7 +591,14 @@ def apply_ref(
 ) -> dict:
     """Viết nội dung MỚI theo giọng kênh: dùng cấu trúc / kỹ thuật của mẫu, không chép lời gốc.
     Chế độ tự động (không xưng đã dùng, không bịa thông tin), có dòng công khai nếu là sản phẩm."""
-    r = owned_ref(session, user, ref_id)
+    return write_from_ref(session, c, user, owned_ref(session, user, ref_id), body)
+
+
+def write_from_ref(
+    session: Session, c: AppContext, user: User, r: Reference, body: ApplyIn
+) -> dict:
+    """Dùng chung cho nút Viết ở Video mẫu và cho Tự động / Hàng loạt từ video mẫu: cùng kiểm
+    tra giữ ý chính, không chép lời gốc, độ cuốn hút."""
     a = json.loads(r.analysis_json or "{}")
     product = owned_product(session, user, body.product_id) if body.product_id else None
     llm = ai_client(session, c, user)
