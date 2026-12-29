@@ -6,7 +6,7 @@ import type { ReviewNhanhProps } from "@video/templates/ReviewNhanh/schema";
 
 import { ApiError } from "./api-error";
 import { startTask } from "./tasks";
-import type { Brief, ChannelReport, KeywordReport, NicheChannel, OutlierVideo, ResearchHistoryItem, ResearchMeta, ResearchOptions, ResearchVideo, ScriptScoreResult, VideoInsight, ImageGenOptions, ImageGenResult, ImageKind, TikTokPack, TrendOptions, TrendQuery, TrendResult, StudioAction, StudioBoard, StudioBulkResult, McpState, AssetLibraryData, AiUsage, Acting, BrandDna, BrandDnaState, DnaAnalysis, AiCommandResult, EditOp, EditorPresets, TimedWord, VariationResult, VideoVersionItem, AutopilotConfig, AutopilotData, AutopilotDigest, PlanItem, ActingCatalog, AiChoice, AiSettings, Aspect, AutoBatch, AutoInput, AutoRun, BatchInput, BrandKit, ChannelProfile, Character, CharacterInput, CharacterLibrary, CheckResponse, CheckResult, ContentLength, ContentSection, DashboardData, FreeformOptions, Idea, IdeasResult, IdeaStatus, Integration, MainContent, ManualProductInput, Offer, OfferPage, OfferSort, Onboarding, PostDraft, Product, Provider, QueueData, QueueItem, Reference, ReferenceApply, ReferenceLinkResult, ReportSummary, SaveResult, SceneEdit, ScriptsResult, Series, SeriesInput, SettingId, StockItem, StockProvider, Storyboard, User, Video, Workflow, RemixStyle, Preset, Look, AiCallEstimate } from "./types";
+import type { Brief, ChannelReport, KeywordReport, NicheChannel, OutlierVideo, ResearchHistoryItem, ResearchMeta, ResearchOptions, ResearchVideo, ScriptScoreResult, VideoInsight, ImageGenOptions, ImageGenResult, ImageKind, TikTokPack, TrendOptions, TrendQuery, TrendResult, StudioAction, StudioBoard, StudioBulkResult, McpState, AssetLibraryData, AiUsage, Acting, BrandDna, BrandDnaState, DnaAnalysis, AiCommandResult, EditOp, EditorPresets, TimedWord, VariationResult, VideoVersionItem, AutopilotConfig, AutopilotData, AutopilotDigest, PlanItem, ActingCatalog, AiChoice, AiSettings, Aspect, AutoBatch, AutoInput, AutoRun, BatchInput, BrandKit, ChannelProfile, Character, CharacterInput, CharacterLibrary, CheckResponse, CheckResult, ContentLength, ContentSection, DashboardData, FreeformOptions, Idea, IdeasResult, IdeaStatus, Integration, MainContent, ManualProductInput, Offer, OfferPage, OfferSort, Onboarding, PostDraft, Product, Provider, QueueData, QueueItem, Reference, ReferenceApply, ReferenceLinkResult, ReportSummary, SaveResult, SceneEdit, ScriptsResult, Series, SeriesInput, SettingId, StockItem, StockProvider, Storyboard, User, Video, Workflow, RemixStyle, Preset, Look, AiCallEstimate, VoiceCatalog, VoicePreview } from "./types";
 
 export { ApiError } from "./api-error";
 
@@ -248,6 +248,13 @@ export const api = {
   briefSuggestions: () => request<{ video_id: number; title: string; why: string; brief: Pick<Brief, "source" | "product" | "topic" | "style" | "host" | "series"> & { source: "product" | "topic" } }[]>("GET", "/api/brief/suggestions"),
   saveBrief: (b: Brief) => request<Brief>("PUT", "/api/brief", b),
   reference: (id: number) => request<Reference>("GET", `/api/references/${id}`),
+  voiceCatalog: () => request<VoiceCatalog>("GET", "/api/voices/catalog"),
+  voicePreview: (voice: string, text = "", videoId?: number) =>
+    request<VoicePreview>("POST", "/api/voices/preview", { voice, text, video_id: videoId ?? null }),
+  voiceFavorite: (voice: string, favorite: boolean) => request<{ favorites: string[] }>("PUT", "/api/voices/favorite", { voice, favorite }),
+  voiceDefault: (voice: string) => request<{ default: string }>("PUT", "/api/voices/default", { voice }),
+  voiceReread: (videoId: number, voice: string) =>
+    request<{ scenes: number; total?: number }>("GET", `/api/voices/reread/${videoId}?voice=${encodeURIComponent(voice)}`),
   referenceEstimate: (id: number, count = 1) => request<AiCallEstimate>("GET", `/api/references/${id}/estimate?count=${count}`),
   storyboard: (id: number) => request<Storyboard>("GET", `/api/videos/${id}/storyboard`),
   updateVideo: (

@@ -1,5 +1,6 @@
 "use client";
 
+import { VoiceField } from "@/features/voices/VoicePicker";
 import { Crown, Loader2, Plus, Sparkles } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 
@@ -231,14 +232,7 @@ function Editor({ lib, current, onSaved }: { lib: CharacterLibrary; current: Cha
             </label>
             <label className="block space-y-2">
               <span className="text-sm text-muted">Giọng đọc (preset)</span>
-              <select aria-label="Giọng đọc" className={fieldCls} value={form.voice} onChange={(e) => set("voice", e.target.value)}>
-                <option value="">Giọng mặc định của kênh</option>
-                {lib.voices.map((v) => (
-                  <option key={v} value={v}>
-                    {v}
-                  </option>
-                ))}
-              </select>
+              <VoiceField ariaLabel="Giọng đọc" emptyLabel="Giọng mặc định của kênh" voices={lib.voices} className={fieldCls} value={form.voice} onChange={(v) => set("voice", v)} />
             </label>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">

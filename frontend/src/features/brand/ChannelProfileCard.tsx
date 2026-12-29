@@ -1,5 +1,6 @@
 "use client";
 
+import { VoiceField } from "@/features/voices/VoicePicker";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 import { Skeleton } from "@/components/ui/Feedback";
@@ -184,17 +185,7 @@ export function ChannelProfileCard() {
           <div className="grid gap-4 md:grid-cols-2">
             <label className="block space-y-2">
               <span className="text-sm text-muted">Giọng đọc mặc định (preset VieNeu)</span>
-              <select
-                aria-label="Giọng đọc mặc định"
-                className={area}
-                value={c.default_voice}
-                onChange={(e) => set({ default_voice: e.target.value })}
-              >
-                <option value="">Mặc định hệ thống</option>
-                {voices.map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </select>
+              <VoiceField ariaLabel="Giọng đọc mặc định" emptyLabel="Mặc định hệ thống" voices={voices} className={area} value={c.default_voice} onChange={(v) => set({ default_voice: v })} />
             </label>
             <TextField
               label="Độ dài video mục tiêu (giây)"

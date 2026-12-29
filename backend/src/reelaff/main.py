@@ -43,6 +43,7 @@ from reelaff.api import research as research_api
 from reelaff.api import studio as studio_api
 from reelaff.api import tiktok as tiktok_api
 from reelaff.api import trends as trends_api
+from reelaff.api import voices as voices_api
 from reelaff.api.deps import AppContext
 from reelaff.auto import process_auto_job, recover_runs
 from reelaff.bgtasks import TaskRunner, recover_tasks
@@ -59,6 +60,7 @@ from reelaff.storyboard.pipeline import (
     process_next,
     recover_interrupted,
 )
+from reelaff.tts.previews import VoicePreviews
 
 log = logging.getLogger("reelaff.worker")
 VIDEO_DIR = Path(__file__).resolve().parents[3] / "video"
@@ -290,6 +292,8 @@ def create_app(
     )
 
     ctx_ref = app.state.ctx
+    # Nghe thử giọng chạy nền khi có luồng nền (test: đọc ngay, không mở luồng)
+    ctx_ref.voice_previews = VoicePreviews(pipeline, background=run_worker)
     if True:  # job "auto" dùng AppContext của app này (khoá AI, nhà cung cấp)
         pipeline.auto_handler = lambda session, payload: process_auto_job(session, payload, ctx_ref)
 
@@ -326,6 +330,7 @@ def create_app(
         tiktok_api,
         research_api,
         brief_api,
+        voices_api,
     ):
         app.include_router(module.router)
     return app

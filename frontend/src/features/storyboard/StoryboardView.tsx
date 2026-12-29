@@ -1,5 +1,7 @@
 "use client";
 
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { VoiceField } from "@/features/voices/VoicePicker";
 import { CheckCheck, Clapperboard, Download, Film, ImagePlus, Plus, Sparkles, TriangleAlert, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -64,6 +66,14 @@ export function StoryboardView({ videoId, pollMs = POLL_MS }: { videoId: number;
     return () => clearInterval(t);
   }, [working, videoId, pollMs, setData]);
 
+  const [voiceAsk, setVoiceAsk] = useState<{ voice: string; scenes: number } | null>(null);
+  const askVoice = async (voice: string) => {
+    const vid = data?.video.id;
+    if (!vid || voice === data?.video.voice) return;
+    const n = await api.voiceReread(vid, voice).then((r) => r.scenes, () => 0);
+    if (n > 0) setVoiceAsk({ voice, scenes: n });
+    else void run(() => api.updateVideo(vid, { voice }), "Đã đổi giọng");
+  };
   const run = useCallback(
     async (fn: () => Promise<Storyboard>, success?: string) => {
       setPending(true);
@@ -134,17 +144,30 @@ export function StoryboardView({ videoId, pollMs = POLL_MS }: { videoId: number;
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <select
-              aria-label="Giọng đọc"
+            <VoiceField
+              ariaLabel="Giọng đọc"
+              voices={data.voices}
               className="rounded-full bg-surface-2 px-4 py-2 text-sm outline-none disabled:opacity-60"
               value={video.voice ?? ""}
               disabled={locked}
-              onChange={(e) => void run(() => api.updateVideo(video.id, { voice: e.target.value }), "Đã đổi giọng, các cảnh cần tạo lại")}
+              videoId={video.id}
+              onChange={(v) => void askVoice(v)}
+            />
+            <ConfirmDialog
+              open={voiceAsk !== null}
+              title={`Đổi sang giọng “${voiceAsk?.voice ?? ""}”?`}
+              confirmLabel="Đổi giọng"
+              onCancel={() => setVoiceAsk(null)}
+              onConfirm={() => {
+                const v = voiceAsk?.voice ?? "";
+                setVoiceAsk(null);
+                void run(() => api.updateVideo(video.id, { voice: v }), "Đã đổi giọng. Bấm tạo cảnh khi bạn sẵn sàng đọc lại.");
+              }}
             >
-              {data.voices.map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
+              <p>
+                {voiceAsk?.scenes ?? 0} cảnh đã có tiếng sẽ phải đọc lại bằng giọng mới. App không tự đọc lại: lời, hình và các lựa chọn khác giữ nguyên, bạn bấm tạo cảnh khi sẵn sàng.
+              </p>
+            </ConfirmDialog>
             <div className="flex rounded-full bg-surface-2 p-1" role="radiogroup" aria-label="Tỉ lệ khung hình">
               {ASPECTS.map((a) => (
                 <button

@@ -1304,3 +1304,30 @@ export interface NameHint {
   host: string;
   suggestion: string;
 }
+
+/** Giọng preset trong bộ chọn giọng (thông tin đúng như tệp giọng VieNeu ghi). */
+export interface VoiceRow {
+  name: string;
+  gender: string;
+  region: string;
+  style: string;
+  favorite: boolean;
+  sample: VoicePreview;
+}
+
+export interface VoicePreview {
+  key: string;
+  status: "ready" | "pending" | "missing" | "error";
+  url?: string;
+  error?: string;
+  text?: string;
+  seconds?: number;
+}
+
+export interface VoiceCatalog {
+  voices: VoiceRow[];
+  default: string;
+  sample_text: string;
+  max_text: number;
+  speed_supported: boolean;
+}

@@ -21,6 +21,34 @@ PRESET_VOICES: tuple[str, ...] = (
 )
 
 
+ENGINE_TAG = "vieneu-v3turbo"  # đổi khi đổi mô hình / cách đọc -> đoạn nghe thử cũ hết hiệu lực
+# VieNeu v3 Turbo không có tham số tốc độ đọc: không hiện nút tốc độ (nghe thử = bản dựng thật).
+SPEED_SUPPORTED = False
+
+
+def voice_info() -> dict[str, dict]:
+    """Thông tin giọng đúng như tệp giọng của VieNeu ghi (giới tính, vùng, phong cách).
+    Không bịa: trường nào tệp không ghi thì để trống. Không cần nạp mô hình."""
+    import json
+
+    try:
+        import vieneu  # type: ignore[import-not-found]
+
+        path = Path(vieneu.__file__).parent / "assets" / "voices_v3_turbo.json"
+        presets = json.loads(path.read_text(encoding="utf-8")).get("presets", {})
+    except Exception:  # noqa: BLE001 — chưa cài VieNeu: không có mô tả
+        presets = {}
+    out: dict[str, dict] = {}
+    for name in PRESET_VOICES:
+        v = presets.get(name, {})
+        parts = [p.strip() for p in str(v.get("description", "")).split("·")]
+        g = {"male": "Nam", "female": "Nữ"}.get(v.get("gender", ""), "")
+        region = parts[1] if len(parts) >= 3 and parts[1] in ("Bắc", "Trung", "Nam") else ""
+        style = parts[-1] if len(parts) >= 3 else ""
+        out[name] = {"gender": g, "region": region, "style": style}
+    return out
+
+
 class VoiceNotAllowedError(ValueError):
     pass
 

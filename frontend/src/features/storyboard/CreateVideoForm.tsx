@@ -1,5 +1,6 @@
 "use client";
 
+import { VoiceField } from "@/features/voices/VoicePicker";
 import { Sparkles, Wand2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -214,15 +215,7 @@ export function CreateVideoForm({ productId, embedded = false, preset = "", cast
           </span>
         </div>
         <div className="grid gap-4 md:grid-cols-2">
-          <label className="block space-y-1">
-            <span className="text-sm font-medium">Giọng đọc (preset VieNeu)</span>
-            <select name="voice" aria-label="Giọng đọc" className={field} defaultValue="">
-              <option value="">Mặc định</option>
-              {(voices.data ?? []).map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          </label>
+          <VoiceField name="voice" label="Giọng đọc (preset VieNeu)" ariaLabel="Giọng đọc" emptyLabel="Mặc định" voices={voices.data ?? []} className={field} />
           <fieldset className="space-y-1">
             <legend className="text-sm font-medium">Tỉ lệ khung hình</legend>
             <div className="flex gap-3 pt-1 text-sm">

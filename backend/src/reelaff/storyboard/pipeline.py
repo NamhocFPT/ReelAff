@@ -12,6 +12,7 @@ import re
 import socket
 import subprocess
 import tempfile
+import threading
 import wave
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -373,6 +374,8 @@ class PipelineDeps:
     # "Tự động tạo video": main.py gắn hàm chạy các bước AI (cần AppContext để lấy khoá AI)
     auto_handler: Callable[[Session, dict], None] | None = field(default=None, repr=False)
     _tts: TTSEngine | None = field(default=None, init=False, repr=False)
+    # Một mô hình VieNeu dùng chung cho dựng video và nghe thử: đọc lần lượt từng câu
+    tts_lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
     _transcriber: Transcriber | None = field(default=None, init=False, repr=False)
     _transcriber_loaded: bool = field(default=False, init=False, repr=False)
 
@@ -384,6 +387,10 @@ class PipelineDeps:
         if self._tts is None:  # VieNeu nạp mô hình lâu -> chỉ nạp một lần
             self._tts = self.tts_factory()
         return self._tts
+
+    def synthesize(self, text: str, voice: str, out_path: Path) -> Path:
+        with self.tts_lock:
+            return self.tts().synthesize(text, voice, out_path)
 
     def transcriber(self) -> Transcriber | None:
         if not self._transcriber_loaded:
@@ -655,7 +662,7 @@ def run_scene(session: Session, scene: Scene, deps: PipelineDeps) -> Scene:
             enter(SceneStatus.GENERATING_VOICE)
             audio_name = f"scene{scene.id}-v{scene.attempts}.wav"
             voice = (video.friend_voice if scene.speaker == "friend" else None) or video.voice
-            deps.tts().synthesize(scene.narration, voice or "", folder / audio_name)
+            deps.synthesize(scene.narration, voice or "", folder / audio_name)
             scene.audio_path = audio_name
             scene.audio_duration = round(audio_seconds(folder / audio_name), 3)
 

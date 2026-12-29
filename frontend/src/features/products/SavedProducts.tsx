@@ -1,5 +1,6 @@
 "use client";
 
+import { VoiceField } from "@/features/voices/VoicePicker";
 import { Clapperboard, Copy, ImageIcon, Link2, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
@@ -53,12 +54,7 @@ function LinkForm({ product, voices, onDone }: { product: Product; voices: strin
         <input name="reel" placeholder={`Mã Reel (mặc định p${product.id})`} aria-label="Mã Reel" className={input} />
         <input name="template" defaultValue="reviewnhanh" aria-label="Template" className={input} />
         <input name="hook" placeholder="Hook (vd h1)" aria-label="Hook" className={input} />
-        <select name="voice" aria-label="Giọng" className={input} defaultValue="">
-          <option value="">Giọng (tuỳ chọn)</option>
-          {voices.map((v) => (
-            <option key={v}>{v}</option>
-          ))}
-        </select>
+        <VoiceField name="voice" ariaLabel="Giọng" emptyLabel="Giọng (tuỳ chọn)" voices={voices} className={input} />
       </div>
       <button
         type="submit"

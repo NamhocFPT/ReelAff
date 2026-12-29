@@ -1,5 +1,6 @@
 "use client";
 
+import { VoiceField } from "@/features/voices/VoicePicker";
 import { Link2, Sparkles, Unlink } from "lucide-react";
 
 import { api } from "@/lib/api";
@@ -117,18 +118,16 @@ export function FreeVideoSettings({
         {!video.affiliate && video.use_friend && (
           <label className="block space-y-1">
             <span className="text-xs text-muted">Giọng của {video.friend_name}</span>
-            <select
-              aria-label="Giọng bạn diễn"
+            <VoiceField
+              ariaLabel="Giọng bạn diễn"
+              emptyLabel="Giống giọng người dẫn"
+              voices={voices}
               className={field}
               disabled={locked}
+              videoId={video.id}
               value={video.friend_voice ?? ""}
-              onChange={(e) => void run(() => api.updateVideo(video.id, { friend_voice: e.target.value }), "Đã đổi giọng bạn diễn")}
-            >
-              <option value="">Giống giọng Vẹt</option>
-              {voices.map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
+              onChange={(v) => void run(() => api.updateVideo(video.id, { friend_voice: v }), "Đã đổi giọng bạn diễn")}
+            />
           </label>
         )}
       </div>

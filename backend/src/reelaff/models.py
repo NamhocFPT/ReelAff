@@ -335,6 +335,7 @@ class BrandKit(SQLModel, table=True):
         '["Vẹt soi giá", "Vẹt so sánh", "Vẹt mách mẹo", "Top 3 Vẹt chọn", "Đừng mua nếu…"]'
     )
     default_voice: str = ""  # trống = giọng mặc định của hệ thống
+    favorite_voices: str = "[]"  # giọng đã gắn sao (đưa lên đầu danh sách)
     target_seconds: int = 18
     # Bạn diễn thứ hai (nhân vật tròn tự vẽ) cho cảnh thoại của video nội dung tự do
     friend_name: str = "Mây"

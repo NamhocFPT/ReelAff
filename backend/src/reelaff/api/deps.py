@@ -28,6 +28,8 @@ class AppContext:
     # Phân cảnh: Claude (None khi chưa có khoá API -> chia bằng luật) + pipeline tạo cảnh
     splitter_factory: Callable[[], object | None] | None = None
     pipeline: object | None = None
+    # Nghe thử giọng (tạo khi cần, dùng chung mô hình đọc với pipeline)
+    voice_previews: object | None = None
     # Gợi ý từ khoá cảnh nền bằng Claude (None -> bảng từ cố định)
     keyword_suggester_factory: Callable[[], object | None] | None = None
     # Claude: tạo client từ khoá API của người dùng (test thay bằng client giả)
