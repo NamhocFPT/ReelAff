@@ -74,6 +74,7 @@ from reelaff.storyboard.split import (
     split_script,
     strip_links,
 )
+from reelaff.storyboard.style_pick import StylePick, pick_style
 from reelaff.tts.engine import PRESET_VOICES
 
 router = APIRouter(prefix="/api", tags=["storyboard"])
@@ -104,7 +105,8 @@ class CreateVideoIn(BaseModel):
     series_id: int | None = None
     # Mẫu phong cách: "stickman_story" = Người que kể chuyện (bảng trắng vẽ tay + âm thanh,
     # mọi cảnh đều có hoạt cảnh)
-    preset: Literal["", "stickman_story"] = ""
+    # "auto" = tự chọn phong cách + người dẫn theo nội dung (storyboard/style_pick.py)
+    preset: Literal["", "stickman_story", "auto"] = ""
 
     @field_validator("script")
     @classmethod
@@ -452,6 +454,7 @@ def storyboard_out(session: Session, video: Video, product: Product | None) -> d
             "template": video.template,
             "look": video.look,
             "sfx": video.sfx,
+            "style_reason": video.style_reason,
             "status": video.status,
             "script_text": video.script_text,
             "split_source": video.split_source,
@@ -498,8 +501,23 @@ def create_video(
     return storyboard_out(session, video, product)
 
 
+def recent_looks(session: Session, user: User, n: int = 2) -> list[str]:
+    """Phong cách của các video tự chọn gần nhất (mới nhất trước) để không lặp quá nhiều."""
+    rows = session.exec(
+        select(Video.look)
+        .where(Video.user_id == user.id, Video.style_reason != "")
+        .order_by(Video.id.desc())  # type: ignore[union-attr]
+        .limit(n)
+    ).all()
+    return list(rows)
+
+
 def build_video(
-    session: Session, c: AppContext, user: User, body: CreateVideoIn
+    session: Session,
+    c: AppContext,
+    user: User,
+    body: CreateVideoIn,
+    pick: StylePick | None = None,
 ) -> tuple[Video, Product | None]:
     """Tạo video + phân cảnh (dùng cho tạo tay và "Tự động tạo video")."""
     product = None
@@ -523,7 +541,21 @@ def build_video(
     if body.series_id is not None and series is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy chuỗi video")
     host = owned_character(session, user, body.host_id or (series.host_id if series else None))
-    if body.preset == "stickman_story" and (host is None or host.species != "stickman"):
+    if body.preset == "auto" and pick is None:
+        pick = pick_style(
+            f"{body.topic}\n{body.script}", product is not None, recent_looks(session, user)
+        )
+    # Người que khi: chọn mẫu Người que, hoặc máy chọn người que (trừ khi chuỗi / bạn đã chọn
+    # người dẫn, hoặc video sản phẩm vẫn để người dẫn của kênh)
+    want_stick = body.preset == "stickman_story" or (
+        body.preset == "auto"
+        and pick is not None
+        and pick.stickman
+        and product is None
+        and not body.host_id
+        and not (series and series.host_id)
+    )
+    if want_stick and (host is None or host.species != "stickman"):
         host = stickman_host(session, user)
     host = host or default_host(session, user)
     guest = owned_character(session, user, body.guest_id or series_guest_id(series))
@@ -575,8 +607,17 @@ def build_video(
         )
         session.add(idea)
     apply_series(video, series, session)
-    if body.preset == "stickman_story":
-        video.look, video.sfx = "whiteboard", True
+    if body.preset == "auto" and pick is not None:
+        video.look, video.sfx = pick.look, pick.sfx
+        video.style_reason = f"Tự chọn: {pick.label} – {pick.reason}"
+    stick_board = (
+        body.preset == "auto"
+        and host.species == "stickman"
+        and video.look in ("whiteboard", "mono")
+    )
+    if body.preset == "stickman_story" or stick_board:
+        if body.preset == "stickman_story":
+            video.look, video.sfx = "whiteboard", True
         # mọi cảnh đều là hoạt cảnh của người que (không cảnh chữ riêng)
         drafts = [
             d
@@ -674,6 +715,8 @@ def update_video(
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT, "Phong cách hình không hợp lệ"
             )
+        if body.look != video.look:
+            video.style_reason = ""  # bạn đã chọn tay -> bỏ lý do tự chọn
         video.look = body.look
     if body.sfx is not None:
         video.sfx = body.sfx

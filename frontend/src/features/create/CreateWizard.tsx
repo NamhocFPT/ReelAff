@@ -119,7 +119,15 @@ function SourceStep({ flow, set }: { flow: Flow; set: (p: Partial<Flow>) => void
           </div>
           <div>
             <p className="mb-2 text-sm font-semibold">Phong cách</p>
-            <div role="radiogroup" aria-label="Phong cách" className="grid gap-3 md:grid-cols-2">
+            <div role="radiogroup" aria-label="Phong cách" className="grid gap-3 md:grid-cols-3">
+              <Choice
+                on={flow.style === "auto"}
+                onClick={() => set({ style: "auto" })}
+                disabled={flow.source === "draft"}
+                icon={Sparkles}
+                title="Tự chọn theo nội dung"
+                text="Máy xem nội dung rồi chọn phong cách, người dẫn và âm thanh; luôn đổi tay được."
+              />
               <Choice on={flow.style === "default"} onClick={() => set({ style: "default" })} icon={Palette} title="Mặc định" text="Linh vật của kênh, bối cảnh màu, hoạt cảnh theo lời nói." />
               <Choice
                 on={flow.style === "stickman"}
@@ -153,7 +161,7 @@ function summaryLines(flow: Flow): [string, string][] {
     ["Nguồn", flow.source ? SOURCE_INFO[flow.source].title : "Chưa chọn"],
     ["Cách làm", flow.mode === "auto" ? "Tự động 1 bấm" : "Tự làm từng bước"],
     ["Số lượng", flow.count === "batch" ? "Hàng loạt" : "1 video"],
-    ["Phong cách", flow.style === "stickman" ? "Người que kể chuyện" : "Mặc định"],
+    ["Phong cách", flow.style === "stickman" ? "Người que kể chuyện" : flow.style === "auto" ? "Tự chọn theo nội dung" : "Mặc định"],
   ];
 }
 

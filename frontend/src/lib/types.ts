@@ -603,6 +603,8 @@ export interface Storyboard {
     /** Phong cách hình + hiệu ứng âm thanh */
     look?: Look;
     sfx?: boolean;
+    /** "Tự chọn: … – vì …" khi máy chọn phong cách theo nội dung */
+    style_reason?: string;
     status: VideoStatus;
     script_text: string | null;
     split_source: "claude" | "rules" | null;
@@ -888,7 +890,7 @@ export interface AutoInput {
   preset?: Preset;
 }
 /** Mẫu phong cách: "" = mặc định, "stickman_story" = Người que kể chuyện */
-export type Preset = "" | "stickman_story";
+export type Preset = "" | "stickman_story" | "auto";
 
 export interface AutoBatch {
   id: string;

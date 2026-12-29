@@ -10,7 +10,7 @@ import { LoadError, PageSkeleton } from "@/components/ui/PageState";
 import { useToast } from "@/components/ui/Toast";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
-import type { AutopilotConfig, AutopilotData, PlanItem, PlanStatus } from "@/lib/types";
+import type { AutopilotConfig, AutopilotData, PlanItem, PlanStatus, Preset } from "@/lib/types";
 
 const STATUS: Record<PlanStatus, { label: string; tone: string }> = {
   planned: { label: "Đã lên kế hoạch", tone: "bg-surface-2 text-muted" },
@@ -62,7 +62,7 @@ function SettingsCard({ data, onSaved }: { data: AutopilotData; onSaved: () => v
       series_id: c.series_id,
       auto_schedule: c.auto_schedule,
       min_hook_score: c.min_hook_score ?? 0,
-      preset: c.preset ?? "",
+      preset: c.preset ?? "auto",
     };
   });
   const [busy, setBusy] = useState(false);
@@ -153,17 +153,14 @@ function SettingsCard({ data, onSaved }: { data: AutopilotData; onSaved: () => v
           <span className="block text-xs text-muted">Vẫn theo giới hạn Reel/ngày và khoảng cách tối thiểu của Hàng đợi.</span>
         </span>
       </label>
-      <label className="mt-3 flex items-start gap-3 text-sm">
-        <input
-          type="checkbox"
-          className="mt-0.5 size-4 accent-[var(--color-primary)]"
-          checked={form.preset === "stickman_story"}
-          onChange={(e) => set("preset", e.target.checked ? "stickman_story" : "")}
-        />
-        <span className="min-w-0">
-          Làm theo mẫu “Người que kể chuyện”
-          <span className="block text-xs text-muted">Người que vẽ tay trên bảng trắng, từng nét hiện theo lời đọc, có hiệu ứng âm thanh.</span>
-        </span>
+      <label className="mt-3 block space-y-1 text-sm">
+        <span>Phong cách video</span>
+        <select aria-label="Phong cách video" value={form.preset ?? "auto"} onChange={(e) => set("preset", e.target.value as Preset)} className="w-full rounded-xl bg-surface-2 px-3 py-2 text-sm sm:w-auto">
+          <option value="auto">Tự chọn theo nội dung</option>
+          <option value="">Mặc định của kênh</option>
+          <option value="stickman_story">Luôn là Người que kể chuyện</option>
+        </select>
+        <span className="block text-xs text-muted">Không dùng một phong cách quá 2 video liền. Chuỗi đã chọn người dẫn thì giữ người dẫn của chuỗi.</span>
       </label>
       <label className="mt-3 flex items-start gap-3 text-sm">
         <input

@@ -280,7 +280,21 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
         raise AutoError(NO_PHOTO)
     series = owned_series(session, user, run.series_id)
     host = owned_character(session, user, run.host_id or (series.host_id if series else None))
-    if run.preset == "stickman_story" and (host is None or host.species != "stickman"):
+    pick = None
+    if run.preset == "auto":  # chọn theo chủ đề trước khi viết để giọng văn khớp người dẫn
+        from reelaff.api.storyboard import recent_looks
+        from reelaff.storyboard.style_pick import pick_style
+
+        subject = product.name if product else run.topic
+        pick = pick_style(subject, product is not None, recent_looks(session, user))
+    want_stick = run.preset == "stickman_story" or (
+        pick is not None
+        and pick.stickman
+        and product is None
+        and not run.host_id
+        and not (series and series.host_id)
+    )
+    if want_stick and (host is None or host.species != "stickman"):
         from reelaff.characters import stickman_host
 
         host = stickman_host(session, user)
@@ -432,9 +446,9 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
             guest_id=guest.id if guest else None,
             series_id=series.id if series else None,
             use_friend=bool(guest),
-            preset="stickman_story" if run.preset == "stickman_story" else "",
+            preset=run.preset if run.preset in ("stickman_story", "auto") else "",
         )
-        video, _ = build_video(session, c, user, body)
+        video, _ = build_video(session, c, user, body, pick=pick)
         run.video_id = video.id
         scenes = ensure_editable(session, video)
         mark(run, "split", "done", f"{len(scenes)} cảnh ({video.split_source})")

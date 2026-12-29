@@ -27,7 +27,7 @@ class ConfigIn(BaseModel):
     series_id: int | None = None
     auto_schedule: bool = True
     min_hook_score: int = Field(default=0, ge=0, le=10)
-    preset: Literal["", "stickman_story"] = ""
+    preset: Literal["", "stickman_story", "auto"] = "auto"
 
 
 def config_out(cfg) -> dict:

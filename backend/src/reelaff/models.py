@@ -172,6 +172,7 @@ class Video(SQLModel, table=True):
     # Phong cách hình: color | mono (trắng đen) | whiteboard (bảng trắng) | paint (màu vẽ tay)
     look: str = "color"
     sfx: bool = False  # hiệu ứng âm thanh tự tổng hợp theo hành động
+    style_reason: str = ""  # "Tự chọn: … – vì …" khi để máy chọn phong cách theo nội dung
     aspect: str = "9:16"  # 9:16 | 1:1 | 16:9
     script_text: str | None = None
     split_source: str | None = None  # "claude" | "rules"
@@ -451,7 +452,7 @@ class AutoRun(SQLModel, table=True):
     batch_id: str | None = Field(default=None, index=True)
     stock_mode: str = "auto"  # tự chọn cảnh nền: off | auto | pixabay | pexels
     length: str = "medium"  # độ dài nội dung chính: short | medium | long
-    preset: str = ""  # "" | stickman_story (Người que kể chuyện)
+    preset: str = ""  # "" | stickman_story (Người que kể chuyện) | auto (tự chọn theo nội dung)
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 
@@ -526,7 +527,8 @@ class AutopilotConfig(SQLModel, table=True):
     auto_schedule: bool = True  # video đã DUYỆT thì tự xếp vào giờ đã lên kế hoạch
     # Tự chấm kịch bản (AI) khi tạo tự động: câu mở < ngưỡng thì viết lại câu mở (0 = tắt)
     min_hook_score: int = 0
-    preset: str = ""  # "" | stickman_story: video tự động theo mẫu Người que kể chuyện
+    # "auto" (tự chọn theo nội dung, mặc định) | "" (mặc định của kênh) | stickman_story
+    preset: str = "auto"
     last_run_on: str = ""  # YYYY-MM-DD (giờ VN) của lần chạy hằng ngày gần nhất
     last_run_at: datetime | None = None
     last_note: str = ""

@@ -41,8 +41,10 @@ describe("phong cách Người que", () => {
   it("đọc phong cách từ URL, bản nháp không đổi phong cách, gửi đúng mẫu lên máy chủ", async () => {
     expect(from("source=topic&style=stickman")).toMatchObject({ style: "stickman" });
     expect(from("source=draft&style=stickman")).toMatchObject({ style: "default" });
+    expect(from("source=topic")).toMatchObject({ style: "auto" });
     expect(presetFor(from("source=topic&style=stickman"))).toBe("stickman_story");
-    expect(presetFor(from("source=topic"))).toBe("");
+    expect(presetFor(from("source=topic"))).toBe("auto"); // mặc định: tự chọn theo nội dung
+    expect(presetFor(from("source=topic&style=default"))).toBe("");
     expect(flowQuery({ source: "topic", mode: "auto", count: "one", style: "stickman" })).toBe("/create?source=topic&mode=auto&count=one&style=stickman");
     replace.mockReset();
     search = new URLSearchParams("source=topic&mode=manual&count=one");

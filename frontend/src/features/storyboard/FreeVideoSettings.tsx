@@ -1,6 +1,6 @@
 "use client";
 
-import { Link2, Unlink } from "lucide-react";
+import { Link2, Sparkles, Unlink } from "lucide-react";
 
 import { api } from "@/lib/api";
 import type { Look, Storyboard } from "@/lib/types";
@@ -43,6 +43,11 @@ export function FreeVideoSettings({
           </span>
         )}
       </p>
+      {video.style_reason && (
+        <p className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs text-primary">
+          <Sparkles size={13} className="shrink-0" aria-hidden /> <span className="min-w-0">{video.style_reason}. Đổi phong cách bên dưới nếu muốn.</span>
+        </p>
+      )}
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="block space-y-1">
           <span className="text-xs text-muted">Bối cảnh (khi cảnh không có cảnh nền)</span>

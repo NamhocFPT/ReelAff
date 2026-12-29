@@ -39,7 +39,7 @@ class AutoIn(BaseModel):
     pillar: str = Field(default="", max_length=40)
     stock_mode: StockMode | None = None  # None = theo chuỗi, không có chuỗi thì "auto"
     length: Length = "medium"  # độ dài nội dung chính (~20 / ~40 / ~60 giây)
-    preset: Literal["", "stickman_story"] = ""  # Người que kể chuyện
+    preset: Literal["", "stickman_story", "auto"] = ""  # Người que / tự chọn theo nội dung
 
     @model_validator(mode="after")
     def _need_subject(self):
@@ -169,7 +169,7 @@ class BatchIn(BaseModel):
     pillar: str = Field(default="", max_length=40)
     stock_mode: StockMode | None = None
     length: Length = "medium"
-    preset: Literal["", "stickman_story"] = ""
+    preset: Literal["", "stickman_story", "auto"] = ""
 
     @model_validator(mode="after")
     def _clean(self):
