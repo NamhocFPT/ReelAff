@@ -91,11 +91,19 @@ describe("EditorView", () => {
 
   it("thêm nhãn dán và dựng lại phần đã đổi", async () => {
     const sb = storyboard([scene(1), scene(2)]);
+    // Như máy chủ thật: sau khi bấm dựng lại, hỏi tiến độ vẫn thấy "đang tạo lại". Trước đây GET
+    // luôn trả bản chưa dựng lại, nên vòng hỏi tiến độ (20 ms) có thể xoá dòng tiến độ trước khi
+    // test kịp đọc khi máy đang bận -> test lỗi ngẫu nhiên.
+    const rebuilding = storyboard([scene(1, { status: "queued" }), scene(2, { status: "done" })], {}, { rebuild_pending: true });
+    let rebuilt = false;
     const f = routeFetch({
-      "GET /api/videos/7/storyboard": sb,
+      "GET /api/videos/7/storyboard": () => (rebuilt ? rebuilding : sb),
       "GET /api/videos/7/editor-props": props(),
       "PATCH /api/scenes/1": sb,
-      "POST /api/videos/7/rebuild": storyboard([scene(1, { status: "queued" }), scene(2, { status: "done" })], {}, { rebuild_pending: true }),
+      "POST /api/videos/7/rebuild": () => {
+        rebuilt = true;
+        return rebuilding;
+      },
     });
     view();
     await userEvent.click(await screen.findByRole("button", { name: "🔥 Hot" }));
