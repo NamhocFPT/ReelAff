@@ -4,7 +4,7 @@ import { vi } from "vitest";
 
 const push = vi.fn();
 const logout = vi.fn();
-vi.mock("next/navigation", () => ({ usePathname: () => "/queue", useRouter: () => ({ push }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/queue", useRouter: () => ({ push }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/features/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: 1, name: "An Nguyễn", email: "an@example.com" }, loading: false, logout }),
 }));
