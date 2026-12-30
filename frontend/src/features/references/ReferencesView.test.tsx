@@ -187,4 +187,53 @@ describe("ReferencesView", () => {
     await userEvent.type(screen.getByRole("textbox", { name: "Chủ đề áp dụng" }), "Uống nước");
     expect(screen.getByRole("button", { name: "Viết theo cấu trúc" })).toBeEnabled();
   });
+
+  it("lấy nguyên nội dung mẫu: tự sửa tiêu đề, lời thoại, caption rồi tạo video", async () => {
+    const f = routeFetch({
+      "GET /api/references": [REF],
+      "GET /api/videos": [],
+      "GET /api/products": [],
+      "POST /api/videos": { video: { id: 88 } },
+    });
+    render(<ReferencesView />);
+    await userEvent.click(await screen.findByRole("radio", { name: /Lấy nguyên nội dung mẫu/ }));
+    const scriptBox = screen.getByRole("textbox", { name: "Nội dung video mẫu" });
+    expect(scriptBox).toHaveValue(REF.transcript);
+    await userEvent.clear(scriptBox);
+    await userEvent.type(scriptBox, "Ngủ trưa 20 phút là đủ tỉnh táo cho cả buổi chiều.");
+    await userEvent.clear(screen.getByRole("textbox", { name: "Tiêu đề video từ mẫu" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Tiêu đề video từ mẫu" }), "Ngủ trưa 20 phút");
+    await userEvent.click(screen.getByRole("button", { name: "Tạo video từ nội dung này" }));
+    await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/videos/88"));
+    const call = f.mock.calls.find(([u, init]) => String(u).endsWith("/api/videos") && init?.method === "POST");
+    expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({
+      product_id: null,
+      title: "Ngủ trưa 20 phút",
+      topic: "Ngủ trưa 20 phút",
+      script: "Ngủ trưa 20 phút là đủ tỉnh táo cho cả buổi chiều.",
+    });
+  });
+
+  it("cho phép sửa trực tiếp lời đọc & caption sau khi viết nội dung từ mẫu", async () => {
+    const f = routeFetch({
+      "GET /api/references": [REF],
+      "GET /api/videos": [],
+      "GET /api/products": [],
+      "POST /api/references/7/apply": APPLY,
+      "POST /api/videos": { video: { id: 91 } },
+    });
+    render(<ReferencesView />);
+    await userEvent.click(await screen.findByRole("radio", { name: /Xoay mới nội dung/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Xoay mới nội dung" }));
+    await userEvent.click(await screen.findByRole("button", { name: /Sửa trực tiếp tại đây/ }));
+    const editBox = screen.getByRole("textbox", { name: "Sửa trực tiếp lời đọc" });
+    await userEvent.clear(editBox);
+    await userEvent.type(editBox, "Bản tự sửa trực tiếp đủ dài để chia cảnh ngay.");
+    await userEvent.click(screen.getByRole("button", { name: "Tạo video từ bản này" }));
+    await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/videos/91"));
+    const call = f.mock.calls.find(([u, init]) => String(u).endsWith("/api/videos") && init?.method === "POST");
+    expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({
+      script: "Bản tự sửa trực tiếp đủ dài để chia cảnh ngay.",
+    });
+  });
 });

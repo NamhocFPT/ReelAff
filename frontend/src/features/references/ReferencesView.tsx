@@ -1,7 +1,7 @@
 "use client";
 
 import { AiEstimate } from "./AiEstimate";
-import { BookOpenCheck, ClipboardList, Film, Flame, Link2, Repeat2, ShieldCheck, Sparkles, Target, Trash2, Upload, Wand2 } from "lucide-react";
+import { BookOpenCheck, ClipboardList, FileEdit, Film, Flame, Link2, Repeat2, RotateCcw, ShieldCheck, Sparkles, Target, Trash2, Upload, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState, Notice } from "@/components/ui/Feedback";
 import { LoadError, PageSkeleton } from "@/components/ui/PageState";
 import { DRAFT_KEY } from "@/features/freeform/FreeVideoForm";
+import { findSlots, removeSlots } from "@/features/ideas/slots";
 import { api } from "@/lib/api";
 import { useBgTask } from "@/lib/useBgTask";
 import { createFromRef, presetFor } from "@/features/create/flow";
@@ -328,12 +329,12 @@ function useSavedCast(cast?: Cast): Cast {
   return { preset: presetFor({ style: b?.style ?? "auto" }), host_id: b?.series ? null : (b?.host ?? null), series_id: b?.series ?? null };
 }
 
-/** Viết nội dung mới: áp dụng cấu trúc cho sản phẩm / chủ đề, hoặc xoay mới chủ đề gốc. */
-export function ApplyPanel({ r, initialMode = "structure", cast: given }: { r: Reference; initialMode?: "structure" | "remix"; cast?: Cast }) {
+/** Viết nội dung mới hoặc lấy nguyên nội dung từ mẫu để tự sửa rồi xây dựng video. */
+export function ApplyPanel({ r, initialMode = "structure", cast: given }: { r: Reference; initialMode?: "structure" | "remix" | "direct"; cast?: Cast }) {
   const products = useApi(api.products);
   const router = useRouter();
   const cast = useSavedCast(given);
-  const [mode, setMode] = useState<"structure" | "remix">(given?.product ? "structure" : initialMode);
+  const [mode, setMode] = useState<"structure" | "remix" | "direct">(given?.product ? "structure" : initialMode);
   const [productId, setProductId] = useState(given?.product ? String(given.product) : "");
   const [topic, setTopic] = useState("");
   const [style, setStyle] = useState<RemixStyle>(given?.rewrite ?? "close");
@@ -341,19 +342,34 @@ export function ApplyPanel({ r, initialMode = "structure", cast: given }: { r: R
   const [busy, setBusy] = useState<"write" | "create" | "footage" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [out, setOut] = useState<ReferenceApply | null>(null);
-  const applyBg = useBgTask<ReferenceApply>(`refs:apply:${r.id}`, setOut, setError);
+  const [editingOut, setEditingOut] = useState(false);
+  const [outScriptEdit, setOutScriptEdit] = useState("");
+  const [outCaptionEdit, setOutCaptionEdit] = useState("");
+  const origTranscript = (r.transcript || r.analysis.hook_text || "").trim();
+  const [directTitle, setDirectTitle] = useState(() => (r.title || r.analysis.topic || "").trim());
+  const [directScript, setDirectScript] = useState(() => origTranscript);
+  const [directCaption, setDirectCaption] = useState(() => (r.title || "").trim());
+  const applyBg = useBgTask<ReferenceApply>(
+    `refs:apply:${r.id}`,
+    (next) => {
+      setOut(next);
+      setEditingOut(false);
+    },
+    setError,
+  );
   const busyNow = busy ?? (applyBg.running ? "write" : null);
 
   async function write(regen: number[] = []) {
+    if (mode === "direct") return;
     setBusy("write");
     setError(null);
     try {
       const prev = regen.length && out ? out.narration : undefined;
-      setOut(
-        await applyBg.run(() =>
-          api.applyReference(r.id, { mode, style: mode === "remix" ? style : undefined, product_id: productId ? Number(productId) : undefined, topic: topic.trim() || undefined, prev, regen: regen.length ? regen : undefined }),
-        ),
+      const res = await applyBg.run(() =>
+        api.applyReference(r.id, { mode, style: mode === "remix" ? style : undefined, product_id: productId ? Number(productId) : undefined, topic: topic.trim() || undefined, prev, regen: regen.length ? regen : undefined }),
       );
+      setOut(res);
+      setEditingOut(false);
       setPick([]);
     } catch (e) {
       setError((e as Error).message);
@@ -362,10 +378,16 @@ export function ApplyPanel({ r, initialMode = "structure", cast: given }: { r: R
     }
   }
 
-  function useInFree() {
+  function startInlineEdit() {
     if (!out) return;
+    setOutScriptEdit(out.script);
+    setOutCaptionEdit([out.caption, out.hashtags.map((h) => `#${h}`).join(" ")].filter(Boolean).join("\n\n"));
+    setEditingOut(true);
+  }
+
+  function openDraft(draftTopic: string, draftScript: string, draftCaption: string) {
     try {
-      const d = { topic: out.topic, pillar: "", useFriend: false, setting: "studio", script: out.script, caption: [out.caption, out.hashtags.map((h) => `#${h}`).join(" ")].filter(Boolean).join("\n\n") };
+      const d = { topic: draftTopic, pillar: "", useFriend: false, setting: "studio", script: draftScript, caption: draftCaption };
       window.localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
     } catch {
       /* bỏ qua */
@@ -373,13 +395,21 @@ export function ApplyPanel({ r, initialMode = "structure", cast: given }: { r: R
     router.push("/create?source=topic&mode=manual&count=one&step=2"); // phong cách / người dẫn lấy từ phiếu
   }
 
+  function useInFree() {
+    if (!out) return;
+    const scriptText = editingOut ? outScriptEdit : out.script;
+    const capText = editingOut ? outCaptionEdit : [out.caption, out.hashtags.map((h) => `#${h}`).join(" ")].filter(Boolean).join("\n\n");
+    openDraft(out.topic, scriptText, capText);
+  }
+
   async function createNow() {
     if (!out) return;
     setBusy("create");
     setError(null);
     try {
-      const caption = [out.caption, out.hashtags.map((h) => `#${h}`).join(" ")].filter(Boolean).join("\n\n");
-      const sb = await api.createVideo({ product_id: null, topic: out.topic, script: out.script, caption, preset: cast.preset, host_id: cast.host_id, series_id: cast.series_id });
+      const scriptText = editingOut ? outScriptEdit : out.script;
+      const caption = editingOut ? outCaptionEdit : [out.caption, out.hashtags.map((h) => `#${h}`).join(" ")].filter(Boolean).join("\n\n");
+      const sb = await api.createVideo({ product_id: null, topic: out.topic, script: scriptText, caption, preset: cast.preset, host_id: cast.host_id, series_id: cast.series_id });
       router.push(`/videos/${sb.video.id}`);
     } catch (e) {
       setError((e as Error).message);
@@ -392,7 +422,11 @@ export function ApplyPanel({ r, initialMode = "structure", cast: given }: { r: R
     setBusy("footage");
     setError(null);
     try {
-      const sb = await api.footageVideo(r.id, { narration: out.narration, title: out.topic, caption: [out.caption, out.hashtags.map((h) => `#${h}`).join(" ")].filter(Boolean).join("\n\n") });
+      const narration = editingOut
+        ? outScriptEdit.split(/\n+/).map((x) => x.trim()).filter(Boolean)
+        : out.narration;
+      const caption = editingOut ? outCaptionEdit : [out.caption, out.hashtags.map((h) => `#${h}`).join(" ")].filter(Boolean).join("\n\n");
+      const sb = await api.footageVideo(r.id, { narration, title: out.topic, caption });
       router.push(`/videos/${sb.video.id}`);
     } catch (e) {
       setError((e as Error).message);
@@ -405,7 +439,9 @@ export function ApplyPanel({ r, initialMode = "structure", cast: given }: { r: R
     setBusy("create");
     setError(null);
     try {
-      const sb = await api.createVideo({ product_id: out.product_id, topic: out.topic, script: out.script, caption: out.caption, preset: cast.preset, host_id: cast.host_id, series_id: cast.series_id });
+      const scriptText = editingOut ? outScriptEdit : out.script;
+      const caption = editingOut ? outCaptionEdit : out.caption;
+      const sb = await api.createVideo({ product_id: out.product_id, topic: out.topic, script: scriptText, caption, preset: cast.preset, host_id: cast.host_id, series_id: cast.series_id });
       router.push(`/videos/${sb.video.id}`);
     } catch (e) {
       setError((e as Error).message);
@@ -413,15 +449,71 @@ export function ApplyPanel({ r, initialMode = "structure", cast: given }: { r: R
     }
   }
 
+  async function createFromDirect() {
+    const cleanScript = directScript.trim();
+    if (cleanScript.length < 20 || directSlots.length > 0) return;
+    setBusy("create");
+    setError(null);
+    const titleText = directTitle.trim() || r.title || "Video từ mẫu";
+    try {
+      const sb = await api.createVideo({
+        product_id: productId ? Number(productId) : null,
+        topic: titleText,
+        title: titleText,
+        script: cleanScript,
+        caption: directCaption.trim() || undefined,
+        preset: cast.preset,
+        host_id: cast.host_id,
+        series_id: cast.series_id,
+      });
+      router.push(`/videos/${sb.video.id}`);
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(null);
+    }
+  }
+
+  async function directFromFootage() {
+    const lines = directScript
+      .split(/\n+/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+    if (!lines.length) return;
+    setBusy("footage");
+    setError(null);
+    try {
+      const sb = await api.footageVideo(r.id, {
+        narration: lines,
+        title: directTitle.trim() || r.title || "Video từ mẫu",
+        caption: directCaption.trim(),
+      });
+      router.push(`/videos/${sb.video.id}`);
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(null);
+    }
+  }
+
+  const directSlots = findSlots(directScript);
+  const directWords = directScript.trim() ? directScript.trim().split(/\s+/).length : 0;
+  const directSeconds = Math.round(directWords / 2.8);
   const needSubject = mode === "structure" && !productId && !topic.trim();
   return (
-    <Card title="Viết nội dung mới từ mẫu" subtitle="Lời mới hoàn toàn theo giọng kênh — không chép câu nào từ video gốc.">
+    <Card
+      title={mode === "direct" ? "Lấy nguyên nội dung video mẫu" : "Viết nội dung mới từ mẫu"}
+      subtitle={
+        mode === "direct"
+          ? "Giữ nguyên lời thoại của mẫu để bạn tự chỉnh sửa trực tiếp rồi chia cảnh & dựng video."
+          : "Lời mới hoàn toàn theo giọng kênh — không chép câu nào từ video gốc."
+      }
+    >
       <div className="space-y-4">
-        <div role="radiogroup" aria-label="Cách dùng mẫu" className="grid gap-2 sm:grid-cols-2">
+        <div role="radiogroup" aria-label="Cách dùng mẫu" className="grid gap-2 sm:grid-cols-3">
           {(
             [
               ["structure", "Áp dụng cấu trúc", "Giữ nhịp + kỹ thuật, viết cho sản phẩm / chủ đề của bạn", Wand2],
               ["remix", "Xoay mới nội dung", "Cùng chủ đề, góc nhìn và lời nói mới", Repeat2],
+              ["direct", "Lấy nguyên nội dung mẫu", "Giữ nguyên nội dung gốc để tự sửa rồi dựng video", FileEdit],
             ] as const
           ).map(([key, label, hint, Icon]) => (
             <button
@@ -430,9 +522,9 @@ export function ApplyPanel({ r, initialMode = "structure", cast: given }: { r: R
               role="radio"
               aria-checked={mode === key}
               onClick={() => setMode(key)}
-              className={`flex items-start gap-3 rounded-2xl border p-3 text-left transition ${mode === key ? "border-primary bg-primary/8" : "border-border hover:bg-surface-2"}`}
+              className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-3 text-left transition ${mode === key ? "border-primary bg-primary/8" : "border-border hover:bg-surface-2"}`}
             >
-              <Icon size={18} className={mode === key ? "text-primary" : "text-muted"} />
+              <Icon size={18} className={`mt-0.5 shrink-0 ${mode === key ? "text-primary" : "text-muted"}`} />
               <span>
                 <span className="block text-sm font-semibold">{label}</span>
                 <span className="block text-xs text-muted">{hint}</span>
@@ -463,6 +555,127 @@ export function ApplyPanel({ r, initialMode = "structure", cast: given }: { r: R
             ))}
           </div>
         )}
+        {mode === "direct" ? (
+          <div className="space-y-4" aria-label="Sửa trực tiếp nội dung video mẫu">
+            {!r.transcript?.trim() && (
+              <p className="rounded-xl bg-amber/10 px-3 py-2 text-xs text-amber">
+                Mẫu này chưa có lời thoại trích xuất đầy đủ; bạn có thể dán hoặc gõ trực tiếp nội dung vào ô dưới.
+              </p>
+            )}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block space-y-1">
+                <span className="text-sm font-medium">Tiêu đề video</span>
+                <input
+                  aria-label="Tiêu đề video từ mẫu"
+                  className={field}
+                  value={directTitle}
+                  onChange={(e) => setDirectTitle(e.target.value)}
+                  maxLength={120}
+                  placeholder={r.title || "Nhập tiêu đề video"}
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-sm font-medium">Sản phẩm gắn kèm (tuỳ chọn)</span>
+                <select aria-label="Sản phẩm áp dụng" className={field} value={productId} onChange={(e) => setProductId(e.target.value)}>
+                  <option value="">— Không gắn sản phẩm (video tự do) —</option>
+                  {(products.data ?? []).map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor={`direct-script-${r.id}`} className="text-sm font-medium">
+                  Nội dung lời thoại (sửa trực tiếp trên nội dung mẫu)
+                </label>
+                <div className="flex items-center gap-3 text-xs text-muted">
+                  <span className="tabular-nums">
+                    {directWords} từ · ~{directSeconds} giây
+                  </span>
+                  {origTranscript && directScript !== origTranscript && (
+                    <button
+                      type="button"
+                      onClick={() => setDirectScript(origTranscript)}
+                      className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                    >
+                      <RotateCcw size={12} /> Khôi phục bản gốc
+                    </button>
+                  )}
+                </div>
+              </div>
+              <textarea
+                id={`direct-script-${r.id}`}
+                aria-label="Nội dung video mẫu"
+                rows={8}
+                maxLength={4000}
+                value={directScript}
+                onChange={(e) => setDirectScript(e.target.value)}
+                placeholder="Nội dung lời đọc cho video mới (mỗi câu một dòng hoặc ngắt câu bình thường)…"
+                className={field}
+              />
+              {directScript.trim().length > 0 && directScript.trim().length < 20 && (
+                <p className="text-xs text-amber">Cần ít nhất 20 ký tự để chia cảnh.</p>
+              )}
+              {directSlots.length > 0 && (
+                <div className="rounded-xl bg-amber/10 px-3 py-2 text-xs" data-testid="direct-slots">
+                  Còn {directSlots.length} chỗ [trong ngoặc vuông] cần điền hoặc bỏ trước khi chia cảnh.{" "}
+                  <button type="button" className="font-semibold text-primary hover:underline" onClick={() => setDirectScript(removeSlots(directScript))}>
+                    Bỏ các chỗ trống
+                  </button>
+                </div>
+              )}
+            </div>
+            <label className="block space-y-1.5">
+              <span className="text-sm font-medium">Caption &amp; hashtag bài đăng</span>
+              <textarea
+                aria-label="Caption từ mẫu"
+                rows={2}
+                maxLength={1000}
+                value={directCaption}
+                onChange={(e) => setDirectCaption(e.target.value)}
+                placeholder="Caption hiển thị khi đăng bài (không chèn link)"
+                className={field}
+              />
+            </label>
+            {error && <Notice kind="error">{error}</Notice>}
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => void createFromDirect()}
+                disabled={busyNow !== null || directScript.trim().length < 20 || directSlots.length > 0}
+                className={primary}
+              >
+                <Wand2 size={16} /> {busyNow === "create" ? "Đang chia cảnh..." : "Tạo video từ nội dung này"}
+              </button>
+              {r.own_footage && (
+                <button
+                  type="button"
+                  onClick={() => void directFromFootage()}
+                  disabled={busyNow !== null || directScript.trim().length < 20 || directSlots.length > 0}
+                  className="rounded-full border border-primary px-4 py-2 text-sm font-semibold text-primary hover:bg-primary/8 disabled:opacity-50"
+                >
+                  <Film size={16} className="mr-1 inline" /> {busyNow === "footage" ? "Đang tạo..." : "Dùng lại cảnh quay của tôi"}
+                </button>
+              )}
+              {!productId && (
+                <button
+                  type="button"
+                  onClick={() => openDraft(directTitle.trim() || r.title, directScript, directCaption)}
+                  className="rounded-full border border-border px-4 py-2 text-sm font-semibold hover:bg-surface-2"
+                >
+                  Mở sang trình soạn chi tiết
+                </button>
+              )}
+            </div>
+            <p className="text-xs text-muted">
+              Chế độ lấy nguyên nội dung mẫu: không dùng AI viết lại và không kiểm tra trùng lời gốc; bạn tự chịu trách nhiệm bản quyền nếu nội dung thuộc bên thứ ba.
+            </p>
+          </div>
+        ) : (
+        <>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block space-y-1">
             <span className="text-sm font-medium">Sản phẩm (ảnh thật, có dòng công khai)</span>
@@ -505,26 +718,58 @@ export function ApplyPanel({ r, initialMode = "structure", cast: given }: { r: R
                 : `Còn đoạn giống lời gốc: “${out.originality.phrase}”`}
             </p>
             {out.originality.dropped.length > 0 && <p className="text-xs text-muted">Đã bỏ {out.originality.dropped.length} câu quá giống video gốc.</p>}
-            <ol className="space-y-1 text-sm" aria-label="Lời đọc">
-              {out.narration.map((l, i) => (
-                <li key={i} className={`flex items-start gap-2 rounded-lg px-1 py-0.5 ${out.regen?.includes(i) ? "bg-primary/8" : ""}`}>
-                  <input
-                    type="checkbox"
-                    aria-label={`Viết lại câu ${i + 1}`}
-                    checked={pick.includes(i)}
-                    onChange={(e) => setPick((p) => (e.target.checked ? [...p, i] : p.filter((x) => x !== i)))}
-                    className="mt-1 shrink-0"
+            {editingOut ? (
+              <div className="space-y-3">
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold text-muted">Lời đọc (sửa trực tiếp)</span>
+                  <textarea
+                    aria-label="Sửa trực tiếp lời đọc"
+                    rows={7}
+                    maxLength={4000}
+                    value={outScriptEdit}
+                    onChange={(e) => setOutScriptEdit(e.target.value)}
+                    className={field}
                   />
-                  <span className="w-5 shrink-0 text-right text-muted">{i + 1}.</span>
-                  <span className="min-w-0">{l}</span>
-                </li>
-              ))}
-            </ol>
-            <p className="text-xs text-muted">Sửa vài chỗ: tích các câu chưa ưng rồi bấm “Viết lại câu đã chọn” — các câu khác giữ nguyên.</p>
-            <div>
-              <p className="text-xs font-semibold text-muted">Caption</p>
-              <p className="whitespace-pre-line text-sm">{out.caption}</p>
-            </div>
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold text-muted">Caption (sửa trực tiếp)</span>
+                  <textarea
+                    aria-label="Sửa trực tiếp caption"
+                    rows={2}
+                    maxLength={1000}
+                    value={outCaptionEdit}
+                    onChange={(e) => setOutCaptionEdit(e.target.value)}
+                    className={field}
+                  />
+                </label>
+                <button type="button" onClick={() => setEditingOut(false)} className="text-xs font-semibold text-primary hover:underline">
+                  Quay lại chọn câu viết lại
+                </button>
+              </div>
+            ) : (
+              <>
+                <ol className="space-y-1 text-sm" aria-label="Lời đọc">
+                  {out.narration.map((l, i) => (
+                    <li key={i} className={`flex items-start gap-2 rounded-lg px-1 py-0.5 ${out.regen?.includes(i) ? "bg-primary/8" : ""}`}>
+                      <input
+                        type="checkbox"
+                        aria-label={`Viết lại câu ${i + 1}`}
+                        checked={pick.includes(i)}
+                        onChange={(e) => setPick((p) => (e.target.checked ? [...p, i] : p.filter((x) => x !== i)))}
+                        className="mt-1 shrink-0"
+                      />
+                      <span className="w-5 shrink-0 text-right text-muted">{i + 1}.</span>
+                      <span className="min-w-0">{l}</span>
+                    </li>
+                  ))}
+                </ol>
+                <p className="text-xs text-muted">Sửa vài chỗ: tích các câu chưa ưng rồi bấm “Viết lại câu đã chọn” — hoặc bấm “Sửa trực tiếp tại đây” để tự sửa toàn bộ.</p>
+                <div>
+                  <p className="text-xs font-semibold text-muted">Caption</p>
+                  <p className="whitespace-pre-line text-sm">{out.caption}</p>
+                </div>
+              </>
+            )}
             {out.disclosure && <p className="text-xs text-muted">Bình luận đầu tiên: {out.first_comment.split("\n")[0]} · {out.disclosure}</p>}
             <div className="flex flex-wrap gap-2 pt-1">
               {out.product_id ? (
@@ -541,17 +786,26 @@ export function ApplyPanel({ r, initialMode = "structure", cast: given }: { r: R
                   </button>
                 </>
               )}
+              {!editingOut && (
+                <button type="button" onClick={startInlineEdit} className="rounded-full border border-border px-4 py-2 text-sm font-semibold hover:bg-surface">
+                  <FileEdit size={15} className="mr-1 inline" /> Sửa trực tiếp tại đây
+                </button>
+              )}
               {r.own_footage && (
                 <button type="button" onClick={() => void fromFootage()} disabled={busyNow !== null} className="rounded-full border border-primary px-4 py-2 text-sm font-semibold text-primary hover:bg-primary/8">
                   <Film size={16} className="mr-1 inline" /> {busyNow === "footage" ? "Đang tạo..." : "Dùng lại cảnh quay của tôi"}
                 </button>
               )}
-              <button type="button" onClick={() => void write(pick)} disabled={busyNow !== null || pick.length === 0} className="rounded-full border border-border px-4 py-2 text-sm font-semibold hover:bg-surface disabled:opacity-50">
-                Viết lại câu đã chọn{pick.length ? ` (${pick.length})` : ""}
-              </button>
-              <button type="button" onClick={() => void write()} disabled={busyNow !== null} className="rounded-full border border-border px-4 py-2 text-sm font-semibold hover:bg-surface">
-                Viết lại cả bài
-              </button>
+              {!editingOut && (
+                <>
+                  <button type="button" onClick={() => void write(pick)} disabled={busyNow !== null || pick.length === 0} className="rounded-full border border-border px-4 py-2 text-sm font-semibold hover:bg-surface disabled:opacity-50">
+                    Viết lại câu đã chọn{pick.length ? ` (${pick.length})` : ""}
+                  </button>
+                  <button type="button" onClick={() => void write()} disabled={busyNow !== null} className="rounded-full border border-border px-4 py-2 text-sm font-semibold hover:bg-surface">
+                    Viết lại cả bài
+                  </button>
+                </>
+              )}
             </div>
             {r.own_footage ? (
               <p className="text-xs text-muted">“Dùng lại cảnh quay của tôi”: video mới dùng chính cảnh quay bạn tải lên — cắt khung 9:16, zoom / lia chậm, giọng đọc và phụ đề mới.</p>
@@ -559,6 +813,8 @@ export function ApplyPanel({ r, initialMode = "structure", cast: given }: { r: R
               <p className="text-xs text-muted">Video {r.source_kind === "youtube" ? "YouTube" : "này"} chỉ dùng để học nội dung. ReelAff không dùng lại hình của video người khác — lật hay cắt khung không làm thay đổi bản quyền. Muốn dùng lại cảnh quay: tải lên video do bạn quay và tích “tôi có quyền sử dụng”.</p>
             )}
           </div>
+        )}
+        </>
         )}
         <p className="text-xs text-muted">
           ReelAff chỉ dùng lại cảnh quay khi đó là video bạn tự tải lên và xác nhận có quyền sử dụng; video của người khác chỉ dùng để học nội dung.
