@@ -43,7 +43,12 @@
     { "id": "dig", "label": "Cuốc đất", "emoji": "⛏️", "pose": "wing_up", "motion": "bob", "stage": "rice_field", "props": ["hoe"], "particles": "sweat", "emotion": "neutral", "serious": true },
     { "id": "carry", "label": "Gánh hàng", "emoji": "🧺", "pose": "idle", "motion": "walk", "stage": "village", "props": ["pole"], "particles": "sweat", "emotion": "neutral", "serious": true },
     { "id": "forge", "label": "Rèn", "emoji": "⚒️", "pose": "wing_up", "motion": "lift", "stage": "workshop", "props": ["anvil"], "particles": "sparkles", "emotion": "excited", "serious": true },
-    { "id": "exhibit", "label": "Xem cổ vật", "emoji": "🏺", "pose": "point_right", "motion": "breathe", "stage": "museum", "props": ["vase"], "particles": "none", "emotion": "surprised", "serious": true }
+    { "id": "exhibit", "label": "Xem cổ vật", "emoji": "🏺", "pose": "point_right", "motion": "breathe", "stage": "museum", "props": ["vase"], "particles": "none", "emotion": "surprised", "serious": true },
+    { "id": "checkup", "label": "Khám bệnh", "emoji": "🩺", "pose": "point_right", "motion": "breathe", "stage": "hospital", "props": ["stethoscope"], "particles": "none", "emotion": "neutral", "serious": true },
+    { "id": "medicine", "label": "Uống thuốc", "emoji": "💊", "pose": "thinking", "motion": "sip", "stage": "hospital", "props": ["pill", "water"], "particles": "none", "emotion": "neutral" },
+    { "id": "sick", "label": "Ốm, nằm viện", "emoji": "🤒", "pose": "idle", "motion": "lie", "stage": "hospital", "props": ["bed", "thermometer"], "particles": "sweat", "emotion": "sad", "serious": true },
+    { "id": "stretch", "label": "Vươn vai, giãn cơ", "emoji": "🧘", "pose": "wing_up", "motion": "sway", "stage": "living_room", "props": ["mat"], "particles": "sparkles", "emotion": "happy" },
+    { "id": "experiment", "label": "Làm thí nghiệm", "emoji": "🧪", "pose": "point_down", "motion": "bob", "stage": "lab", "props": ["flask", "microscope"], "particles": "bubbles", "emotion": "excited", "serious": true }
   ],
   "stages": [
     { "id": "studio", "label": "Studio" },
@@ -66,9 +71,11 @@
     { "id": "rice_field", "label": "Ruộng lúa" },
     { "id": "village", "label": "Làng quê" },
     { "id": "museum", "label": "Bảo tàng" },
-    { "id": "workshop", "label": "Lò rèn" }
+    { "id": "workshop", "label": "Lò rèn" },
+    { "id": "hospital", "label": "Bệnh viện" },
+    { "id": "lab", "label": "Phòng thí nghiệm" }
   ],
-  "props": ["sun", "lounger", "sunglasses", "bed", "dumbbell", "food", "water", "pot", "book", "phone", "bag", "cart", "gift", "umbrella", "broom", "towel", "desk", "laptop", "coins", "clock", "map", "vehicle", "gate", "flag", "throne", "gavel", "scales", "toilet", "can", "scroll", "sickle", "rice", "hoe", "pole", "anvil", "vase", "buffalo", "stone_tool"],
+  "props": ["sun", "lounger", "sunglasses", "bed", "dumbbell", "food", "water", "pot", "book", "phone", "bag", "cart", "gift", "umbrella", "broom", "towel", "desk", "laptop", "coins", "clock", "map", "vehicle", "gate", "flag", "throne", "gavel", "scales", "toilet", "can", "scroll", "sickle", "rice", "hoe", "pole", "anvil", "vase", "buffalo", "stone_tool", "stethoscope", "pill", "thermometer", "mat", "flask", "microscope"],
   "emotions": ["happy", "neutral", "surprised", "sad", "excited", "sleepy"],
   "cameras": ["static", "zoom_in", "zoom_out", "pan_left", "pan_right"]
 }

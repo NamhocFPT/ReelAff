@@ -87,3 +87,68 @@ def test_going_to_the_fields_is_not_money():
         assert not vm.prop_ok("coins", line), line
     assert "save_money" in acting.keyword_actions("Mỗi bó lúa bán được năm nghìn đồng")
     assert vm.prop_ok("coins", "Giá chỉ ba trăm đồng")
+
+
+# --- B2 sức khoẻ & khoa học ---
+
+
+def test_catalog_has_health_group():
+    c = json.loads(CATALOG.read_text(encoding="utf-8"))
+    assert {"hospital", "lab"} <= {s["id"] for s in c["stages"]}
+    assert {"checkup", "medicine", "sick", "stretch", "experiment"} <= {
+        a["id"] for a in c["actions"]
+    }
+
+
+def test_health_keywords():
+    assert acting.keyword_actions("Bác sĩ khám bệnh cho bé")[0] == "checkup"
+    assert acting.keyword_actions("Nhớ uống thuốc đúng giờ")[0] == "medicine"
+    assert acting.keyword_actions("Cậu bé bị sốt cao cả đêm")[0] == "sick"
+    assert acting.keyword_actions("Cứ một tiếng nên đứng dậy vươn vai")[0] == "stretch"
+    assert acting.keyword_actions("Các nhà khoa học làm thí nghiệm")[0] == "experiment"
+    assert acting.keyword_actions("Mức tạ quá nhẹ không phá vỡ sợi cơ")[0] == "lift"
+
+
+def test_health_lookalikes_do_not_trigger():
+    # thuộc ≠ thuốc, sót ≠ sốt, tám/tâm ≠ tắm, tiếng/đầu tiên ≠ tiền,
+    # gia đình ≠ giá, thuốc lá ≠ thuốc
+    cases = {
+        "Cuốn sách này thuộc về tôi": "medicine",
+        "Đừng bỏ sót chi tiết nào": "sick",
+        "Ngồi tám tiếng mỗi ngày": "bath",
+        "Tâm trạng tốt hơn hẳn": "bath",
+        "Đầu tiên hãy nghe tiếng chuông": "save_money",
+        "Cả gia đình cùng ăn tối": "save_money",
+        "Hút thuốc lá có hại": "medicine",
+    }
+    for line, action in cases.items():
+        assert action not in acting.keyword_actions(line), line
+    assert not vm.prop_ok("pill", "Hút thuốc lá có hại")
+    assert not vm.prop_ok("thermometer", "Đừng bỏ sót")
+
+
+def test_hospital_scene_in_place():
+    lines = [
+        "Vì sao trẻ hay sốt về đêm?",
+        "Khi bị sốt, cơ thể đang chống lại vi khuẩn.",
+        "Bác sĩ khám bệnh và đo nhiệt độ cơ thể.",
+        "Các nhà khoa học soi vi khuẩn dưới kính hiển vi.",
+        "Nhớ uống thuốc theo đơn của bác sĩ.",
+        "Bạn đã từng phải nằm viện chưa?",
+    ]
+    out = acting.direct(rows(lines), has_product=False, topic="Sốt về đêm")
+    acts = [o["action"] for o in out]
+    assert {"sick", "checkup", "experiment", "medicine"} <= set(acts)
+    assert out[acts.index("checkup")]["setting"] == "hospital"
+    assert out[acts.index("experiment")]["setting"] == "lab"
+    assert "microscope" in out[acts.index("experiment")]["props"]
+
+
+def test_then_is_not_exam():
+    # "thì" / "hơn thì" bỏ dấu thành "thi" / "on thi"
+    for line in ["Hoàng hôn thì ánh sáng ngả đỏ", "Khỏi bệnh rồi thì vươn vai"]:
+        assert "study" not in acting.keyword_actions(line), line
+    assert "study" in acting.keyword_actions("Sắp thi rồi mà chưa ôn thi")
+    # "vì sao" (nghĩ) đứng trước trong câu nhưng "sốt" cụ thể hơn
+    out = acting.direct(rows(["Vì sao trẻ hay sốt về đêm?", "Ai cũng từng như vậy."]), False)
+    assert out[0]["action"] == "sick"

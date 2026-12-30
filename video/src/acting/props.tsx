@@ -338,6 +338,57 @@ const PROP_ART: Record<string, (t: number, accent: string) => React.ReactNode> =
       <path d="M -20 -20 L 30 -50" stroke="#6B7280" strokeWidth={4} />
     </>
   ),
+  // --- Sức khoẻ & khoa học ---
+  stethoscope: () => (
+    <>
+      <path d="M -50 -110 Q -60 0 0 30 Q 60 0 50 -110" stroke="#334155" strokeWidth={10} fill="none" strokeLinecap="round" />
+      <path d="M 0 30 Q 10 100 70 110" stroke="#334155" strokeWidth={10} fill="none" />
+      <circle cx={80} cy={112} r={26} fill="#94A3B8" stroke="#475569" strokeWidth={6} />
+      <circle cx={-50} cy={-114} r={9} fill="#475569" />
+      <circle cx={50} cy={-114} r={9} fill="#475569" />
+    </>
+  ),
+  pill: (t, accent) => (
+    <g transform={`rotate(${Math.sin(t * 2) * 8})`}>
+      <rect x={-70} y={-28} width={140} height={56} rx={28} fill="#FFFFFF" stroke="#CBD5E1" strokeWidth={4} />
+      <path d="M 0 -28 L -42 -28 A 28 28 0 0 0 -42 28 L 0 28 Z" fill={accent} />
+      <circle cx={90} cy={30} r={16} fill="#F87171" />
+      <circle cx={-90} cy={40} r={13} fill="#60A5FA" />
+    </g>
+  ),
+  thermometer: (t) => (
+    <>
+      <rect x={-16} y={-130} width={32} height={200} rx={16} fill="#F8FAFC" stroke="#94A3B8" strokeWidth={5} />
+      <rect x={-7} y={-60 - Math.abs(Math.sin(t * 1.5)) * 50} width={14} height={140 + Math.abs(Math.sin(t * 1.5)) * 50} rx={7} fill="#EF4444" />
+      <circle cx={0} cy={86} r={30} fill="#EF4444" stroke="#94A3B8" strokeWidth={5} />
+    </>
+  ),
+  mat: (_t, accent) => (
+    <>
+      <rect x={-300} y={-20} width={600} height={40} rx={14} fill={accent} opacity={0.85} />
+      <ellipse cx={300} cy={0} rx={30} ry={28} fill={accent} />
+      <path d="M -260 0 L 260 0" stroke="#FFFFFF" strokeWidth={4} opacity={0.5} strokeDasharray="18 14" />
+    </>
+  ),
+  flask: (t) => (
+    <>
+      <path d="M -24 -140 L 24 -140 L 24 -60 L 90 70 Q 100 96 70 96 L -70 96 Q -100 96 -90 70 L -24 -60 Z" fill="#F0F9FF" stroke="#64748B" strokeWidth={6} opacity={0.95} />
+      <path d="M -60 20 L 60 20 L 90 70 Q 100 96 70 96 L -70 96 Q -100 96 -90 70 Z" fill="#22C55E" opacity={0.8} />
+      {[0, 1, 2].map((i) => (
+        <circle key={i} cx={-20 + i * 20} cy={-150 - ((t * 60 + i * 40) % 120)} r={10 - i * 2} fill="#86EFAC" opacity={0.7} />
+      ))}
+      <rect x={-32} y={-152} width={64} height={16} rx={6} fill="#64748B" />
+    </>
+  ),
+  microscope: () => (
+    <>
+      <rect x={-110} y={110} width={220} height={36} rx={10} fill="#334155" />
+      <path d="M 40 110 Q 90 20 40 -60" stroke="#475569" strokeWidth={28} fill="none" strokeLinecap="round" />
+      <rect x={-50} y={-160} width={56} height={170} rx={14} fill="#64748B" transform="rotate(-20 -22 -75)" />
+      <rect x={-90} y={20} width={150} height={20} rx={6} fill="#94A3B8" />
+      <rect x={-60} y={-182} width={40} height={30} rx={6} fill="#1E293B" transform="rotate(-20 -40 -167)" />
+    </>
+  ),
 };
 
 export const PROP_IDS = Object.keys(PROP_ART);

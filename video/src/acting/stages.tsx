@@ -307,6 +307,64 @@ function Workshop({ t }: { t: number }) {
   );
 }
 
+/** Bệnh viện: tường xanh nhạt, chữ thập, rèm phòng khám, máy đo nhịp tim có đường nhịp chạy. */
+function Hospital({ t }: { t: number }) {
+  const beat = (t * 160) % 260;
+  return (
+    <>
+      <R x={0} y={0} w={1080} h={FLOOR} c="#E3F1F0" />
+      <R x={0} y={FLOOR - 160} w={1080} h={160} c="#CFE6E4" />
+      <R x={440} y={130} w={200} h={200} c="#FFFFFF" r={24} />
+      <R x={510} y={160} w={60} h={140} c="#EF4444" r={8} />
+      <R x={470} y={200} w={140} h={60} c="#EF4444" r={8} />
+      <R x={60} y={200} w={300} h={700} c="#A7D8D3" r={10} />
+      {[0, 1, 2, 3, 4].map((i) => (
+        <R key={i} x={70 + i * 58} y={210} w={8} h={680} c="#8CC5BF" />
+      ))}
+      <R x={60} y={190} w={300} h={16} c="#94A3B8" r={8} />
+      <R x={740} y={360} w={260} h={190} c="#1F2937" r={18} />
+      <R x={756} y={376} w={228} h={158} c="#0F172A" r={10} />
+      <path d={`M 760 460 L ${760 + Math.min(beat, 60)} 460 L ${760 + Math.min(beat, 80)} 410 L ${760 + Math.min(beat, 100)} 500 L ${760 + Math.min(beat, 120)} 460 L ${760 + Math.min(beat, 224)} 460`} stroke="#22C55E" strokeWidth={6} fill="none" />
+      <R x={862} y={550} w={10} h={FLOOR - 550} c="#94A3B8" />
+      <R x={0} y={FLOOR} w={1080} h={620} c="#D8E2E8" />
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <R key={i} x={i * 180} y={FLOOR} w={4} h={620} c="#C2CED6" />
+      ))}
+    </>
+  );
+}
+
+/** Phòng thí nghiệm: kệ lọ hoá chất nhiều màu, bàn thí nghiệm, bảng công thức. */
+function Lab({ t }: { t: number }) {
+  return (
+    <>
+      <R x={0} y={0} w={1080} h={FLOOR} c="#E8EEF7" />
+      <R x={80} y={160} w={420} h={260} c="#1E3A5F" r={10} />
+      <path d="M 120 240 q 40 -40 80 0 t 80 0 M 120 320 L 300 320 M 320 230 L 460 230 M 330 300 L 450 360" stroke="#F8FAFC" strokeWidth={6} fill="none" opacity={0.8} />
+      {[0, 1].map((row) => (
+        <g key={row}>
+          <R x={600} y={260 + row * 220} w={400} h={16} c="#94A3B8" />
+          {[0, 1, 2, 3, 4].map((i) => {
+            const h = 70 + ((i + row) % 3) * 30;
+            return (
+              <g key={i}>
+                <R x={620 + i * 76} y={260 + row * 220 - h} w={46} h={h} c="#FFFFFF" r={8} o={0.85} />
+                <R x={620 + i * 76} y={260 + row * 220 - h * 0.55} w={46} h={h * 0.55} c={["#22C55E", "#3B82F6", "#F59E0B", "#EC4899", "#8B5CF6"][(i + row * 2) % 5]} r={8} o={0.75 + Math.sin(t * 2 + i) * 0.1} />
+              </g>
+            );
+          })}
+        </g>
+      ))}
+      <R x={0} y={FLOOR - 300} w={1080} h={40} c="#475569" />
+      <R x={0} y={FLOOR - 260} w={1080} h={260} c="#CBD5E1" />
+      <R x={0} y={FLOOR} w={1080} h={620} c="#F1F5F9" />
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <R key={i} x={i * 180} y={FLOOR} w={4} h={620} c="#E2E8F0" />
+      ))}
+    </>
+  );
+}
+
 /** Vẽ bối cảnh hoạt cảnh: 7 bối cảnh gốc + 8 bối cảnh mới. */
 export function StageArt({ stage, color, accent, t }: { stage: string; color: string; accent: string; t: number }) {
   switch (stage) {
@@ -338,6 +396,10 @@ export function StageArt({ stage, color, accent, t }: { stage: string; color: st
       return <Museum accent={accent} />;
     case "workshop":
       return <Workshop t={t} />;
+    case "hospital":
+      return <Hospital t={t} />;
+    case "lab":
+      return <Lab t={t} />;
     default:
       return <SettingArt setting={stage} color={color} accent={accent} t={t} />;
   }

@@ -50,7 +50,10 @@ PROP_WORDS: dict[str, tuple[str, str]] = {
     "sun": (r"mat troi|phoi nang|tam nang|nang gat|nang som|chong nang", ""),
     "lounger": (r"ghe nam|ghe xep|bai bien|phoi nang|tam nang", ""),
     "sunglasses": (r"kinh ram|kinh mat|chong nang|phoi nang|bai bien", ""),
-    "bed": (r"giuong|ngu|giac ngu|di ngu|nam ngu|chan goi|mat ngu", ""),
+    "bed": (
+        r"giuong|ngu|giac ngu|di ngu|nam ngu|chan goi|mat ngu|nam vien|nhap vien|benh nhan",
+        "",
+    ),
     "dumbbell": (r"ta tay|tap ta|qua ta|gym|ta don|tap the hinh", ""),
     "food": (r"mon an|do an|bua sang|bua trua|bua toi|an vat|com|banh|pho|bun|chao", r"ăn"),
     "water": (r"nuoc|uong|binh nuoc|ly nuoc|coc nuoc|khat|giu nhiet", ""),
@@ -95,6 +98,13 @@ PROP_WORDS: dict[str, tuple[str, str]] = {
     "vase": (r"binh gom|do gom|co vat|hien vat|binh co|gom su", r"gốm"),
     "buffalo": (r"con trau|trau bo|chan trau|trau cay", r"trâu"),
     "stone_tool": (r"da sac|riu da|manh da|do da|thoi ky do da|dao da|cong cu bang da", ""),
+    # Sức khoẻ & khoa học: "thuốc" ~ "thuộc", "sốt" ~ "sót" khi bỏ dấu, nên so chữ còn dấu
+    "stethoscope": (r"ong nghe|kham benh|di kham|bac si|kham suc khoe", ""),
+    "pill": (r"vitamin|khang sinh|thuoc bo", r"thuốc(?! lá)"),
+    "thermometer": (r"nhiet ke|cam cum|than nhiet|phat sot", r"sốt|nhiệt độ cơ thể"),
+    "mat": (r"tham tap|yoga|gian co|vuon vai|bai tap the duc|tap the duc", ""),
+    "flask": (r"thi nghiem|hoa chat|ong nghiem|binh cau|dung dich|phan ung hoa hoc", ""),
+    "microscope": (r"kinh hien vi|vi khuan|te bao|vi sinh|vi rut|virus", ""),
 }
 
 STAGE_WORDS: dict[str, tuple[str, str]] = {
@@ -103,7 +113,7 @@ STAGE_WORDS: dict[str, tuple[str, str]] = {
     "office": (r"van phong|cong ty|cong so|dong nghiep|sep|phong hop|lam viec", ""),
     "outdoor": (
         r"cong vien|ngoai troi|bai co|cay xanh|chay bo|di bo|goc bang|san truong|khu vuon|vuon|"
-        r"tam nang|ra ngoai",
+        r"tam nang|ra ngoai|bau troi|hoang hon|binh minh|troi xanh",
         "",
     ),
     "classroom": (
@@ -132,6 +142,14 @@ STAGE_WORDS: dict[str, tuple[str, str]] = {
     ),
     "village": (r"lang que|nong thon|xom lang|luy tre|san dinh|gieng lang|mai ra", r"làng|xóm|quê"),
     "museum": (r"bao tang|co vat|hien vat|khao co|di chi|trung bay|di vat", ""),
+    "hospital": (
+        r"benh vien|phong kham|bac si|y ta|nam vien|nhap vien|cap cuu|kham benh|di kham",
+        "",
+    ),
+    "lab": (
+        r"phong thi nghiem|thi nghiem|nha khoa hoc|kinh hien vi|hoa chat|ong nghiem",
+        "",
+    ),
     "workshop": (r"lo ren|tho ren|ren sat|ren dao|ren liem", r"rèn|xưởng|lò rèn"),
 }
 
@@ -191,6 +209,12 @@ PROP_LABEL = {
     "vase": "bình gốm",
     "buffalo": "con trâu",
     "stone_tool": "rìu đá",
+    "stethoscope": "ống nghe",
+    "pill": "viên thuốc",
+    "thermometer": "nhiệt kế",
+    "mat": "thảm tập",
+    "flask": "bình thí nghiệm",
+    "microscope": "kính hiển vi",
     "scroll": "cuộn giấy",
 }
 COSTUME_LABEL = {"crown": "vương miện", "glasses": "kính"}

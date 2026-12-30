@@ -78,19 +78,20 @@ _KEYWORDS: list[tuple[str, str]] = [
     ("umbrella", r"troi mua|con mua|mua to|uot sung|cai o\b|cai du|ao mua"),
     ("cook", r"nau an|nau|\bchien\b|\bluoc\b|cong thuc|vao bep|xao|\bninh\b|\bham xuong|nuoc dung"),
     ("eat", r"\b(bua sang|bua trua|bua toi|mon an|do an|an vat|ngon mieng)\b"),
-    ("drink", r"\buong\b|nuoc loc|khat|binh nuoc|giu nhiet|ca phe|tra sua|hai lit"),
-    ("bath", r"\btam\b|goi dau|xa phong|sua tam|duong da|cham soc da|rua mat"),
+    ("drink", r"\buong\b(?! thuoc)|nuoc loc|khat|binh nuoc|giu nhiet|ca phe|tra sua|hai lit"),
+    # "tắm" so trên chữ còn dấu ở _RAW ("tám", "tâm" bỏ dấu cũng thành "tam")
+    ("bath", r"goi dau|xa phong|sua tam|duong da|cham soc da|rua mat"),
     (
         "clean",
         r"don dep|lau nha|quet nha|(?<!di )(?<!nha )(?<!phong )ve sinh|giat do|lau chui|sach se",
     ),
-    ("study", r"hoc bai|on thi|\bthi\b|kien thuc|ghi nho|hoc sinh|sinh vien|tu vung"),
+    ("study", r"hoc bai|kien thuc|ghi nho|hoc sinh|sinh vien|tu vung"),
     ("work", r"lam viec|van phong|may tinh|laptop|deadline|cong viec|hop hanh"),
     ("read", r"doc sach|cuon sach|doc truyen|\bsach\b"),
     ("phone", r"dien thoai|\bapp\b|ung dung|nhan tin|luot|mang xa hoi|zalo|facebook"),
     (
         "save_money",
-        r"tiet kiem|tien|\bgia\b|\bre\b|giam gia|uu dai|khuyen mai|\d+k\b|"
+        r"tiet kiem|giam gia|uu dai|khuyen mai|\d+k\b|"
         r"(?:\d|nghin|ngan|trieu|ty|tram|chuc|muoi) dong\b|dong (?:tien|xu|bac)\b",
     ),
     ("shopping", r"mua sam|di cho|sieu thi|gio hang|dat hang|san sale|\bmua\b"),
@@ -157,6 +158,17 @@ _RAW = {
         "plant": r"cấy|cấy lúa|gieo|gieo mạ|trồng lúa|trồng cây|gieo hạt",
         "dig": r"cuốc đất|đào đất|xới đất|cày ruộng|cày bừa|đào|cuốc",
         "carry": r"gánh|gánh hàng|quang gánh|khiêng|vác",
+        "bath": r"tắm(?! nắng| biển| mưa)",
+        # "thi" (thi cử) phải đúng dấu: bỏ dấu thì trùng "thì"
+        "study": r"ôn thi|thi",
+        # tiền / giá / rẻ: bỏ dấu thì trùng "tiếng", "đầu tiên", "gia đình", "rẽ"
+        "save_money": r"tiền|giá|rẻ",
+        "checkup": r"khám bệnh|đi khám|bác sĩ|khám sức khoẻ|khám sức khỏe|y tá|ống nghe",
+        "medicine": r"uống thuốc|viên thuốc|thuốc(?! lá)|vitamin|kháng sinh",
+        "sick": r"bị ốm|ốm|sốt|cảm cúm|nằm viện|nhập viện|bị bệnh|đau ốm",
+        "stretch": r"vươn vai|giãn cơ|yoga|thể dục|đứng dậy|đi lại|mỏi lưng|đau lưng|mỏi cổ",
+        # "vi khuẩn" thôi chưa đủ (vi khuẩn trong cơ thể); cần việc / đồ của phòng thí nghiệm
+        "experiment": r"thí nghiệm|nhà khoa học|kính hiển vi|ống nghiệm|hoá chất|hóa chất",
     }.items()
 }
 
@@ -168,11 +180,7 @@ _CONTENT_ACTIONS: list[tuple[str, object]] = [
     ("toilet", lambda t: vm.prop_ok("toilet", t)),
     ("open_can", lambda t: vm.prop_ok("can", t)),
     ("decree", lambda t: vm.prop_ok("scroll", t)),
-    # Nông nghiệp & lịch sử (so trên chữ còn dấu: "gặt", "cấy", "gánh", "rèn"…)
-    ("harvest", lambda t: bool(_RAW["harvest"].search(t.lower()))),
-    ("plant", lambda t: bool(_RAW["plant"].search(t.lower()))),
-    ("dig", lambda t: bool(_RAW["dig"].search(t.lower()))),
-    ("carry", lambda t: bool(_RAW["carry"].search(t.lower()))),
+    # Nông nghiệp & lịch sử (gặt, cấy, cuốc, gánh: xem _RAW, so theo vị trí trong câu)
     ("forge", lambda t: vm.prop_ok("anvil", t)),
     ("exhibit", lambda t: vm.stage_ok("museum", t)),
 ]
@@ -195,7 +203,7 @@ def keyword_actions(text: str) -> list[str]:
     m = _AN.search(text.lower())
     if m and "eat" in ACTIONS and all(a != "eat" for _, a in hits):
         hits.append((m.start(), "eat"))
-    for action, rx in _ACCENTED:
+    for action, rx in [*_ACCENTED, *_RAW.items()]:
         m = rx.search(text.lower())
         if m and action in ACTIONS and all(a != action for _, a in hits):
             hits.append((m.start(), action))
@@ -235,8 +243,10 @@ def _candidates(
 ) -> list[str]:
     cands: list[str] = []
     found = keyword_actions(text)
-    # Câu có động từ / đồ vật cụ thể: hành động đó đứng trước hành động chung AI chọn
+    # Câu có động từ / đồ vật cụ thể ("Vì sao trẻ hay sốt"): hành động đó đứng trước hành động
+    # chung, dù là từ khoá ("vì sao" -> nghĩ) hay AI chọn
     concrete = [a for a in found if a not in GENERIC]
+    found = concrete + [a for a in found if a in GENERIC]
     if ai and ai["action"] in GENERIC and concrete:
         cands += concrete
     if ai:

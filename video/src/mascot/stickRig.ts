@@ -143,6 +143,22 @@ export function stickPose(action: string | null | undefined, pose: Pose, t: numb
     }
     case "exhibit":
       return { ...STAND, head: 6, armR: L(95 + w * 2, 0), armL: L(-20, 70) };
+    case "checkup":
+      // một tay cầm ống nghe đưa ra phía trước, tay kia chống hông
+      return { ...STAND, head: 4, armR: L(80 + w * 3, -30), armL: L(-40, 70) };
+    case "medicine": {
+      const up = (Math.sin(t * 2.4) + 1) / 2;
+      return { ...STAND, armR: L(40 + up * 70, -150 - up * 10), armL: L(-30, 60), head: -6 + up * 4 };
+    }
+    case "stretch": {
+      const s2 = Math.sin(t * 1.8);
+      return { ...STAND, lean: s2 * 12, armL: L(-170 + s2 * 10, 10), armR: L(170 + s2 * 10, -10), legL: L(-12, 2), legR: L(12, -2) };
+    }
+    case "experiment": {
+      const pour = (Math.sin(t * 2) + 1) / 2;
+      return { ...STAND, head: 8, armL: L(-50, 70), armR: L(70 + pour * 20, -60 - pour * 30) };
+    }
+    case "sick":
     case "sunbathe":
     case "sleep":
       // nằm: cảnh xoay cả người; tay gối đầu, chân duỗi
