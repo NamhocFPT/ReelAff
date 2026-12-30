@@ -208,7 +208,7 @@ function StartForm({ productId, onStarted, fixedMode, preset = "", cast, referen
     setPreviewBusy(true);
     setError(null);
     try {
-      setPreview(await previewBg.run(() => api.suggestTopicScripts(t, form.pillar?.trim() || "Vẹt mách mẹo", !!form.guest_id)));
+      setPreview(await previewBg.run(() => api.suggestTopicScripts(t, form.pillar?.trim() || "Vẹt mách mẹo", !!form.guest_id).then((r) => ({ ...r, for_topic: t }))));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -324,6 +324,11 @@ function StartForm({ productId, onStarted, fixedMode, preset = "", cast, referen
             </div>
             {preview && (
               <div className="space-y-2 rounded-2xl border border-border bg-surface-2/50 p-3 text-sm">
+                {preview.for_topic !== form.topic?.trim() && (
+                  <p role="status" className="rounded-xl bg-amber/10 px-3 py-2 text-xs">
+                    Bản xem trước này viết cho {preview.for_topic ? `chủ đề “${preview.for_topic}”` : "chủ đề trước đó"}, không phải chủ đề đang nhập. Bấm Gợi ý lại để xem đúng chủ đề.
+                  </p>
+                )}
                 <AiSourceBanner source={preview.source} error={preview.ai_error} />
                 {preview.variants[0] && (
                   <>

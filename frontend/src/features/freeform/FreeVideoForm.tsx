@@ -26,7 +26,7 @@ const field = "w-full rounded-xl bg-surface-2 px-3 py-2 text-sm outline-none foc
 const chip = "rounded-full px-3 py-1 text-xs";
 export const DRAFT_KEY = "reelaff.draft.free";
 
-type Draft = { topic: string; pillar: string; useFriend: boolean; setting: SettingId; script: string; caption: string };
+type Draft = { topic: string; pillar: string; useFriend: boolean; setting: SettingId; script: string; caption: string; scriptFor?: string };
 
 /** Nháp lưu trên trình duyệt: tải lại trang / quay lại sau vẫn còn chủ đề và kịch bản đang viết. */
 function loadDraft(): Partial<Draft> {
@@ -61,6 +61,8 @@ export function FreeVideoForm({ embedded = false, preset = "", cast }: { embedde
   const [scripts, setScripts] = useState<ScriptsResult | null>(null);
   const [script, setScript] = useState(draft.script ?? "");
   const [caption, setCaption] = useState(draft.caption ?? "");
+  // chủ đề mà kịch bản hiện có được viết cho (AI / video mẫu); khác chủ đề đang nhập thì báo
+  const [scriptFor, setScriptFor] = useState<string | undefined>(draft.scriptFor);
   const [working, setWorking] = useState<"ideas" | "scripts" | "create" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -69,13 +71,13 @@ export function FreeVideoForm({ embedded = false, preset = "", cast }: { embedde
   }, []);
   useEffect(() => {
     try {
-      const d: Draft = { topic, pillar, useFriend, setting, script, caption };
+      const d: Draft = { topic, pillar, useFriend, setting, script, caption, scriptFor };
       if (topic || script || caption) window.localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
       else window.localStorage.removeItem(DRAFT_KEY);
     } catch {
       /* trình duyệt chặn localStorage */
     }
-  }, [topic, pillar, useFriend, setting, script, caption]);
+  }, [topic, pillar, useFriend, setting, script, caption, scriptFor]);
 
   // AI chạy nền: rời trang giữa chừng, quay lại vẫn nhận ý tưởng / kịch bản.
   const ideasBg = useBgTask<IdeasResult>("free:ideas", (r) => {
@@ -88,6 +90,7 @@ export function FreeVideoForm({ embedded = false, preset = "", cast }: { embedde
     const v = r.variants[0];
     if (v) {
       setScript(v.script);
+      setScriptFor(r.for_topic ?? "");
       setCaption([v.caption, v.hashtags.join(" ")].filter(Boolean).join("\n\n"));
     }
   }, setError);
@@ -121,6 +124,7 @@ export function FreeVideoForm({ embedded = false, preset = "", cast }: { embedde
   function applyVariant(r: ScriptsResult, i: number) {
     const v = r.variants[i];
     setScript(v.script);
+    setScriptFor(r.for_topic ?? topic.trim());
     setCaption([v.caption, v.hashtags.join(" ")].filter(Boolean).join("\n\n"));
   }
 
@@ -134,7 +138,7 @@ export function FreeVideoForm({ embedded = false, preset = "", cast }: { embedde
   }
 
   async function writeFor(i: Idea) {
-    const r = await guard("scripts", () => scriptsBg.run(() => api.ideaScripts(i.id, useFriend)));
+    const r = await guard("scripts", () => scriptsBg.run(() => api.ideaScripts(i.id, useFriend).then((x) => ({ ...x, for_topic: topic.trim() }))));
     if (r) {
       setIdea(i);
       setScripts(r);
@@ -144,7 +148,7 @@ export function FreeVideoForm({ embedded = false, preset = "", cast }: { embedde
   }
 
   async function suggest() {
-    const r = await guard("scripts", () => scriptsBg.run(() => api.suggestTopicScripts(topic, pillar || opts.pillars[0], useFriend)));
+    const r = await guard("scripts", () => scriptsBg.run(() => api.suggestTopicScripts(topic, pillar || opts.pillars[0], useFriend).then((x) => ({ ...x, for_topic: topic.trim() }))));
     if (r) {
       setIdea(null);
       setScripts(r);
@@ -157,6 +161,7 @@ export function FreeVideoForm({ embedded = false, preset = "", cast }: { embedde
     setTopic("");
     setScript("");
     setCaption("");
+    setScriptFor(undefined);
     setIdeas(null);
     setIdea(null);
     setScripts(null);
@@ -322,6 +327,30 @@ export function FreeVideoForm({ embedded = false, preset = "", cast }: { embedde
                     {v.title}
                   </button>
                 ))}
+              </div>
+            </div>
+          )}
+          {script.trim() && scriptFor !== undefined && scriptFor !== topic.trim() && (
+            <div role="status" className="space-y-2 rounded-2xl bg-amber/10 px-4 py-3 text-sm">
+              <p>
+                Kịch bản bên dưới viết cho {scriptFor ? `chủ đề “${scriptFor}”` : "chủ đề trước đó"}, không phải “{topic.trim() || "chủ đề đang trống"}”.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={`${chip} bg-surface-2 hover:brightness-125`} onClick={() => setScriptFor(topic.trim())}>
+                  Vẫn dùng cho chủ đề mới
+                </button>
+                <button
+                  type="button"
+                  className={`${chip} bg-surface-2 hover:brightness-125`}
+                  onClick={() => {
+                    setScript("");
+                    setCaption("");
+                    setScripts(null);
+                    setScriptFor(undefined);
+                  }}
+                >
+                  Xoá kịch bản cũ
+                </button>
               </div>
             </div>
           )}

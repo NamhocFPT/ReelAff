@@ -387,7 +387,7 @@ export function ApplyPanel({ r, initialMode = "structure", cast: given }: { r: R
 
   function openDraft(draftTopic: string, draftScript: string, draftCaption: string) {
     try {
-      const d = { topic: draftTopic, pillar: "", useFriend: false, setting: "studio", script: draftScript, caption: draftCaption };
+      const d = { topic: draftTopic, pillar: "", useFriend: false, setting: "studio", script: draftScript, caption: draftCaption, scriptFor: draftTopic.trim() };
       window.localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
     } catch {
       /* bỏ qua */

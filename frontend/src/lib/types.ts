@@ -248,6 +248,8 @@ export interface ScriptsResult {
   source_label: string;
   ai_error: string | null;
   idea_id?: number;
+  /** chủ đề lúc bấm viết (chỉ ở trình duyệt) — để báo khi kịch bản không còn khớp chủ đề đang nhập */
+  for_topic?: string;
 }
 
 /** Hồ sơ kênh (Fanpage) — AI viết theo giọng này. */

@@ -127,4 +127,21 @@ describe("Tạo video tự do (không cần sản phẩm)", () => {
     await userEvent.click(screen.getByRole("button", { name: /Bỏ nháp/ }));
     expect(screen.getByRole("textbox", { name: "Chủ đề video" })).toHaveValue("");
   });
+
+  it("đổi chủ đề sau khi đã có kịch bản: báo kịch bản viết cho chủ đề cũ, xoá được", async () => {
+    window.localStorage.setItem(
+      "reelaff.draft.free",
+      JSON.stringify({ topic: "Tại sao tập mãi không lên cơ?", pillar: "", useFriend: false, setting: "studio", script: "Ăn thiếu protein.\nTạ quá nhẹ.", caption: "", scriptFor: "Tại sao tập mãi không lên cơ?" }),
+    );
+    vi.stubGlobal("fetch", routeFetch({ "GET /api/freeform/options": OPTIONS, "GET /api/voices": [], "GET /api/ai/settings": { active: false, active_label: "Mẫu có sẵn" } }));
+    render(<FreeVideoForm />);
+    const topic = await screen.findByRole("textbox", { name: "Chủ đề video" });
+    expect(screen.queryByText(/viết cho chủ đề/)).not.toBeInTheDocument();
+    await userEvent.clear(topic);
+    await userEvent.type(topic, "Lịch sử công cụ gặt lúa");
+    expect(screen.getByText(/viết cho chủ đề “Tại sao tập mãi không lên cơ\?”/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Xoá kịch bản cũ" }));
+    expect(screen.getByRole("textbox", { name: "Kịch bản" })).toHaveValue("");
+    expect(screen.queryByText(/viết cho chủ đề/)).not.toBeInTheDocument();
+  });
 });
