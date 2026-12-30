@@ -200,13 +200,22 @@ def valid_acting(raw: dict | None) -> dict | None:
     return out
 
 
+# Hành động "chung" (không vẽ điều gì cụ thể): mỗi video dùng tối đa 2 lần mỗi loại
+GENERIC = frozenset({"think", "tell", "explain", "laugh", "surprised", "celebrate", "sad"})
+GENERIC_MAX = 2
+
+
 def _candidates(
     text: str, role: SceneRole, product_hero: bool, ai: dict | None, story: bool = False
 ) -> list[str]:
     cands: list[str] = []
+    found = keyword_actions(text)
+    # Câu có động từ / đồ vật cụ thể: hành động đó đứng trước hành động chung AI chọn
+    concrete = [a for a in found if a not in GENERIC]
+    if ai and ai["action"] in GENERIC and concrete:
+        cands += concrete
     if ai:
         cands.append(ai["action"])
-    found = keyword_actions(text)
     if product_hero:
         # Cảnh sản phẩm: ảnh thật là trung tâm, Vẹt làm động tác với sản phẩm.
         cands += [a for a in found if a in PRODUCT_ACTIONS] + list(PRODUCT_ACTIONS)
@@ -220,6 +229,15 @@ def _candidates(
     return [a for a in dict.fromkeys(cands) if a in ACTIONS]
 
 
+def _more(serious: bool, story: bool) -> list[str]:
+    """Hành động chung dự phòng khi các lựa chọn của cảnh đã dùng đủ 2 lần (không cần đạo cụ)."""
+    pool = _SERIOUS_ROTATION if serious else _STORY_ROTATION if story else _ROTATION
+    extra = ("tell", "think", "explain", "surprised", "sad") if serious else tuple(GENERIC)
+    return [
+        a for a in dict.fromkeys([*pool, *extra]) if a in ACTIONS and not ACTIONS[a].get("props")
+    ]
+
+
 def _serious_only(cands: list[str]) -> list[str]:
     keep = [a for a in cands if a in SERIOUS_OK]
     return keep + [a for a in _SERIOUS_ROTATION if a in ACTIONS and a not in keep]
@@ -230,10 +248,14 @@ def _fits(action: str, text: str) -> bool:
     return all(vm.prop_ok(p, text) for p in ACTIONS[action].get("props", []))
 
 
-def direct(scenes: list[dict], has_product: bool, topic: str = "") -> list[dict | None]:
+def direct(
+    scenes: list[dict], has_product: bool, topic: str = "", recent: tuple[str, ...] = ()
+) -> list[dict | None]:
     """Chọn hoạt cảnh cho cả video.
 
     `scenes`: [{narration, caption, visual, role, template, asset, acting?}] theo thứ tự.
+    `recent`: hành động của video vừa làm trước đó — hành động chung đã dùng ở đó xếp xuống
+    cuối (video sau không lặp bộ hành động của video trước).
     Trả về hoạt cảnh (hoặc None cho mẫu cảnh có nội dung chữ riêng) cho từng cảnh.
     """
     if not ACTIONS:
@@ -244,6 +266,8 @@ def direct(scenes: list[dict], has_product: bool, topic: str = "") -> list[dict 
     candidates: list[list[str]] = []
     prev: str | None = None
     used: set[str] = set()
+    count: dict[str, int] = {}
+    stale = {a for a in recent if a in GENERIC}
     for s in scenes:
         template = SceneTemplate(s.get("template") or SceneTemplate.CLASSIC)
         if template not in ACTING_TEMPLATES:
@@ -262,15 +286,31 @@ def direct(scenes: list[dict], has_product: bool, topic: str = "") -> list[dict 
         # Không bịa đạo cụ: hành động lời không gọi tên phải là hành động không cần đạo cụ lạ
         wanted = set(([ai["action"]] if ai else []) + keyword_actions(text))
         cands = [a for a in cands if a in wanted or hero or _fits(a, text)] or ["tell"]
+        # Dự phòng (lời không gọi tên): hành động chung của video trước xếp sau
+        if stale:
+            cands = [a for a in cands if a in wanted or a not in stale] + [
+                a for a in cands if a not in wanted and a in stale
+            ]
         candidates.append(cands)
         # Lời đọc nói tới hành động (từ khoá / AI chọn) thì được lặp lại; còn lại không lặp
-        # hành động đã dùng trong video khi còn lựa chọn khác.
+        # hành động đã dùng trong video khi còn lựa chọn khác. Hành động chung tối đa 2 lần.
         asked = ([ai["action"]] if ai else []) + keyword_actions(text)
+
+        def full(a: str) -> bool:
+            return a in GENERIC and count.get(a, 0) >= GENERIC_MAX
+
         action = next(
-            (a for a in cands if a != prev and (a not in used or a in asked)),
-            next((a for a in cands if a != prev), cands[0]),
+            (a for a in cands if a != prev and (a not in used or a in asked) and not full(a)),
+            next(
+                (a for a in cands if a != prev and not full(a)),
+                next(
+                    (a for a in [*cands, *_more(serious, story)] if a != prev and not full(a)),
+                    next((a for a in cands if a != prev), cands[0]),
+                ),
+            ),
         )
         used.add(action)
+        count[action] = count.get(action, 0) + 1
         chosen = dict(ai) if ai and ai["action"] == action else {"action": action}
         # Một kiểu máy quay cho cả video (đẩy nhẹ vào) để các cảnh liền mạch
         chosen.setdefault("camera", "zoom_in")
@@ -288,12 +328,16 @@ def scene_text(s: dict) -> str:
 def fit_all(scenes: list[dict], actings: list[dict | None], topic: str = "") -> list[dict | None]:
     """Đạo cụ / bối cảnh / trang phục của từng cảnh chỉ lấy từ lời cảnh đó (xem visual_match)."""
     lines = [scene_text(s) for s in scenes]
+    video = f"{' '.join(lines)} {topic}"
+    carry = not vm.is_list(lines)  # video liệt kê / mẹo: mỗi ý một nền, không kéo nơi chốn
+    home = vm.topic_stage(lines, topic)
     out: list[dict | None] = []
     for i, a in enumerate(actings):
         if a is None or a.get("action") not in ACTIONS:
             out.append(a)
             continue
-        out.append(vm.fit(a, ACTIONS[a["action"]], lines[i], topic, vm.carried_place(lines, i)))
+        place = vm.carried_place(lines, i, carry)
+        out.append(vm.fit(a, ACTIONS[a["action"]], lines[i], topic, place, video, home))
     return out
 
 

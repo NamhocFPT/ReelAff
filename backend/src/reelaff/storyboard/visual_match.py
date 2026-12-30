@@ -91,10 +91,15 @@ STAGE_WORDS: dict[str, tuple[str, str]] = {
     "kitchen": (r"nha bep|vao bep|nau an|tu lanh", r"bếp"),
     "office": (r"van phong|cong ty|cong so|dong nghiep|sep|phong hop|lam viec", ""),
     "outdoor": (
-        r"cong vien|ngoai troi|bai co|cay xanh|chay bo|di bo|goc bang|san truong|khu vuon|vuon",
+        r"cong vien|ngoai troi|bai co|cay xanh|chay bo|di bo|goc bang|san truong|khu vuon|vuon|"
+        r"tam nang|ra ngoai",
         "",
     ),
-    "classroom": (r"lop hoc|truong hoc|thay giao|co giao|hoc sinh|bang den|hoc bai|lop", ""),
+    "classroom": (
+        r"lop hoc|truong hoc|thay giao|co giao|hoc sinh|bang den|hoc bai|lop|hoc tap|on thi|"
+        r"phong thi|di thi|bai thi|lam bai|sinh vien|de thi|mua thi",
+        r"thi|thi cử|kiểm tra",
+    ),
     "shop": (r"cua hang|shop|tiem|quay hang|cua tiem", ""),
     "beach": (r"bai bien|di bien|tam bien|phoi nang|bien", ""),
     "bedroom": (r"phong ngu|giuong|di ngu|ngu", ""),
@@ -102,7 +107,8 @@ STAGE_WORDS: dict[str, tuple[str, str]] = {
     "supermarket": (r"sieu thi|mua sam|di cho", r"chợ"),
     "rain": (r"troi mua|con mua|mua to|mua rao", r"mưa"),
     "night": (r"ban dem|nua dem|khuya|dem khuya|toi muon", r"đêm|tối"),
-    "bathroom": (_TOILET + r"|phong tam|nha tam", r"tắm|xí"),
+    # "tắm nắng" / "tắm biển" là ngoài trời, không phải nhà tắm
+    "bathroom": (_TOILET + r"|phong tam|nha tam", r"tắm(?! nắng| biển| mưa)|xí"),
     "street": (r"duong pho|tren duong|nga tu|via he|xe co|ra duong", r"phố"),
     "palace": (r"cung dien|hoang cung|kinh thanh|ngai vang|cung dinh", _ROYAL_RAW),
     "courtroom": (r"", _COURT_RAW),
@@ -218,18 +224,28 @@ def effective(acting: dict, spec: dict) -> tuple[str, list[str], str | None]:
     return stage, list(props), costume
 
 
-def fit(acting: dict, spec: dict, line: str, topic: str = "", place: str | None = None) -> dict:
+def fit(
+    acting: dict,
+    spec: dict,
+    line: str,
+    topic: str = "",
+    place: str | None = None,
+    video: str = "",
+    home: str | None = None,
+) -> dict:
     """Chỉ giữ thứ mà lời cảnh (hoặc chủ đề cả video) gọi tên. Ghi rõ bối cảnh và đạo cụ vào
     hoạt cảnh để video dựng đúng như vậy (danh sách đạo cụ rỗng = không đạo cụ).
 
-    `place`: nơi gọi tên ở câu này hoặc câu trước; cảnh trung tính đứng luôn ở đó (liền mạch)."""
+    `place`: nơi gọi tên ở câu này hoặc câu trước; cảnh trung tính đứng luôn ở đó (liền mạch).
+    `video`: lời cả video — nền nhẹ hợp nội dung cả video được giữ (không ép về studio).
+    `home`: nền nhẹ cả video nói tới nhiều nhất, dùng cho cảnh trung tính thay cho studio trống."""
     ctx = f"{line} {topic}"
     stage, props, costume = effective(acting, spec)
     out = dict(acting)
-    if not stage_ok(stage, line) and not (stage == place and place) and not stage_ok(stage, topic):
-        stage = place or NEUTRAL_STAGE
-    elif stage == NEUTRAL_STAGE and place:
-        stage = place
+    if not stage_allowed(stage, line, topic, place, video):
+        stage = place or home or NEUTRAL_STAGE
+    elif stage == NEUTRAL_STAGE:
+        stage = place or home or NEUTRAL_STAGE
     out["setting"] = stage
     kept = [p for p in props if prop_ok(p, ctx)]
     # Đồ vật đặc trưng mà chính câu gọi tên thì vẽ thêm (vd. "ngồi trên ngai vàng" -> ngai)
@@ -244,15 +260,58 @@ def fit(acting: dict, spec: dict, line: str, topic: str = "", place: str | None 
     return out
 
 
-def carried_place(lines: list[str], i: int) -> str | None:
-    """Bối cảnh gần nhất được gọi tên ở câu này hoặc các câu trước (nơi chốn giữ tới khi đổi)."""
-    for j in range(i, -1, -1):
+# Bối cảnh "nặng" (cung điện, toà, nhà tắm, đêm, mưa, biển) chỉ hiện khi chính câu / câu trước nói
+# tới; nền nhẹ (bếp, lớp, văn phòng, ngoài trời…) chỉ cần hợp nội dung cả video.
+LOUD_STAGES = frozenset({"palace", "courtroom", "bathroom", "night", "rain", "beach"})
+# Thời gian / thời tiết: chỉ ở đúng câu nói tới, không kéo sang câu sau
+NO_CARRY = frozenset({"night", "rain"})
+_LIST_LINE = re.compile(
+    r"^\W*(thu (nhat|hai|ba|tu|nam|sau)|dau tien|tiep theo|cuoi cung|meo (so )?\d|"
+    r"buoc (so )?\d|so \d|\d+[.)])"
+)
+
+
+def is_list(lines: list[str]) -> bool:
+    """Video dạng liệt kê / mẹo: mỗi ý độc lập, nơi chốn không kéo sang ý sau."""
+    return sum(1 for x in lines if _LIST_LINE.search(fold(x))) >= 2
+
+
+def carried_place(lines: list[str], i: int, carry: bool = True) -> str | None:
+    """Bối cảnh gần nhất được gọi tên ở câu này hoặc các câu trước (nơi chốn giữ tới khi đổi).
+    `carry=False` (video liệt kê): chỉ nơi chốn của chính câu này."""
+    for j in range(i, -1 if carry else i - 1, -1):
         st = named_stage(lines[j])
-        if st:
+        if st and (j == i or st not in NO_CARRY):
             return st
+        if st:
+            return None
         if _TIME_SHIFT.search(fold(lines[j])[:60]):
             return None  # chuyện sang thời điểm khác: nơi chốn cũ không còn
     return None
+
+
+def stage_allowed(
+    stage: str, line: str, topic: str = "", place: str | None = None, video: str = ""
+) -> bool:
+    """Bối cảnh được vẽ khi: câu này (hoặc nơi đang ở) nói tới, chủ đề nói tới, hoặc là nền nhẹ
+    hợp nội dung cả video (AI / hành động chọn lớp học cho bài về thi cử...)."""
+    if stage == NEUTRAL_STAGE or stage_ok(stage, line) or stage_ok(stage, topic):
+        return True
+    if place and stage == place:
+        return True
+    return stage not in LOUD_STAGES and bool(video) and stage_ok(stage, video)
+
+
+def topic_stage(lines: list[str], topic: str = "") -> str | None:
+    """Nền nhẹ mà cả video nói tới nhiều nhất (cho cảnh không gọi tên nơi nào), không thì None."""
+    count: dict[str, int] = {}
+    for x in [topic, *lines]:
+        for tag in STAGE_WORDS:
+            if tag not in LOUD_STAGES and stage_ok(tag, x):
+                count[tag] = count.get(tag, 0) + 1
+    # ít nhất 2 câu nói tới (một câu "ngủ đủ giấc" chưa biến cả video thành phòng ngủ)
+    best = max(count, key=lambda t: count[t]) if count else None
+    return best if best and count[best] >= 2 else None
 
 
 # ---------- Chuyển cảnh ----------
@@ -296,6 +355,8 @@ def check(scenes: list[dict], topic: str = "", specs: dict[str, dict] | None = N
     """
     specs = specs or {}
     lines = [str(s.get("narration") or "") for s in scenes]
+    video = f"{' '.join(lines)} {topic}"
+    carry = not is_list(lines)
     problems: list[dict] = []
     warnings: list[dict] = []
     for i, s in enumerate(scenes):
@@ -305,7 +366,7 @@ def check(scenes: list[dict], topic: str = "", specs: dict[str, dict] | None = N
         spec = specs.get(acting.get("action", ""), {})
         stage, props, costume = effective(acting, spec)
         line, ctx = lines[i], f"{lines[i]} {topic}"
-        place = carried_place(lines, i)
+        place = carried_place(lines, i, carry)
 
         def flag(kind: str, tag: str, label: str, why: str, i: int = i, line: str = line) -> None:
             problems.append(
@@ -323,7 +384,7 @@ def check(scenes: list[dict], topic: str = "", specs: dict[str, dict] | None = N
         for p in props:
             if not prop_ok(p, ctx):
                 flag("Đạo cụ", p, PROP_LABEL.get(p, p), "lời cảnh này không nhắc tới")
-        if not stage_ok(stage, line) and stage != place and not stage_ok(stage, topic):
+        if not stage_allowed(stage, line, topic, place, video):
             flag("Bối cảnh", stage, stage, "lời cảnh này (và các câu trước) không nói tới nơi này")
         if costume and not costume_ok(costume, line):
             flag(

@@ -298,16 +298,35 @@ def _back_to_draft(video: Video) -> None:
 
 
 def plan_drafts(
-    drafts: list[SceneDraft], has_product: bool, topic: str = ""
+    drafts: list[SceneDraft], has_product: bool, topic: str = "", recent: tuple[str, ...] = ()
 ) -> list[tuple[dict | None, str]]:
     """Hoạt cảnh (chỉ hình mà lời gọi tên) + chuyển cảnh theo mạch cho các cảnh vừa chia."""
-    actings = direct_drafts(drafts, has_product, topic)
+    actings = direct_drafts(drafts, has_product, topic, recent)
     rows = [{"narration": d.narration, "caption": d.caption, "role": d.role} for d in drafts]
     return list(zip(actings, acting_mod.plan_transitions(rows, actings), strict=True))
 
 
+def recent_actions(session: Session, user_id: int, exclude: int | None = None) -> tuple[str, ...]:
+    """Hành động của video gần nhất (khác video đang làm) — để video sau không lặp bộ cũ."""
+    q = select(Video.id).where(Video.user_id == user_id, Video.deleted_at.is_(None))  # type: ignore[union-attr]
+    if exclude:
+        q = q.where(Video.id != exclude)
+    last = session.exec(q.order_by(Video.id.desc()).limit(1)).first()  # type: ignore[union-attr]
+    if last is None:
+        return ()
+    out: list[str] = []
+    for raw in session.exec(select(Scene.acting_json).where(Scene.video_id == last)).all():
+        try:
+            a = json.loads(raw or "null")
+        except ValueError:
+            continue
+        if isinstance(a, dict) and a.get("action"):
+            out.append(str(a["action"]))
+    return tuple(dict.fromkeys(out))
+
+
 def direct_drafts(
-    drafts: list[SceneDraft], has_product: bool, topic: str = ""
+    drafts: list[SceneDraft], has_product: bool, topic: str = "", recent: tuple[str, ...] = ()
 ) -> list[dict | None]:
     """Chọn hoạt cảnh cho các cảnh vừa chia (AI gợi ý + luật từ khoá + chống lặp)."""
     rows = [
@@ -322,7 +341,7 @@ def direct_drafts(
         }
         for d in drafts
     ]
-    return acting_mod.direct(rows, has_product, topic)
+    return acting_mod.direct(rows, has_product, topic, recent)
 
 
 def _scene_from_draft(
@@ -858,8 +877,9 @@ def build_video(
     session.add(video)
     session.flush()  # lấy id, video và cảnh lưu cùng một lần: lỗi giữa chừng không để video rỗng
     topic = f"{video.topic} {video.title}"
+    recent = recent_actions(session, video.user_id, video.id)
     for i, (d, (a, tr)) in enumerate(
-        zip(drafts, plan_drafts(drafts, product is not None, topic), strict=True)
+        zip(drafts, plan_drafts(drafts, product is not None, topic, recent), strict=True)
     ):
         session.add(_scene_from_draft(video.id, i, d, a, tr))
     if body.preset == "auto" and pick is not None:
@@ -978,8 +998,9 @@ def resplit(
         session.delete(s)
     drafts, source = _split_for(session, c, user, video, product, body.script)
     topic = f"{video.topic} {video.title}"
+    recent = recent_actions(session, video.user_id, video.id)
     for i, (d, (a, tr)) in enumerate(
-        zip(drafts, plan_drafts(drafts, product is not None, topic), strict=True)
+        zip(drafts, plan_drafts(drafts, product is not None, topic, recent), strict=True)
     ):
         session.add(_scene_from_draft(video.id, i, d, a, tr))
     video.script_text, video.split_source = body.script, source

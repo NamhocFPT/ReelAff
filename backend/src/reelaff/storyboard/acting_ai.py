@@ -13,7 +13,11 @@ from reelaff.storyboard.acting import ACTIONS, ActingAction, ActingStage, is_ser
 SYSTEM = (
     "Bạn là đạo diễn hoạt cảnh cho video dọc ngắn. Với MỖI cảnh (theo đúng thứ tự), chọn một "
     "hành động trong danh mục để nhân vật diễn đúng điều đang kể, không chỉ đứng nói. "
-    "Hai cảnh liền nhau không cùng hành động. Nội dung chiến tranh, cái chết, thảm hoạ, lịch sử "
+    "Ưu tiên hành động vẽ được việc / đồ vật mà câu nói tới; think / tell / explain chỉ dùng khi "
+    "câu không có gì cụ thể, mỗi loại tối đa 2 lần một video. Chọn cả setting (bối cảnh) hợp "
+    "nội dung từng cảnh và đổi bối cảnh khi câu chuyện đổi nơi; video liệt kê mẹo thì mỗi ý một "
+    "bối cảnh. Hai cảnh liền nhau không cùng hành động. "
+    "Nội dung chiến tranh, cái chết, thảm hoạ, lịch sử "
     "hay sự kiện quốc gia: TUYỆT ĐỐI không dùng hành động vui đùa (laugh, celebrate, sunbathe, "
     "eat, drink…); chọn hành động trung tính / nghiêm túc như tell, point_map, vehicle_arrive, "
     "gate_fall, raise_flag, think, read, surprised, sad."

@@ -318,9 +318,12 @@ SPLIT_SYSTEM_PROMPT = f"""Bạn chia kịch bản Reels review sản phẩm Shop
 - template: cảnh đầu "hook", cảnh cuối "cta"; cảnh giữa chọn "van_de" (nỗi khó chịu),
   "san_pham" (giới thiệu sản phẩm), "so_sanh" (trước / sau, bullets = 2 vế ngắn) hoặc
   "diem_noi_bat" (bullets = tối đa 3 ý ngắn, mỗi ý ≤ 6 từ, lấy từ kịch bản).
-- acting (cảnh hook / van_de / san_pham): nhân vật diễn đúng điều đang nói để video không
-  chỉ đứng nói, ví dụ "phơi nắng" -> sunbathe (bãi biển), "tập tạ" -> lift, "ngủ" -> sleep,
-  "mở hộp" -> unbox. Cảnh san_pham có ảnh sản phẩm dùng point_product / hold_product / unbox.
+- acting (MỌI cảnh classic / hook / van_de / san_pham / talk / story): nhân vật diễn đúng điều
+  đang nói để video không chỉ đứng nói, ví dụ "phơi nắng" -> sunbathe (bãi biển), "tập tạ" -> lift,
+  "ngủ" -> sleep, "mở hộp" -> unbox. Cảnh san_pham có ảnh sản phẩm dùng point_product /
+  hold_product / unbox. Ưu tiên hành động vẽ được việc / đồ vật trong câu; think / tell / explain
+  chỉ khi câu không có gì cụ thể, mỗi loại tối đa 2 lần một video. Chọn cả setting hợp nội dung
+  (lớp học cho chuyện thi cử, bếp cho nấu ăn…), đổi bối cảnh khi câu chuyện đổi nơi.
   Hai cảnh liền nhau không cùng hành động; mẫu so_sanh / diem_noi_bat / cta để trống."""
 
 
