@@ -10,7 +10,10 @@ import { SubmitButton, TextField } from "@/components/ui/Form";
 import { LoadError } from "@/components/ui/PageState";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
-import type { Character as Char, CharacterInput, CharacterLibrary, Series, SeriesInput } from "@/lib/types";
+import type { Character as Char, CharacterInput, CharacterLibrary, Series, SeriesDetail, SeriesInput } from "@/lib/types";
+import { ApiError } from "@/lib/api";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import Link from "next/link";
 import { useApi } from "@/lib/useApi";
 import { StockModeSelect } from "@/features/auto/StockModeSelect";
 import { Character } from "@video/mascot/Character";
@@ -304,7 +307,66 @@ function Editor({ lib, current, onSaved }: { lib: CharacterLibrary; current: Cha
   );
 }
 
-const SERIES_BLANK = (host: number): SeriesInput => ({ name: "", description: "", host_id: host, guest_id: null, guest_rotation: [], setting: "studio", intro: "", outro: "", pillar: "", stock_mode: "auto" });
+const SERIES_BLANK = (host: number): SeriesInput => ({ name: "", description: "", host_id: host, guest_id: null, guest_rotation: [], setting: "studio", intro: "", outro: "", pillar: "", stock_mode: "auto", voices: {}, look: "", aspect: "" });
+const SERIES_LOOKS: { id: SeriesInput["look"]; label: string }[] = [
+  { id: "", label: "Theo từng video" },
+  { id: "color", label: "Màu" },
+  { id: "whiteboard", label: "Bảng trắng" },
+  { id: "mono", label: "Trắng đen" },
+  { id: "paint", label: "Màu vẽ tay" },
+];
+const SERIES_ASPECTS: { id: SeriesInput["aspect"]; label: string }[] = [
+  { id: "", label: "Theo từng video" },
+  { id: "9:16", label: "Dọc 9:16" },
+  { id: "1:1", label: "Vuông 1:1" },
+  { id: "16:9", label: "Ngang 16:9" },
+];
+const VOICE_FROM: Record<string, string> = { series: "giọng của chuỗi", character: "giọng của nhân vật", channel: "giọng mặc định của kênh" };
+
+/** Nhân vật của chuỗi trong form: người dẫn, bạn diễn, danh sách luân phiên (không trùng). */
+function castIds(f: SeriesInput): number[] {
+  return [...new Set([f.host_id, f.guest_id, ...(f.guest_rotation ?? [])].filter((x): x is number => typeof x === "number"))];
+}
+
+function SeriesEpisodes({ id }: { id: number }) {
+  const { data, error, reload } = useApi<SeriesDetail>(() => api.seriesDetail(id));
+  if (error && !data) return <LoadError error={error} onRetry={reload} />;
+  if (!data) return <Skeleton className="h-16" />;
+  return (
+    <div className="mt-3 space-y-3 rounded-2xl bg-surface-2/50 p-3 text-sm" aria-label={`Chi tiết chuỗi ${data.name}`}>
+      <div>
+        <p className="mb-1 text-xs font-semibold uppercase text-muted">Nhân vật & giọng</p>
+        <ul className="flex flex-wrap gap-2">
+          {data.cast.map((c) => (
+            <li key={c.id} className="rounded-full bg-surface px-3 py-1">
+              <b>{c.name}</b> · {c.voice || "giọng kênh"} <span className="text-xs text-muted">({VOICE_FROM[c.from]})</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <p className="mb-1 text-xs font-semibold uppercase text-muted">Các tập</p>
+        {data.episode_list.length === 0 ? (
+          <p className="text-muted">Chưa có tập nào. Chọn chuỗi này ở bước Tạo video để làm tập 1.</p>
+        ) : (
+          <ul className="divide-y divide-border">
+            {data.episode_list.map((e) => (
+              <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <Link href={`/videos/${e.id}`} className="font-medium hover:text-primary">
+                  {e.title}
+                </Link>
+                <span className="text-xs text-muted">
+                  {e.voice || "giọng kênh"}
+                  {e.friend_voice ? ` + ${e.friend_voice}` : ""} · {e.look} · {e.aspect}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function SeriesPanel({ lib }: { lib: CharacterLibrary }) {
   const toast = useToast();
@@ -313,30 +375,48 @@ function SeriesPanel({ lib }: { lib: CharacterLibrary }) {
   const [form, setForm] = useState<SeriesInput | null>(null);
   const [editing, setEditing] = useState<Series | null>(null);
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState<number | null>(null);
+  // Đổi giọng khi tập cũ đã có tiếng: hỏi trước (giống ô chọn giọng của video)
+  const [voiceAsk, setVoiceAsk] = useState<string | null>(null);
   const name = (id: number | null) => lib.characters.find((c) => c.id === id)?.name ?? "—";
 
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    if (!form || !form.name.trim()) return;
+  async function submit(reapply: SeriesInput["reapply"]) {
+    if (!form) return;
     setBusy(true);
     try {
-      if (editing) await api.updateSeries(editing.id, form);
-      else await api.createSeries(form);
+      // chỉ giữ giọng của nhân vật còn trong chuỗi
+      const cast = castIds(form);
+      const voices = Object.fromEntries(Object.entries(form.voices ?? {}).filter(([k, v]) => v && cast.includes(Number(k))));
+      const body = { ...form, voices, reapply };
+      const saved = editing ? await api.updateSeries(editing.id, body) : await api.createSeries(body);
       await reload();
       setForm(null);
       setEditing(null);
-      toast({ kind: "success", title: "Đã lưu chuỗi video" });
+      setVoiceAsk(null);
+      const r = saved.revoiced;
+      toast({
+        kind: "success",
+        title: "Đã lưu chuỗi video",
+        ...(r ? { description: `${r.changed} tập đổi giọng, ${r.scenes} cảnh chờ đọc lại${r.skipped ? `, ${r.skipped} tập đã đăng giữ nguyên` : ""}. Bấm tạo cảnh ở từng tập khi sẵn sàng.` } : {}),
+      });
     } catch (err) {
-      toast({ kind: "error", title: (err as Error).message });
+      if (err instanceof ApiError && err.code === "voice_reread") setVoiceAsk(err.message);
+      else toast({ kind: "error", title: (err as Error).message });
     } finally {
       setBusy(false);
     }
   }
 
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!form || !form.name.trim()) return;
+    await submit("ask");
+  }
+
   return (
     <Card
       title="Chuỗi video (series)"
-      subtitle="Cố định nhân vật, bối cảnh, câu mở/kết. Tập mới tự thừa hưởng và được đánh số."
+      subtitle="Cố định nhân vật, giọng từng nhân vật, phong cách hình, bối cảnh, câu mở/kết. Tập mới tự thừa hưởng và được đánh số."
       action={
         !form && host ? (
           <Button variant="primary" onClick={() => (setEditing(null), setForm(SERIES_BLANK(host.id)))}>
@@ -413,6 +493,46 @@ function SeriesPanel({ lib }: { lib: CharacterLibrary }) {
                     })}
                 </div>
               </fieldset>
+              <fieldset>
+                <legend className="mb-1 text-sm text-muted">Giọng của từng nhân vật trong chuỗi</legend>
+                <p className="mb-2 text-xs text-muted">Mọi tập của chuỗi dùng đúng giọng này cho nhân vật, kể cả khi bạn chọn giọng khác lúc tạo video. Để trống = giọng của nhân vật.</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {castIds(form).map((cid) => (
+                    <VoiceField
+                      key={cid}
+                      label={<span className="text-sm">{name(cid)}</span>}
+                      ariaLabel={`Giọng của ${name(cid)} trong chuỗi`}
+                      emptyLabel={`Giọng của nhân vật${lib.characters.find((c) => c.id === cid)?.voice ? ` (${lib.characters.find((c) => c.id === cid)?.voice})` : ""}`}
+                      voices={lib.voices}
+                      className={fieldCls}
+                      value={form.voices?.[String(cid)] ?? ""}
+                      onChange={(v) => setForm({ ...form, voices: { ...(form.voices ?? {}), [String(cid)]: v } })}
+                    />
+                  ))}
+                </div>
+              </fieldset>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block space-y-2">
+                  <span className="text-sm text-muted">Phong cách hình cho mọi tập</span>
+                  <select aria-label="Phong cách hình của chuỗi" className={fieldCls} value={form.look ?? ""} onChange={(e) => setForm({ ...form, look: e.target.value as SeriesInput["look"] })}>
+                    {SERIES_LOOKS.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block space-y-2">
+                  <span className="text-sm text-muted">Khung hình cho mọi tập</span>
+                  <select aria-label="Khung hình của chuỗi" className={fieldCls} value={form.aspect ?? ""} onChange={(e) => setForm({ ...form, aspect: e.target.value as SeriesInput["aspect"] })}>
+                    {SERIES_ASPECTS.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <TextField label="Câu mở đầu của chuỗi" name="intro" value={form.intro} maxLength={80} onChange={(e) => setForm({ ...form, intro: e.target.value })} hint="Trống = câu mở của kênh" />
                 <TextField label="Câu kết của chuỗi" name="outro" value={form.outro} maxLength={100} onChange={(e) => setForm({ ...form, outro: e.target.value })} hint="Trống = câu kết của kênh" />
@@ -430,7 +550,8 @@ function SeriesPanel({ lib }: { lib: CharacterLibrary }) {
           ) : (
             <ul className="divide-y divide-border">
               {data.map((s) => (
-                <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <li key={s.id} className="py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p className="font-semibold">{s.name}</p>
                     <p className="text-xs text-muted">
@@ -439,7 +560,10 @@ function SeriesPanel({ lib }: { lib: CharacterLibrary }) {
                     </p>
                   </div>
                   <div className="flex gap-2">
-                    <Button onClick={() => (setEditing(s), setForm({ name: s.name, description: s.description, host_id: s.host_id, guest_id: s.guest_id, guest_rotation: s.guest_rotation ?? [], setting: s.setting, intro: s.intro, outro: s.outro, pillar: s.pillar, stock_mode: s.stock_mode ?? "auto" }))}>
+                    <Button aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)}>
+                      {open === s.id ? "Ẩn tập" : "Xem tập"}
+                    </Button>
+                    <Button onClick={() => (setEditing(s), setForm({ name: s.name, description: s.description, host_id: s.host_id, guest_id: s.guest_id, guest_rotation: s.guest_rotation ?? [], setting: s.setting, intro: s.intro, outro: s.outro, pillar: s.pillar, stock_mode: s.stock_mode ?? "auto", voices: s.voices ?? {}, look: s.look ?? "", aspect: s.aspect ?? "" }))}>
                       Sửa
                     </Button>
                     <Button
@@ -451,12 +575,27 @@ function SeriesPanel({ lib }: { lib: CharacterLibrary }) {
                       Lưu trữ
                     </Button>
                   </div>
+                  </div>
+                  {open === s.id ? <SeriesEpisodes id={s.id} /> : null}
                 </li>
               ))}
             </ul>
           )}
         </div>
       )}
+      <ConfirmDialog
+        open={voiceAsk !== null}
+        title="Đổi giọng cho cả các tập đã có?"
+        confirmLabel="Cả tập cũ"
+        secondaryLabel="Chỉ tập mới"
+        busy={busy}
+        onCancel={() => setVoiceAsk(null)}
+        onSecondary={() => void submit("new")}
+        onConfirm={() => void submit("all")}
+      >
+        <p>{voiceAsk}</p>
+        <p>“Cả tập cũ”: các cảnh đó về nháp, app không tự đọc lại. Bạn bấm tạo cảnh ở từng tập khi sẵn sàng. Tập đã đăng giữ nguyên.</p>
+      </ConfirmDialog>
     </Card>
   );
 }

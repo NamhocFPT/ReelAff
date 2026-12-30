@@ -17,6 +17,7 @@ from reelaff.api.deps import AppContext, ai_client, claude_client, ctx, current_
 from reelaff.characters import (
     SPECIES,
     apply_series,
+    apply_series_look,
     characters_of,
     default_host,
     owned_character,
@@ -684,12 +685,14 @@ def _splitter(c: AppContext, session: Session, user: User):
     return c.splitter_factory(ai_client(session, c, user) or claude_client(session, c, user))
 
 
-def _free_drafts(session, c, user, script: str, friend: str, use_friend: bool, page: str):
+def _free_drafts(
+    session, c, user, script: str, friend: str, use_friend: bool, page: str, host_name: str = ""
+):
     """Video tự do: chia theo câu (giữ nguyên lời bạn); AI chọn hoạt cảnh khi có khoá.
     Nguồn: "rules" hoặc "rules+gemini" / "rules+claude" — tiêu đề Phân cảnh nói đúng cái đã dùng."""
     from reelaff.storyboard.acting_ai import ai_acting
 
-    drafts = split_free(script, friend, use_friend, page)
+    drafts = split_free(script, friend, use_friend, page, host_name)
     llm = ai_client(session, c, user)
     acts = ai_acting(llm, [d.narration for d in drafts]) if llm is not None else None
     if not acts:
@@ -704,7 +707,12 @@ def _split_for(session, c, user, video: Video, product: Product | None, script: 
     kit = session.exec(select(BrandKit).where(BrandKit.user_id == user.id)).first()
     friend = (kit.friend_name if kit else "") or "Mây"
     page = (kit.page_name if kit else "") or "Vẹt Biết Hết"
-    return _free_drafts(session, c, user, script, friend, video.use_friend, page)
+    host = session.get(Character, video.host_id) if video.host_id else None
+    guest = session.get(Character, video.guest_id) if video.guest_id else None
+    friend = guest.name if guest else friend
+    return _free_drafts(
+        session, c, user, script, friend, video.use_friend, page, host.name if host else ""
+    )
 
 
 # ---------- Tạo / chia lại ----------
@@ -800,7 +808,14 @@ def build_video(
         page = (kit.page_name if kit else "") or "Vẹt Biết Hết"
         friend_name = guest.name if guest else friend_name
         drafts, source = _free_drafts(
-            session, c, user, body.script, friend_name, body.use_friend or bool(guest), page
+            session,
+            c,
+            user,
+            body.script,
+            friend_name,
+            body.use_friend or bool(guest),
+            page,
+            host.name,
         )
         title = body.title or body.topic.strip() or "Video nội dung tự do"
     use_friend = (body.use_friend or guest is not None) and product is None
@@ -874,6 +889,7 @@ def build_video(
             else dataclasses.replace(d, template=SceneTemplate.CLASSIC)
             for d in drafts
         ]
+    apply_series_look(video, series)
     session.add(video)
     session.flush()  # lấy id, video và cảnh lưu cùng một lần: lỗi giữa chừng không để video rỗng
     topic = f"{video.topic} {video.title}"

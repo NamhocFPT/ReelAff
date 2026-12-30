@@ -234,7 +234,11 @@ export function CastDrawer({ open, onClose, flow, set }: { open: boolean; onClos
                   >
                     <span className="min-w-0">
                       <span className="block truncate font-semibold">{s.name}</span>
-                      <span className="block text-xs text-muted">Tập tiếp theo: {s.next_episode} · giữ nhân vật, bối cảnh của chuỗi</span>
+                      <span className="block text-xs text-muted">
+                        Tập tiếp theo: {s.next_episode} · giữ nhân vật, bối cảnh
+                        {Object.keys(s.voices ?? {}).length ? ", giọng từng nhân vật" : ""}
+                        {s.look ? ", phong cách hình" : ""} của chuỗi
+                      </span>
                     </span>
                   </button>
                 </li>

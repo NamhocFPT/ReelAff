@@ -119,3 +119,47 @@ it("người que: chọn kiểu tóc, xem trước bằng nét vẽ, lưu kèm k
   const post = fetch.mock.calls.find(([u, i]) => String(u) === "/api/characters" && i?.method === "POST");
   expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ species: "stickman", hair: "bun" });
 });
+
+it("chuỗi: đặt giọng từng nhân vật + phong cách, đổi giọng thì hỏi trước, xem danh sách tập", async () => {
+  const series = { id: 7, name: "Chuyện làng", description: "", host_id: 1, guest_id: 2, guest_rotation: [], setting: "studio", intro: "", outro: "", pillar: "", stock_mode: "auto" as const, voices: { "1": "Ngọc Huyền" }, look: "whiteboard" as const, aspect: "" as const, next_episode: 3, episodes: 2, archived: false };
+  let puts = 0;
+  const fetch = routeFetch({
+    "GET /api/characters": LIB,
+    "GET /api/series/7": {
+      ...series,
+      cast: [
+        { id: 1, name: "Vẹt", species: "parrot", role: "host", voice: "Ngọc Huyền", from: "series" },
+        { id: 2, name: "Mây", species: "cloud", role: "guest", voice: "", from: "channel" },
+      ],
+      episode_list: [{ id: 41, episode: 1, title: "Chuyện làng · Tập 1: Gặt lúa", status: "draft", look: "whiteboard", aspect: "9:16", voice: "Ngọc Huyền", friend_voice: null, host_id: 1, guest_id: 2 }],
+    },
+    "GET /api/series": [series],
+    "PUT /api/series/7": () => {
+      puts += 1;
+      return puts === 1 ? { __status: 409, body: { detail: { code: "voice_reread", message: "Đổi giọng ảnh hưởng 2 tập đã có, 9 cảnh đã có tiếng." } } } : { ...series, revoiced: { changed: 2, skipped: 0, scenes: 9 } };
+    },
+  });
+  render(
+    <ToastProvider>
+      <CharacterStudio />
+    </ToastProvider>,
+  );
+  await userEvent.click(await screen.findByRole("button", { name: "Xem tập" }));
+  const detail = await screen.findByLabelText("Chi tiết chuỗi Chuyện làng");
+  expect(detail).toHaveTextContent("Ngọc Huyền");
+  expect(detail).toHaveTextContent("giọng của chuỗi");
+  expect(screen.getByRole("link", { name: /Tập 1: Gặt lúa/ })).toHaveAttribute("href", "/videos/41");
+
+  await userEvent.click(screen.getByRole("button", { name: "Sửa" }));
+  expect(screen.getByLabelText("Phong cách hình của chuỗi")).toHaveValue("whiteboard");
+  expect(screen.getByLabelText("Giọng của Vẹt trong chuỗi")).toHaveValue("Ngọc Huyền");
+  await userEvent.selectOptions(screen.getByLabelText("Giọng của Vẹt trong chuỗi"), "");
+  await userEvent.click(screen.getByRole("button", { name: "Lưu chuỗi" }));
+  // tập cũ đã có tiếng: hỏi trước, chưa đổi gì
+  expect(await screen.findByRole("alertdialog")).toHaveTextContent("9 cảnh đã có tiếng");
+  const bodies = () => fetch.mock.calls.filter(([u, i]) => String(u) === "/api/series/7" && i?.method === "PUT").map(([, i]) => JSON.parse(String(i?.body)));
+  expect(bodies()[0]).toMatchObject({ reapply: "ask", look: "whiteboard", voices: {} });
+  await userEvent.click(screen.getByRole("button", { name: "Chỉ tập mới" }));
+  await waitFor(() => expect(bodies()).toHaveLength(2));
+  expect(bodies()[1]).toMatchObject({ reapply: "new" });
+});

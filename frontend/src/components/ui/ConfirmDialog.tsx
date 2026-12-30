@@ -13,6 +13,8 @@ export function ConfirmDialog({
   busy = false,
   onConfirm,
   onCancel,
+  secondaryLabel,
+  onSecondary,
 }: {
   open: boolean;
   title: string;
@@ -22,6 +24,9 @@ export function ConfirmDialog({
   busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
+  /** Lựa chọn thứ hai (vd. "Chỉ tập mới") đứng giữa Huỷ và nút chính */
+  secondaryLabel?: string;
+  onSecondary?: () => void;
 }) {
   const cancelRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -49,6 +54,11 @@ export function ConfirmDialog({
           <button ref={cancelRef} type="button" onClick={onCancel} className="rounded-full bg-surface-2 px-4 py-2 text-sm hover:brightness-125">
             Huỷ
           </button>
+          {secondaryLabel && onSecondary ? (
+            <button type="button" onClick={onSecondary} disabled={busy} className="rounded-full bg-surface-2 px-4 py-2 text-sm font-semibold hover:brightness-125 disabled:opacity-60">
+              {secondaryLabel}
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={onConfirm}

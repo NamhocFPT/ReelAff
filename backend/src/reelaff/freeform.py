@@ -111,11 +111,18 @@ def fact_of(text: str) -> str:
 
 
 def split_free(
-    script: str, friend_name: str = "", use_friend: bool = False, page_name: str = ""
+    script: str,
+    friend_name: str = "",
+    use_friend: bool = False,
+    page_name: str = "",
+    host_name: str = "",
 ) -> list[SceneDraft]:
-    """Kịch bản -> cảnh cho video tự do. Không thêm cảnh kêu gọi xem link."""
+    """Kịch bản -> cảnh cho video tự do. Không thêm cảnh kêu gọi xem link.
+    "Tên người dẫn: …" ở đầu câu được bỏ (không đọc tên lên), như với bạn diễn."""
     raw_lines = [x for x in script.replace("\r", "").split("\n") if x.strip()]
-    tagged = [speaker_of(x, friend_name if use_friend else "") for x in raw_lines]
+    tagged = [
+        speaker_of(x, friend_name if use_friend else "", host_name or "Vẹt") for x in raw_lines
+    ]
     dialogue = use_friend and any(sp == "friend" for sp, _ in tagged)
     if dialogue:  # thoại: mỗi lượt nói một cảnh
         parts = [(sp, strip_links(t)) for sp, t in tagged if strip_links(t)]

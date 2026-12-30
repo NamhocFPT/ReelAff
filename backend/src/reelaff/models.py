@@ -436,6 +436,11 @@ class Series(SQLModel, table=True):
     next_episode: int = 1
     kind: str = "chain"  # chain = chuỗi video thường | story = truyện nhiều tập / tập lẻ
     story_json: str = ""  # dữ liệu truyện (reelaff.story): dàn nhân vật, dàn ý, trí nhớ, từng tập
+    # Chuỗi giữ thiết lập cho mọi tập: giọng cố định của từng nhân vật ({id: giọng preset},
+    # thiếu = giọng của nhân vật), phong cách hình và khung hình ("" = theo từng video)
+    voices_json: str = "{}"
+    look: str = ""
+    aspect: str = ""
     archived: bool = False
     created_at: datetime = Field(default_factory=utcnow)
 

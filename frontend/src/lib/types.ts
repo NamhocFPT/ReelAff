@@ -752,11 +752,46 @@ export interface SeriesInput {
   outro: string;
   pillar: string;
   stock_mode?: StockMode;
+  /** Giọng cố định của từng nhân vật trong chuỗi ({id: giọng}); thiếu = giọng của nhân vật */
+  voices?: Record<string, string>;
+  /** Phong cách hình / khung hình cho mọi tập ("" = theo từng video) */
+  look?: Look | "";
+  aspect?: Aspect | "";
+  /** Đổi giọng khi tập cũ đã có tiếng: ask = hỏi trước, new = chỉ tập mới, all = cả tập cũ */
+  reapply?: "ask" | "new" | "all";
+}
+
+export interface SeriesCastMember {
+  id: number;
+  name: string;
+  species: string;
+  role: "host" | "guest";
+  voice: string;
+  from: "series" | "character" | "channel";
+}
+
+export interface SeriesEpisode {
+  id: number;
+  episode: number | null;
+  title: string;
+  status: string;
+  look: string;
+  aspect: string;
+  voice: string | null;
+  friend_voice: string | null;
+  host_id: number | null;
+  guest_id: number | null;
+}
+
+export interface SeriesDetail extends Series {
+  cast: SeriesCastMember[];
+  episode_list: SeriesEpisode[];
 }
 
 export interface Series extends SeriesInput {
   id: number;
   kind?: "chain" | "story";
+  revoiced?: { changed: number; skipped: number; scenes: number };
   next_guest_id?: number | null;
   next_episode: number;
   episodes: number;

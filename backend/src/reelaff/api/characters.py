@@ -22,11 +22,23 @@ from reelaff.characters import (
     draft_from_text,
     owned_character,
     owned_series,
+    series_cast_ids,
     series_out,
+    series_voice,
+    series_voices,
     set_host,
 )
 from reelaff.freeform import SETTINGS
-from reelaff.models import Character, IntegrationProvider, Series, User, utcnow
+from reelaff.models import (
+    Character,
+    IntegrationProvider,
+    Scene,
+    Series,
+    User,
+    Video,
+    VideoStatus,
+    utcnow,
+)
 from reelaff.storyboard.split import strip_links
 from reelaff.tts.engine import PRESET_VOICES
 
@@ -277,6 +289,22 @@ class SeriesIn(BaseModel):
     outro: str = Field(default="", max_length=100)
     pillar: str = Field(default="", max_length=40)
     stock_mode: Literal["off", "auto", "pixabay", "pexels"] = "auto"
+    # Giọng cố định của từng nhân vật trong chuỗi ({id nhân vật: giọng preset}; "" = giọng
+    # của nhân vật), phong cách hình và khung hình cho mọi tập ("" = theo từng video)
+    voices: dict[int, str] = Field(default_factory=dict, max_length=8)
+    look: Literal["", "color", "mono", "whiteboard", "paint"] = ""
+    aspect: Literal["", "9:16", "1:1", "16:9"] = ""
+    # Đổi giọng khi các tập đã có tiếng: ask = hỏi trước (409), new = chỉ tập mới,
+    # all = cả tập cũ chưa đăng (các cảnh đó về nháp, bạn bấm tạo cảnh khi sẵn sàng đọc lại)
+    reapply: Literal["ask", "new", "all"] = "ask"
+
+    @field_validator("voices")
+    @classmethod
+    def _voices(cls, v: dict[int, str]) -> dict[int, str]:
+        for voice in v.values():
+            if voice and voice not in PRESET_VOICES:
+                raise ValueError("Chỉ dùng giọng preset VieNeu")
+        return {k: x for k, x in v.items() if x}
 
     @field_validator("name", "description", "intro", "outro", "pillar")
     @classmethod
@@ -310,9 +338,81 @@ def _check_cast(session: Session, user: User, body: SeriesIn) -> None:
 
 
 def _series_fields(body: SeriesIn) -> dict:
-    data = body.model_dump(exclude={"guest_rotation"})
+    data = body.model_dump(exclude={"guest_rotation", "voices", "reapply"})
     data["guest_rotation_json"] = json.dumps(list(dict.fromkeys(body.guest_rotation)))
+    cast = {body.host_id, body.guest_id, *body.guest_rotation}
+    data["voices_json"] = json.dumps({str(k): v for k, v in body.voices.items() if k in cast})
     return data
+
+
+# Tập đã đăng / hẹn giờ / đang dựng: không đổi giọng (giữ đúng bản đã ra mắt)
+_REVOICE_OK = (
+    VideoStatus.DRAFT,
+    VideoStatus.FAILED,
+    VideoStatus.PENDING_REVIEW,
+    VideoStatus.REJECTED,
+)
+
+
+def _episodes(session: Session, s: Series) -> list[Video]:
+    return list(
+        session.exec(
+            select(Video)
+            .where(Video.series_id == s.id, Video.deleted_at.is_(None))  # type: ignore[union-attr]
+            .order_by(Video.episode, Video.id)  # type: ignore[arg-type]
+        ).all()
+    )
+
+
+def _voice_plan(session: Session, s: Series, old: dict[int, str]) -> list[tuple[Video, dict]]:
+    """Tập cũ phải đổi giọng sau khi chuỗi đổi giọng nhân vật: [(video, {voice, friend_voice})]."""
+    plan = []
+    for v in _episodes(session, s):
+        host = session.get(Character, v.host_id) if v.host_id else None
+        guest = session.get(Character, v.guest_id) if v.guest_id else None
+        want: dict = {}
+        if host and series_voice(s, host) != (old.get(host.id or 0) or host.voice):
+            want["voice"] = series_voice(s, host)
+        if guest and series_voice(s, guest) != (old.get(guest.id or 0) or guest.voice):
+            want["friend_voice"] = series_voice(s, guest)
+        want = {k: x for k, x in want.items() if x and x != getattr(v, k)}
+        if want:
+            plan.append((v, want))
+    return plan
+
+
+def _voiced(session: Session, v: Video, want: dict) -> list[Scene]:
+    """Các cảnh đã có tiếng của tập mà giọng đổi ảnh hưởng tới."""
+    scenes = session.exec(select(Scene).where(Scene.video_id == v.id)).all()
+    return [
+        sc
+        for sc in scenes
+        if sc.audio_path
+        and (("friend_voice" in want) if sc.speaker == "friend" else ("voice" in want))
+    ]
+
+
+def _apply_voices(session: Session, plan: list[tuple[Video, dict]]) -> dict:
+    from reelaff.api.storyboard import BUSY, _back_to_draft, _reset_outputs
+
+    changed = skipped = scenes_reset = 0
+    for v, want in plan:
+        scenes = session.exec(select(Scene).where(Scene.video_id == v.id)).all()
+        if v.status not in _REVOICE_OK or any(sc.status in BUSY for sc in scenes):
+            skipped += 1
+            continue
+        for sc in _voiced(session, v, want):
+            approved = sc.approved
+            _reset_outputs(sc)
+            sc.approved = approved
+            session.add(sc)
+            scenes_reset += 1
+        for k, x in want.items():
+            setattr(v, k, x)
+        _back_to_draft(v)
+        session.add(v)
+        changed += 1
+    return {"changed": changed, "skipped": skipped, "scenes": scenes_reset}
 
 
 @router.get("/series")
@@ -346,12 +446,76 @@ def update_series(
     if s is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy chuỗi")
     _check_cast(session, user, body)
+    old = series_voices(s)
     for k, v in _series_fields(body).items():
         setattr(s, k, v)
+    plan = _voice_plan(session, s, old)
+    voiced = sum(len(_voiced(session, v, want)) for v, want in plan)
+    if voiced and body.reapply == "ask":
+        session.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            {
+                "code": "voice_reread",
+                "message": (
+                    f"Đổi giọng ảnh hưởng {len(plan)} tập đã có, {voiced} cảnh đã có tiếng. "
+                    "Chọn chỉ áp dụng cho tập mới, hoặc cả tập cũ (các cảnh đó phải đọc lại)."
+                ),
+                "episodes": len(plan),
+                "scenes": voiced,
+            },
+        )
+    result = _apply_voices(session, plan) if body.reapply == "all" else None
     session.add(s)
     session.commit()
     session.refresh(s)
-    return series_out(session, s)
+    out = series_out(session, s)
+    if result is not None:
+        out["revoiced"] = result
+    return out
+
+
+@router.get("/series/{sid}")
+def series_detail(
+    sid: int, user: User = Depends(current_user), session: Session = Depends(get_session)
+) -> dict:
+    """Trang một chuỗi: nhân vật + giọng đang dùng, danh sách tập và giọng từng tập."""
+    s = owned_series(session, user, sid)
+    if s is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy chuỗi")
+    own = series_voices(s)
+    cast = []
+    for cid in series_cast_ids(s):
+        ch = owned_character(session, user, cid)
+        if ch is None:
+            continue
+        role = "host" if cid == s.host_id else "guest"
+        cast.append(
+            {
+                "id": ch.id,
+                "name": ch.name,
+                "species": ch.species,
+                "role": role,
+                "voice": series_voice(s, ch),
+                "from": "series" if own.get(cid) else ("character" if ch.voice else "channel"),
+            }
+        )
+    episodes = [
+        {
+            "id": v.id,
+            "episode": v.episode,
+            "title": v.title,
+            "status": v.status,
+            "look": v.look,
+            "aspect": v.aspect,
+            "voice": v.voice,
+            "friend_voice": v.friend_voice,
+            "host_id": v.host_id,
+            "guest_id": v.guest_id,
+        }
+        for v in _episodes(session, s)
+    ]
+    return {**series_out(session, s), "cast": cast, "episode_list": episodes}
 
 
 @router.delete("/series/{sid}", status_code=status.HTTP_204_NO_CONTENT)

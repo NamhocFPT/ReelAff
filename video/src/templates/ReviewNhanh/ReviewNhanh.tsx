@@ -4,6 +4,7 @@ import { fitSubtitle } from "../../acting/layout";
 import { ActingScene } from "../../acting/ActingScene";
 import { duckGain, musicFade, sfxCues, voiceSpans } from "../../acting/sfx";
 import { fadeOut, OVERLAP, TRANSITION_FRAMES } from "./transitions";
+import { rigFor } from "../../acting/rigFor";
 import { Background, type Brand, hasOwnTitle, LAYOUTS, resolveSrc, shortLine, Stickers } from "./scenes";
 import {
   activeIndex,
@@ -78,6 +79,7 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
     outfit: friend?.outfit ?? "none",
     outfitColor: friend?.outfitColor ?? null,
     expression: friend?.expression ?? "happy",
+    hair: friend?.hair ?? null,
   };
   const legacyScene = { narration: productName, duration: totalSeconds({ lines: legacyLines }) || 1 };
   const timeline = sceneTimeline(scenes?.length ? scenes : [legacyScene]);
@@ -146,7 +148,7 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
             ) : (s.acting || boardLook) && s.template !== "cast" ? (
               <ActingScene
                 acting={s.acting ?? BOARD_FALLBACK}
-                rig={brand}
+                rig={rigFor(s.speaker, brand, friendProps)}
                 caption={(s.acting ? "" : s.bullets?.[0] ? `${s.bullets[0]} · ` : "") + (shortLine(s) || productName)}
                 duration={s.duration}
                 productImage={s.asset === "product" ? s.image || productImage || null : null}

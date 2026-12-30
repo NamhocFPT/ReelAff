@@ -263,9 +263,45 @@ def series_out(session: Session, s: Series) -> dict:
         "stock_mode": s.stock_mode,
         "next_episode": s.next_episode,
         "kind": s.kind,
+        "voices": {str(k): v for k, v in series_voices(s).items()},
+        "look": s.look,
+        "aspect": s.aspect,
         "episodes": count,
         "archived": s.archived,
     }
+
+
+def series_voices(s: Series | None) -> dict[int, str]:
+    """Giọng cố định của từng nhân vật trong chuỗi (chỉ những người đã đặt riêng)."""
+    if s is None:
+        return {}
+    try:
+        raw = json.loads(s.voices_json or "{}")
+    except (TypeError, ValueError):
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    out: dict[int, str] = {}
+    for k, v in raw.items():
+        try:
+            if isinstance(v, str) and v:
+                out[int(k)] = v
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def series_cast_ids(s: Series) -> list[int]:
+    """Nhân vật của chuỗi: người dẫn, bạn diễn, danh sách luân phiên (không trùng)."""
+    ids = [s.host_id, s.guest_id, *rotation_of(s)]
+    return list(dict.fromkeys(i for i in ids if i))
+
+
+def series_voice(s: Series | None, ch: Character | None) -> str:
+    """Giọng của một nhân vật trong chuỗi: giọng chuỗi đặt riêng, không có thì giọng nhân vật."""
+    if ch is None:
+        return ""
+    return series_voices(s).get(ch.id or 0) or ch.voice
 
 
 def rotation_of(s: Series) -> list[int]:
@@ -302,6 +338,20 @@ def apply_series(video: Video, s: Series | None, session: Session) -> None:
     video.guest_id = video.guest_id or series_guest_id(s)
     video.setting = s.setting or video.setting
     video.title = f"{s.name} · Tập {video.episode}: {video.title}"[:120]
+    # Giọng cố định của chuỗi thắng giọng chọn lẻ: cùng một nhân vật đọc cùng một giọng mọi tập
+    voices = series_voices(s)
+    if video.host_id and voices.get(video.host_id):
+        video.voice = voices[video.host_id]
+    if video.guest_id and voices.get(video.guest_id):
+        video.friend_voice = voices[video.guest_id]
+    if s.aspect:
+        video.aspect = s.aspect
+
+
+def apply_series_look(video: Video, s: Series | None) -> None:
+    """Phong cách hình của chuỗi (đặt sau khi máy tự chọn / mẫu Người que): mọi tập cùng kiểu."""
+    if s is not None and s.look:
+        video.look = s.look
 
 
 # ---------- Tạo nhân vật từ mô tả ngắn ----------
