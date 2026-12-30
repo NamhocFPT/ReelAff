@@ -1,12 +1,12 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ToastProvider } from "@/components/ui/Toast";
 import type { CharacterLibrary } from "@/lib/types";
 import { autoRun as run, product, routeFetch } from "@/test/fixtures";
 
-import { AutoView, hasPhoto } from "./AutoView";
+import { AutoView, hasPhoto, runMatcher } from "./AutoView";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -109,4 +109,35 @@ it("chế độ tiêu đề cho gợi ý xem trước nội dung AI và hiện k
   expect(await screen.findByText(/Mẹo 1 ăn đủ đạm/)).toBeInTheDocument();
   expect(screen.getByText(/Do Gemini viết/)).toBeInTheDocument();
   expect(fetch.mock.calls.some(([u]) => String(u).endsWith("/api/topics/script-suggestions"))).toBe(true);
+});
+
+describe("Tiến trình chỉ hiện lần chạy của lựa chọn đang mở", () => {
+  const gym = run(13, { topic: "Tại sao tập mãi không lên cơ ?", title: "Tại sao tập mãi không lên cơ ?", status: "needs_fix", progress: 30, reference_id: null, product_id: null, product_name: null });
+  const rice = run(14, { topic: "Lịch sử công cụ gặt lúa", title: "Lịch sử công cụ gặt lúa", reference_id: 9, progress: 40, product_id: null, product_name: null });
+
+  it("chọn mẫu chưa chạy: không hiện kịch bản của chủ đề khác, ghi Chưa chạy mẫu này", async () => {
+    vi.stubGlobal("fetch", routeFetch({ ...base, "GET /api/products": [], "GET /api/auto/runs": [gym] }));
+    ui(<AutoView mode="topic" reference={{ id: 9, title: "Lịch sử công cụ gặt lúa", rewrite: "close" }} />);
+    expect(await screen.findByText("Chưa chạy mẫu này")).toBeInTheDocument();
+    // lần chạy tăng cơ chỉ nằm trong danh sách, ghi rõ chủ đề — không mở ở ô Tiến trình
+    const list = screen.getByRole("list", { name: "Các lần chạy trước" });
+    expect(within(list).getByText("Tại sao tập mãi không lên cơ ?")).toBeInTheDocument();
+    expect(within(list).getByRole("button", { name: /lên cơ/ })).not.toHaveAttribute("aria-current", "true");
+  });
+
+  it("mẫu đã có lần chạy: hiện đúng lần của mẫu đó dù có lần mới hơn của chủ đề khác", async () => {
+    vi.stubGlobal("fetch", routeFetch({ ...base, "GET /api/products": [], "GET /api/auto/runs": [run(20, { topic: "Chủ đề khác", reference_id: null, product_id: null, product_name: null }), rice, gym] }));
+    ui(<AutoView mode="topic" reference={{ id: 9, title: "Lịch sử công cụ gặt lúa", rewrite: "close" }} />);
+    const list = await screen.findByRole("list", { name: "Các lần chạy trước" });
+    expect(within(list).getByRole("button", { name: /gặt lúa/ })).toHaveAttribute("aria-current", "true");
+    expect(screen.queryByText("Chưa chạy mẫu này")).not.toBeInTheDocument();
+  });
+
+  it("bộ lọc theo nguồn", () => {
+    expect(runMatcher({ mode: "topic" })(gym)).toBe(true);
+    expect(runMatcher({ mode: "topic" })(rice)).toBe(false);
+    expect(runMatcher({ productId: 2 })(run(1, { product_id: 2 }))).toBe(true);
+    expect(runMatcher({ productId: 2 })(run(1, { product_id: 3 }))).toBe(false);
+    expect(runMatcher({ idea: { id: 4, title: "x" } })(run(1, { idea_id: 4 }))).toBe(true);
+  });
 });

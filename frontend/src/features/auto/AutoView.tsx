@@ -445,7 +445,11 @@ export function AutoView({ productId, runId, mode, preset = "", cast, reference,
   }, [anyActive, reload]);
 
   const upsert = (r: AutoRun) => setData((prev) => [r, ...(prev ?? []).filter((x) => x.id !== r.id)].sort((a, b) => b.id - a.id));
-  const current = data?.find((r) => r.id === selected) ?? data?.[0];
+  // Ô Tiến trình chỉ hiện lần chạy của đúng lựa chọn đang mở (mẫu / ý tưởng / sản phẩm / chủ đề);
+  // lần bạn bấm chọn trong danh sách (hoặc mở từ đường dẫn) thì luôn hiện.
+  const fits = runMatcher({ productId, mode, reference, idea });
+  const current = data?.find((r) => r.id === selected) ?? data?.find(fits);
+  const emptyTitle = reference ? "Chưa chạy mẫu này" : idea ? "Chưa chạy ý tưởng này" : "Chưa chạy lựa chọn này";
 
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
@@ -466,36 +470,66 @@ export function AutoView({ productId, runId, mode, preset = "", cast, reference,
           <LoadError error={error} onRetry={reload} />
         ) : !data ? (
           <Skeleton className="h-60" />
-        ) : data.length === 0 || !current ? (
+        ) : data.length === 0 ? (
           <EmptyState icon={Play} title="Chưa có lần tự động nào" description="Chọn sản phẩm hoặc chủ đề rồi bấm Tự động tạo video." />
+        ) : !current ? (
+          <div className="space-y-5">
+            <EmptyState icon={Play} title={emptyTitle} description="Bấm Tự động tạo video để chạy. Các lần chạy khác vẫn ở danh sách bên dưới." />
+            <RunList runs={data} currentId={undefined} onPick={setSelected} />
+          </div>
         ) : (
           <div className="space-y-5">
             <RunProgress run={current} onChange={upsert} />
-            {data.length > 1 && (
-              <div>
-                <p className="mb-2 text-sm font-semibold">Các lần trước</p>
-                <ul className="space-y-1">
-                  {data.map((r) => (
-                    <li key={r.id}>
-                      <button
-                        type="button"
-                        onClick={() => setSelected(r.id)}
-                        aria-current={r.id === current.id}
-                        className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-sm ${r.id === current.id ? "bg-surface-2" : "hover:bg-surface-2/60"}`}
-                      >
-                        <span className="truncate">{r.title || r.product_name || r.topic}</span>
-                        <span className="shrink-0 text-xs text-muted">
-                          {STATUS_LABEL[r.status]} · {r.progress}%
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            {data.length > 1 && <RunList runs={data} currentId={current.id} onPick={setSelected} />}
           </div>
         )}
       </Card>
+    </div>
+  );
+}
+
+type RunFilter = { productId?: number; mode?: "product" | "topic"; reference?: RefInit; idea?: IdeaInit };
+
+/** Lần chạy có thuộc lựa chọn đang mở không (để không hiện kịch bản của chủ đề khác dưới mẫu bạn vừa chọn). */
+export function runMatcher({ productId, mode, reference, idea }: RunFilter): (r: AutoRun) => boolean {
+  if (reference) return (r) => r.reference_id === reference.id;
+  if (idea) return (r) => r.idea_id === idea.id;
+  const plain = (r: AutoRun) => !r.reference_id && !r.idea_id;
+  if (productId) return (r) => plain(r) && r.product_id === productId;
+  if (mode === "topic") return (r) => plain(r) && r.product_id == null;
+  if (mode === "product") return (r) => plain(r) && r.product_id != null;
+  return () => true;
+}
+
+/** Mọi lần chạy, mỗi dòng ghi rõ chủ đề / sản phẩm để không nhầm lần của lựa chọn khác. */
+function RunList({ runs, currentId, onPick }: { runs: AutoRun[]; currentId?: number; onPick: (id: number) => void }) {
+  return (
+    <div>
+      <p className="mb-2 text-sm font-semibold">Các lần trước</p>
+      <ul aria-label="Các lần chạy trước" className="space-y-1">
+        {runs.map((r) => {
+          const name = r.title || r.product_name || r.topic;
+          const about = r.product_name ? `Sản phẩm: ${r.product_name}` : r.topic && r.topic !== name ? `Chủ đề: ${r.topic}` : "";
+          return (
+            <li key={r.id}>
+              <button
+                type="button"
+                onClick={() => onPick(r.id)}
+                aria-current={r.id === currentId}
+                className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-sm ${r.id === currentId ? "bg-surface-2" : "hover:bg-surface-2/60"}`}
+              >
+                <span className="min-w-0">
+                  <span className="block truncate">{name}</span>
+                  {about && <span className="block truncate text-xs text-muted">{about}</span>}
+                </span>
+                <span className="shrink-0 text-xs text-muted">
+                  {STATUS_LABEL[r.status]} · {r.progress}%
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

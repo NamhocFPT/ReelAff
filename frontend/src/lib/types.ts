@@ -927,6 +927,9 @@ export interface AutoRun {
   main_points?: MainPoint[];
   idea: { pillar: string; hook: string; angle: string } | null;
   pick_reason: string | null;
+  /** video mẫu / ý tưởng mà lần chạy này dùng (null = không dùng) */
+  reference_id?: number | null;
+  idea_id?: number | null;
   batch_id: string | null;
   stock_mode?: StockMode;
   progress: number;
