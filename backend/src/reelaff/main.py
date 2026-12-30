@@ -41,6 +41,7 @@ from reelaff.api import images as images_api
 from reelaff.api import mcp as mcp_api
 from reelaff.api import music as music_api
 from reelaff.api import research as research_api
+from reelaff.api import stories as stories_api
 from reelaff.api import studio as studio_api
 from reelaff.api import tiktok as tiktok_api
 from reelaff.api import trends as trends_api
@@ -344,6 +345,7 @@ def create_app(
         brief_api,
         voices_api,
         music_api,
+        stories_api,
     ):
         app.include_router(module.router)
     return app

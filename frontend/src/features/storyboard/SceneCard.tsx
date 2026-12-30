@@ -15,12 +15,13 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
-import type { MascotPose, ProductImage, Scene, SceneEdit, SceneTemplate, StockItem, NameHint } from "@/lib/types";
+import type { HostRig, Look, MascotPose, ProductImage, Scene, SceneEdit, SceneTemplate, StockItem, NameHint } from "@/lib/types";
 
 import { ActingPicker } from "@/features/acting/ActingPicker";
 
 import { BackgroundPicker } from "./BackgroundPicker";
-import { BULLET_SLOTS, DEFAULT_POSE, isBusy, POSE_LABEL, SCENE_STATUS, TEMPLATE_LABEL } from "./labels";
+import { HostAvatar } from "./HostAvatar";
+import { BULLET_SLOTS, DEFAULT_POSE, hostDisplayName, isBusy, POSE_LABEL, poseLabel, SCENE_STATUS, templateInfo } from "./labels";
 import { TemplatePicker } from "./TemplatePicker";
 
 export interface SceneActions {
@@ -96,13 +97,42 @@ function InlineText({
   );
 }
 
-function Preview({ scene, productImage, images }: { scene: Scene; productImage: string | null; images: ProductImage[] }) {
+function Preview({
+  scene,
+  productImage,
+  images,
+  hostSpecies,
+  hostRig,
+  look,
+}: {
+  scene: Scene;
+  productImage: string | null;
+  images: ProductImage[];
+  hostSpecies?: string;
+  hostRig?: HostRig | null;
+  look?: Look | null;
+}) {
   if (scene.preview_url) {
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={scene.preview_url} alt={`Xem trước cảnh ${scene.position + 1}`} className="h-full w-full object-cover" />;
   }
   if (scene.asset === "icon" && scene.icon) return <span className="text-5xl">{scene.icon}</span>;
-  if (scene.asset === "mascot") return <Smile size={48} className="text-primary" aria-hidden />;
+  if (scene.asset === "mascot") {
+    if (hostSpecies || hostRig || look === "whiteboard" || look === "mono") {
+      return (
+        <HostAvatar
+          hostRig={hostRig}
+          hostSpecies={hostSpecies}
+          look={look}
+          pose={scene.pose ?? DEFAULT_POSE[scene.template]}
+          action={scene.acting?.action}
+          size={86}
+          frameClass="h-full w-full"
+        />
+      );
+    }
+    return <Smile size={48} className="text-primary" aria-hidden />;
+  }
   const chosen = images.find((i) => i.name === scene.image)?.url ?? productImage;
   if (chosen) {
     // eslint-disable-next-line @next/next/no-img-element
@@ -122,7 +152,11 @@ export function SceneCard({
   actions,
   templates,
   friendName,
+  storyCast,
   hostName,
+  hostSpecies,
+  hostRig,
+  look,
   nameHint,
 }: {
   scene: Scene;
@@ -140,8 +174,14 @@ export function SceneCard({
   templates?: SceneTemplate[];
   /** Tên bạn diễn (có = video tự do bật bạn diễn: chọn ai nói trong cảnh). */
   friendName?: string | null;
+  /** Truyện: ai nói được trong cảnh (mỗi người một giọng cố định). */
+  storyCast?: { key: string; name: string; voice: string }[];
   /** Tên người dẫn thật của video (Que, Vẹt Vàng…) */
   hostName?: string;
+  /** Loài người dẫn (stickman, parrot, cat…) */
+  hostSpecies?: string;
+  hostRig?: HostRig | null;
+  look?: Look | null;
   /** Lời đọc nhắc tên nhân vật khác người dẫn */
   nameHint?: NameHint | null;
 }) {
@@ -149,6 +189,7 @@ export function SceneCard({
   const disabled = locked || busy;
   const [picking, setPicking] = useState(false);
   const slots = BULLET_SLOTS[scene.template];
+  const tplInfo = templateInfo(scene.template, hostName, hostSpecies);
   const saveBullet = (i: number, v: string) => {
     const next = Array.from({ length: slots?.count ?? 0 }, (_, k) => (k === i ? v : (scene.bullets[k] ?? "")));
     actions.edit(scene.id, { bullets: next.filter((b) => b.trim()) });
@@ -159,14 +200,14 @@ export function SceneCard({
       className={`animate-fade-up grid gap-4 rounded-2xl bg-surface-2 p-4 md:grid-cols-[120px_1fr] ${scene.status === "failed" ? "ring-1 ring-danger/50" : ""}`}
     >
       <div className="relative grid aspect-[9/16] w-full max-w-[120px] place-items-center overflow-hidden rounded-xl bg-surface">
-        <Preview scene={scene} productImage={productImage} images={images} />
+        <Preview scene={scene} productImage={productImage} images={images} hostSpecies={hostSpecies} hostRig={hostRig} look={look} />
         {busy && <div className="absolute inset-0 animate-pulse bg-primary/10" aria-hidden />}
       </div>
 
       <div className="min-w-0 space-y-3">
         <header className="flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-on-accent">#{index + 1}</span>
-          <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs text-muted">{TEMPLATE_LABEL[scene.template]}</span>
+          <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs text-muted">{tplInfo.label}</span>
           <SceneStatusBadge scene={scene} />
           <span className="text-xs text-muted">
             {scene.effective_duration.toFixed(1)}s
@@ -200,6 +241,17 @@ export function SceneCard({
           </p>
         )}
 
+        {scene.visual_flags?.length ? (
+          <div role="note" aria-label={`Cần sửa cảnh ${index + 1}`} className="rounded-xl border border-amber/40 bg-amber/10 px-3 py-2 text-xs">
+            <p className="font-semibold text-amber">Cần sửa: hình chưa khớp lời</p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-4">
+              {scene.visual_flags.map((f) => (
+                <li key={f}>{f}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
         <InlineText label="Lời đọc" multiline maxLength={400} value={scene.narration} disabled={disabled} onSave={(v) => v && actions.edit(scene.id, { narration: v })} />
         {nameHint && (
           <div role="note" className="space-y-1.5 rounded-xl border border-amber/40 bg-amber/10 p-2.5 text-xs">
@@ -223,6 +275,10 @@ export function SceneCard({
             value={scene.template}
             disabled={disabled}
             allowed={templates}
+            hostName={hostName}
+            hostSpecies={hostSpecies}
+            hostRig={hostRig}
+            look={look}
             onChange={(t) => actions.edit(scene.id, { template: t })}
           />
           <label className="block space-y-1">
@@ -234,15 +290,32 @@ export function SceneCard({
               value={scene.pose_is_default ? "" : scene.pose}
               onChange={(e) => actions.edit(scene.id, { pose: (e.target.value || null) as MascotPose | null })}
             >
-              <option value="">Theo mẫu ({POSE_LABEL[DEFAULT_POSE[scene.template]].toLowerCase()})</option>
+              <option value="">Theo mẫu ({poseLabel(DEFAULT_POSE[scene.template], hostSpecies).toLowerCase()})</option>
               {(Object.keys(POSE_LABEL) as MascotPose[]).map((p) => (
                 <option key={p} value={p}>
-                  {POSE_LABEL[p]}
+                  {poseLabel(p, hostSpecies)}
                 </option>
               ))}
             </select>
           </label>
-          {friendName && (
+          {storyCast?.length ? (
+            <label className="block space-y-1">
+              <span className="text-xs text-muted">Ai nói trong cảnh</span>
+              <select
+                aria-label={`Người nói cảnh ${index + 1}`}
+                className={field}
+                disabled={disabled}
+                value={scene.speaker}
+                onChange={(e) => actions.edit(scene.id, { speaker: e.target.value })}
+              >
+                {storyCast.map((m) => (
+                  <option key={m.key} value={m.key}>
+                    {m.name} · giọng {m.voice}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : friendName && (
             <label className="block space-y-1">
               <span className="text-xs text-muted">Ai nói trong cảnh</span>
               <select
@@ -252,7 +325,7 @@ export function SceneCard({
                 value={scene.speaker}
                 onChange={(e) => actions.edit(scene.id, { speaker: e.target.value as Scene["speaker"] })}
               >
-                <option value="mascot">Vẹt</option>
+                <option value="mascot">{hostDisplayName(hostName, hostSpecies)}</option>
                 <option value="friend">{friendName}</option>
               </select>
             </label>

@@ -539,6 +539,7 @@ def scene_props(
         "pose": (scene.pose or DEFAULT_POSE[template]).value,
         "bullets": scene_bullets(scene) or None,
         "speaker": scene.speaker or "mascot",
+        "emotion": scene.emotion or None,
         "background": background_props(session, scene, media_root),
         "caption": scene.caption,
         "narration": scene.narration,
@@ -556,6 +557,36 @@ def scene_props(
         "transition": scene.transition or "cut",
         "textStyle": json.loads(scene.text_style_json) if scene.text_style_json else None,
     }
+
+
+def story_cast(session: Session | None, video: Video) -> tuple[list[dict], dict[str, str]]:
+    """Truyện: cả dàn nhân vật (vẽ giống nhau mọi tập) + giọng cố định của từng người nói."""
+    if session is None or not video.series_id or not video.user_id:
+        return [], {}
+    from reelaff.models import Series
+    from reelaff.story import NARRATOR_NAME, cast_members, load, speaker_voices
+
+    s = session.get(Series, video.series_id)
+    if s is None or s.kind != "story":
+        return [], {}
+    data = load(s)
+    cast = [
+        {**(rig_props(m["character"], True) or {}), "key": m["key"], "name": m["name"][:40]}
+        for m in cast_members(session, video.user_id, data)
+    ]
+    voices = speaker_voices(session, video.user_id, data)
+    if data["narrator"].get("on"):
+        cast.append({"key": "narrator", "name": NARRATOR_NAME, "show": False, "color": "#9CA3AF"})
+    return cast, voices
+
+
+def scene_voice(session: Session, video: Video, scene: Scene) -> str:
+    """Giọng đọc của một cảnh: truyện = giọng cố định của người nói; còn lại như cũ."""
+    if scene.speaker and (scene.speaker.startswith("c") or scene.speaker == "narrator"):
+        _, voices = story_cast(session, video)
+        if voices.get(scene.speaker):
+            return voices[scene.speaker]
+    return (video.friend_voice if scene.speaker == "friend" else None) or video.voice or ""
 
 
 def _cast(session: Session | None, video: Video) -> tuple[Character | None, Character | None]:
@@ -589,7 +620,9 @@ def video_props(
         "show": video.use_friend,
         "species": "cloud",
     }
+    cast, _ = story_cast(session, video)
     return {
+        **({"cast": cast} if cast else {}),
         "productName": (product.name if product else video.title)[:80],
         "productImage": main_image or (PLACEHOLDER_IMAGE if product else ""),
         "price": product.price if product and product.price > 0 else None,
@@ -661,9 +694,10 @@ def run_scene(session: Session, scene: Scene, deps: PipelineDeps) -> Scene:
         if not reuse:
             enter(SceneStatus.GENERATING_VOICE)
             audio_name = f"scene{scene.id}-v{scene.attempts}.wav"
-            voice = (video.friend_voice if scene.speaker == "friend" else None) or video.voice
-            deps.synthesize(scene.narration, voice or "", folder / audio_name)
+            voice = scene_voice(session, video, scene)
+            deps.synthesize(scene.narration, voice, folder / audio_name)
             scene.audio_path = audio_name
+            scene.voice_used = voice
             scene.audio_duration = round(audio_seconds(folder / audio_name), 3)
 
             enter(SceneStatus.GENERATING_SUBTITLES)

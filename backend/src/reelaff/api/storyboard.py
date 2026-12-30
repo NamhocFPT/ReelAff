@@ -15,10 +15,13 @@ from sqlmodel import Session, select
 
 from reelaff.api.deps import AppContext, ai_client, claude_client, ctx, current_user, get_session
 from reelaff.characters import (
+    SPECIES,
     apply_series,
+    characters_of,
     default_host,
     owned_character,
     owned_series,
+    rig_props,
     series_guest_id,
     stickman_host,
 )
@@ -70,12 +73,12 @@ from reelaff.storyboard.sfx import LOOKS
 from reelaff.storyboard.split import (
     DEFAULT_POSE,
     MAX_SCENE_SECONDS,
-    MAX_SCENES,
     MIN_SCENE_SECONDS,
     MIN_SCENES,
     SceneDraft,
     clean_bullets,
     estimate_duration,
+    scene_cap,
     split_script,
     strip_links,
 )
@@ -175,7 +178,7 @@ class SceneIn(BaseModel):
     template: SceneTemplate | None = None
     pose: MascotPose | None = None
     bullets: list[str] | None = Field(default=None, max_length=3)
-    speaker: str | None = Field(default=None, pattern="^(mascot|friend)$")
+    speaker: str | None = Field(default=None, pattern="^(mascot|friend|narrator|c[0-9]+)$")
     stickers: list[StickerIn] | None = Field(default=None, max_length=4)
     acting: dict | None = None  # hoạt cảnh; null = tắt (đứng nói)
     transition: str | None = Field(default=None, pattern="^(cut|fade|slide|zoom|wipe)$")
@@ -214,6 +217,7 @@ class VideoSettingsIn(BaseModel):
     setting: str | None = None
     use_friend: bool | None = None
     friend_voice: str | None = None
+    host_id: int | None = None
     product_id: int | None = None  # gắn sản phẩm -> dòng công khai + lời mời xem link quay lại
     detach_product: bool = False  # bỏ sản phẩm -> thành video nội dung tự do
     look: str | None = None  # color | mono | whiteboard | paint
@@ -293,7 +297,18 @@ def _back_to_draft(video: Video) -> None:
         video.render_path = None
 
 
-def direct_drafts(drafts: list[SceneDraft], has_product: bool) -> list[dict | None]:
+def plan_drafts(
+    drafts: list[SceneDraft], has_product: bool, topic: str = ""
+) -> list[tuple[dict | None, str]]:
+    """Hoạt cảnh (chỉ hình mà lời gọi tên) + chuyển cảnh theo mạch cho các cảnh vừa chia."""
+    actings = direct_drafts(drafts, has_product, topic)
+    rows = [{"narration": d.narration, "caption": d.caption, "role": d.role} for d in drafts]
+    return list(zip(actings, acting_mod.plan_transitions(rows, actings), strict=True))
+
+
+def direct_drafts(
+    drafts: list[SceneDraft], has_product: bool, topic: str = ""
+) -> list[dict | None]:
     """Chọn hoạt cảnh cho các cảnh vừa chia (AI gợi ý + luật từ khoá + chống lặp)."""
     rows = [
         {
@@ -307,10 +322,12 @@ def direct_drafts(drafts: list[SceneDraft], has_product: bool) -> list[dict | No
         }
         for d in drafts
     ]
-    return acting_mod.direct(rows, has_product)
+    return acting_mod.direct(rows, has_product, topic)
 
 
-def _scene_from_draft(video_id: int, i: int, d: SceneDraft, acting: dict | None = None) -> Scene:
+def _scene_from_draft(
+    video_id: int, i: int, d: SceneDraft, acting: dict | None = None, transition: str = "cut"
+) -> Scene:
     return Scene(
         video_id=video_id,
         position=i,
@@ -327,6 +344,7 @@ def _scene_from_draft(video_id: int, i: int, d: SceneDraft, acting: dict | None 
         bullets_json=json.dumps(list(d.bullets), ensure_ascii=False),
         speaker=d.speaker,
         acting_json=json.dumps(acting, ensure_ascii=False) if acting else None,
+        transition=transition,
     )
 
 
@@ -407,11 +425,22 @@ def scene_out(s: Scene, session: Session | None = None) -> dict:
     }
 
 
+def _with_flags(rows: list[dict], vis: dict) -> list[dict]:
+    """Gắn lỗi "khớp nội dung" vào đúng cảnh (Cần sửa chỉ ở cảnh đó)."""
+    for r in rows:
+        r["visual_flags"] = []
+    for p in vis["problems"]:
+        i = p.get("index")
+        if i is not None and i < len(rows):
+            rows[i]["visual_flags"].append(p["reason"])
+    return rows
+
+
 def summarize(scenes: list[Scene]) -> dict:
     total = round(sum(effective_duration(s) for s in scenes), 1)
     warnings = []
-    if not MIN_SCENES <= len(scenes) <= MAX_SCENES:
-        warnings.append(f"Nên có {MIN_SCENES}–{MAX_SCENES} cảnh (hiện có {len(scenes)}).")
+    if not MIN_SCENES <= len(scenes) <= scene_cap(scenes):
+        warnings.append(f"Nên có {MIN_SCENES}–{scene_cap(scenes)} cảnh (hiện có {len(scenes)}).")
     if total < ALLOWED_RANGE[0]:
         warnings.append(f"Video hơi ngắn ({total:g} giây), nên từ {ALLOWED_RANGE[0]} giây.")
     elif total > ALLOWED_RANGE[1]:
@@ -459,10 +488,18 @@ def other_names(session: Session, user_or_id, host, guest, kit) -> list[str]:
     return sorted({n for n in names if n and n not in skip}, key=len, reverse=True)
 
 
+def _story_cast_out(session: Session, video: Video) -> list[dict]:
+    """Truyện: ai nói được trong cảnh, kèm giọng cố định của từng người."""
+    from reelaff.storyboard.pipeline import story_cast
+
+    cast, voices = story_cast(session, video)
+    return [{"key": m["key"], "name": m["name"], "voice": voices.get(m["key"], "")} for m in cast]
+
+
 def name_hints(session: Session, video: Video, scenes: list[Scene]) -> dict:
     """Cảnh có lời đọc nhắc tên nhân vật khác người dẫn -> gợi ý câu thay (không gọi AI)."""
     host = session.get(Character, video.host_id) if video.host_id else None
-    if host is None:
+    if host is None or video.split_source == "story":  # truyện: nhiều nhân vật gọi tên nhau
         return {}
     guest = session.get(Character, video.guest_id) if video.guest_id else None
     kit = session.exec(select(BrandKit).where(BrandKit.user_id == video.user_id)).first()
@@ -510,10 +547,40 @@ def script_check(session: Session, video: Video, product: Product | None) -> dic
         durations=durs if all(durs) else None,
     )
     out = v.out()
+    # Khớp nội dung: đạo cụ / bối cảnh / trang phục phải có trong lời cảnh; lỗi chỉ ở cảnh đó
+    vis = visual_check(video, scenes)
+    out["problems"] = out["problems"] + vis["problems"]
+    out["warnings"] = out["warnings"] + vis["warnings"]
+    if vis["problems"]:
+        out["ok"] = False
+        out["label"] = "Chưa đạt quy chế"
     for p in out["problems"] + out["warnings"]:
         i = p.get("index")
         p["scene_id"] = scenes[i].id if i is not None and i < len(scenes) else None
-    return {**out, "summary": v.summary()}
+    summary = v.summary()
+    if vis["problems"]:
+        summary = f"{summary} · {len(vis['problems'])} lỗi khớp nội dung"
+    return {**out, "summary": summary}
+
+
+def visual_check(video: Video, scenes: list[Scene]) -> dict:
+    """Kiểm miễn phí "khớp nội dung" + nhịp cảnh (xem storyboard/visual_match)."""
+    from reelaff.storyboard import visual_match
+
+    rows = [
+        {
+            "narration": acting_mod.scene_text(
+                {"narration": sc.narration, "caption": sc.caption, "visual": sc.visual}
+            ),
+            # Cảnh truyện (cả dàn nhân vật) không vẽ đạo cụ / bối cảnh của hoạt cảnh
+            "acting": scene_acting(sc) if sc.template != SceneTemplate.CAST else None,
+            "template": sc.template,
+            "transition": sc.transition or "cut",
+            "speaker": sc.speaker,
+        }
+        for sc in scenes
+    ]
+    return visual_match.check(rows, f"{video.topic} {video.title}", acting_mod.ACTIONS)
 
 
 def _host_out(session: Session, video: Video) -> dict:
@@ -522,6 +589,7 @@ def _host_out(session: Session, video: Video) -> dict:
         "host_id": video.host_id,
         "host_name": host.name if host else "",
         "host_species": host.species if host else "",
+        "host_rig": rig_props(host) if host else None,
         "style_mismatch": style_mismatch(session, video),
     }
 
@@ -529,6 +597,8 @@ def _host_out(session: Session, video: Video) -> dict:
 def storyboard_out(session: Session, video: Video, product: Product | None) -> dict:
     scenes = ordered_scenes(session, video.id)
     affiliate = has_affiliate(video, product)
+    owner_user = session.get(User, product.user_id if product else video.user_id)
+    chars = characters_of(session, owner_user) if owner_user else []
     kit = session.exec(select(BrandKit).where(BrandKit.user_id == video.user_id)).first()
     return {
         "video": {
@@ -559,6 +629,7 @@ def storyboard_out(session: Session, video: Video, product: Product | None) -> d
             "status": video.status,
             "script_text": video.script_text,
             "split_source": video.split_source,
+            "story_cast": _story_cast_out(session, video),
             "render_url": media_url(video.id, video.render_path),
             "download_url": download_url(video),
             "render_error": video.render_error,
@@ -569,11 +640,20 @@ def storyboard_out(session: Session, video: Video, product: Product | None) -> d
             "music_credit": video.music_credit,
             "rebuild_pending": video.rebuild_pending,
         },
-        "scenes": [scene_out(s, session) for s in scenes],
+        "scenes": _with_flags([scene_out(s, session) for s in scenes], visual_check(video, scenes)),
         "summary": summarize(scenes),
         "name_hints": name_hints(session, video, scenes),
         "voices": list(PRESET_VOICES),
         "settings": [{"id": k, "label": v} for k, v in SETTINGS.items()],
+        "hosts": [
+            {
+                "id": ch.id,
+                "name": ch.name,
+                "species": ch.species,
+                "species_label": SPECIES.get(ch.species, ("?", ""))[0],
+            }
+            for ch in chars
+        ],
         "templates": allowed_templates(affiliate),
     }
 
@@ -762,13 +842,11 @@ def build_video(
     apply_series(video, series, session)
     if body.preset == "auto" and pick is not None:
         video.look, video.sfx = pick.look, pick.sfx
-    stick_board = (
-        body.preset == "auto"
-        and host.species == "stickman"
-        and video.look in ("whiteboard", "mono")
-    )
-    if body.preset == "stickman_story" or stick_board:
-        if body.preset == "stickman_story":
+    stick_host = host.species == "stickman"
+    if body.preset == "stickman_story" or stick_host:
+        if body.preset == "stickman_story" or (
+            stick_host and video.look not in ("whiteboard", "mono")
+        ):
             video.look, video.sfx = "whiteboard", True
         # mọi cảnh đều là hoạt cảnh của người que (không cảnh chữ riêng)
         drafts = [
@@ -779,10 +857,11 @@ def build_video(
         ]
     session.add(video)
     session.flush()  # lấy id, video và cảnh lưu cùng một lần: lỗi giữa chừng không để video rỗng
-    for i, (d, a) in enumerate(
-        zip(drafts, direct_drafts(drafts, product is not None), strict=True)
+    topic = f"{video.topic} {video.title}"
+    for i, (d, (a, tr)) in enumerate(
+        zip(drafts, plan_drafts(drafts, product is not None, topic), strict=True)
     ):
-        session.add(_scene_from_draft(video.id, i, d, a))
+        session.add(_scene_from_draft(video.id, i, d, a, tr))
     if body.preset == "auto" and pick is not None:
         session.flush()
         chosen = bool(body.host_id or (series and series.host_id))
@@ -898,10 +977,11 @@ def resplit(
     for s in ensure_editable(session, video):
         session.delete(s)
     drafts, source = _split_for(session, c, user, video, product, body.script)
-    for i, (d, a) in enumerate(
-        zip(drafts, direct_drafts(drafts, product is not None), strict=True)
+    topic = f"{video.topic} {video.title}"
+    for i, (d, (a, tr)) in enumerate(
+        zip(drafts, plan_drafts(drafts, product is not None, topic), strict=True)
     ):
-        session.add(_scene_from_draft(video.id, i, d, a))
+        session.add(_scene_from_draft(video.id, i, d, a, tr))
     video.script_text, video.split_source = body.script, source
     _back_to_draft(video)
     session.add(video)
@@ -967,6 +1047,21 @@ def update_video(
             new = free_template(s.template)
             if new != s.template or s.image:
                 s.template, s.image, s.pose = new, None, None
+                _reset_preview(s)
+                session.add(s)
+    if body.host_id is not None:
+        new_host = owned_character(session, user, body.host_id)
+        if new_host is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy nhân vật")
+        if new_host.id != video.host_id:
+            video.host_id = new_host.id
+            if body.look is None:
+                if new_host.species == "stickman" and video.look == "color":
+                    video.look = "whiteboard"
+                    video.sfx = True
+                elif new_host.species != "stickman" and video.look in PLAIN_LOOKS:
+                    video.look = "color"
+            for s in scenes:
                 _reset_preview(s)
                 session.add(s)
     if body.look is not None:
@@ -1063,6 +1158,13 @@ def update_scene(
         )
     if changes.get("speaker") is None:
         changes.pop("speaker", None)
+    elif changes["speaker"] not in ("mascot", "friend"):
+        from reelaff.storyboard.pipeline import story_cast
+
+        if changes["speaker"] not in story_cast(session, video)[1]:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "Người nói không có trong dàn nhân vật"
+            )
     if "image" in changes:
         changes["image"] = changes["image"] or None
         if changes["image"] and (product is None or changes["image"] not in images_of(product)):
@@ -1128,8 +1230,8 @@ def add_scene(
 ) -> dict:
     video, product = owned_video(session, user, video_id)
     scenes = ensure_editable(session, video)
-    if len(scenes) >= MAX_SCENES:
-        raise _conflict(f"Tối đa {MAX_SCENES} cảnh")
+    if len(scenes) >= scene_cap(scenes):
+        raise _conflict(f"Tối đa {scene_cap(scenes)} cảnh")
     index = next((i + 1 for i, s in enumerate(scenes) if s.id == body.after_id), len(scenes))
     new = Scene(
         video_id=video.id,
@@ -1204,8 +1306,8 @@ def split_scene(
 ) -> dict:
     scene, video = owned_scene(session, user, scene_id)
     scenes = ensure_editable(session, video)
-    if len(scenes) >= MAX_SCENES:
-        raise _conflict(f"Tối đa {MAX_SCENES} cảnh")
+    if len(scenes) >= scene_cap(scenes):
+        raise _conflict(f"Tối đa {scene_cap(scenes)} cảnh")
     try:
         first, second = split_text(scene.narration)
     except ValueError as e:
@@ -1457,7 +1559,7 @@ def apply_style(
         }
         for s in scenes
     ]
-    fresh = acting_mod.direct(rows, product is not None)
+    fresh = acting_mod.direct(rows, product is not None, f"{video.topic} {video.title}")
     for s, new in zip(scenes, fresh, strict=True):
         cur = scene_acting(s)
         bad = cur is not None and serious and cur["action"] not in acting_mod.SERIOUS_OK

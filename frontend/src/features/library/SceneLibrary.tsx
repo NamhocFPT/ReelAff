@@ -60,7 +60,7 @@ export function SceneLibrary() {
     <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
       <Card title="Các mẫu cảnh" subtitle="Bấm một mẫu để xem trước. Khi chia cảnh, hệ thống tự chọn mẫu; bạn đổi được ở trang Phân cảnh.">
         <ul className="stagger grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4" aria-label="Các mẫu cảnh">
-          {TEMPLATES.map((t, i) => (
+          {TEMPLATES.filter((t) => t.id !== "cast").map((t, i) => (
             <li key={t.id} style={{ "--i": i } as React.CSSProperties}>
               <button
                 type="button"

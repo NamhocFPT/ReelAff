@@ -3,6 +3,7 @@ import { AbsoluteFill, Audio, Loop, Sequence, spring, useCurrentFrame, useVideoC
 import { fitSubtitle } from "../../acting/layout";
 import { ActingScene } from "../../acting/ActingScene";
 import { duckGain, musicFade, sfxCues, voiceSpans } from "../../acting/sfx";
+import { fadeOut, OVERLAP, TRANSITION_FRAMES } from "./transitions";
 import { Background, type Brand, hasOwnTitle, LAYOUTS, resolveSrc, shortLine, Stickers } from "./scenes";
 import {
   activeIndex,
@@ -37,6 +38,7 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
   mascot,
   setting = "studio",
   friend,
+  cast,
   disclosure = DISCLOSURE,
   accentColor = "#FFD400",
   ctaText = "Link ở bình luận đầu tiên 👇",
@@ -51,6 +53,7 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
   const t = frame / fps;
   const u = Math.min(width, height) / 1080;
   const brand: Brand = {
+    name: mascot?.name ?? "Vẹt",
     color: mascot?.color ?? accentColor,
     accent: mascot?.accent ?? "#2BB673",
     show: mascot?.show ?? true,
@@ -102,7 +105,10 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
   const sub = current?.textStyle ?? null;
   // Cảnh có nhân vật diễn đứng giữa khung: chữ "giữa màn hình" sẽ đè lên người dẫn,
   // nên đưa lên khoảng trống phía trên đầu (lựa chọn của bạn vẫn giữ nguyên trong dữ liệu).
-  const acted = Boolean(current?.acting || boardLook);
+  const castScene = current?.template === "cast";
+  const acted = Boolean((current?.acting || boardLook) && !castScene);
+  // Truyện: phụ đề ghi tên người đang nói
+  const speakerTag = castScene ? cast?.find((m) => m.key === current?.speaker) : undefined;
   const subPos = sub?.position === "middle" && acted ? "top" : (sub?.position ?? "bottom");
   const subSize = 70 * u * (sub?.size ?? 1);
   // Cảnh có nhân vật: chữ nằm trọn vùng trống trên đầu / dưới chân, dài quá thì thu nhỏ
@@ -121,13 +127,23 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
         const template = (s.template ?? "classic") as SceneTemplate;
         const Layout = LAYOUTS[template];
         const tipNo = timeline.slice(0, i + 1).filter((x) => x.template === "list_tips").length;
+        const from = Math.round(s.start * fps);
+        const len = Math.max(1, Math.round(s.duration * fps));
+        const next = timeline[i + 1]?.transition;
+        // Lướt / zoom / quét: cảnh trước nằm dưới thêm vài khung để cảnh sau đè lên (không lộ nền đen).
+        // Tiếng vẫn dừng đúng lúc cảnh hết (Sequence tiếng riêng), nên không cắt hay chồng lời.
+        const tail = next && OVERLAP.has(next) ? TRANSITION_FRAMES : 0;
         return (
-          <Sequence key={i} from={Math.round(s.start * fps)} durationInFrames={Math.max(1, Math.round(s.duration * fps))} name={`${i + 1}. ${template}`}>
-            {s.audio ? <Audio src={resolveSrc(s.audio)} /> : null}
-            <AbsoluteFill style={transitionStyle(i === 0 ? "cut" : s.transition, frame - Math.round(s.start * fps))}>
+          <Sequence key={i} from={from} durationInFrames={len + tail} name={`${i + 1}. ${template}`}>
+            {s.audio ? (
+              <Sequence durationInFrames={len} layout="none">
+                <Audio src={resolveSrc(s.audio)} />
+              </Sequence>
+            ) : null}
+            <AbsoluteFill style={{ ...transitionStyle(i === 0 ? "cut" : s.transition, frame - from, TRANSITION_FRAMES), opacity: (transitionStyle(i === 0 ? "cut" : s.transition, frame - from, TRANSITION_FRAMES).opacity ?? 1) * (next === "fade" ? fadeOut(frame - from, len) : 1) }}>
             {s.background?.footage ? (
               <Background scene={s} accent={brand.accent} color={brand.color} setting={null} />
-            ) : s.acting || boardLook ? (
+            ) : (s.acting || boardLook) && s.template !== "cast" ? (
               <ActingScene
                 acting={s.acting ?? BOARD_FALLBACK}
                 rig={brand}
@@ -141,7 +157,7 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
             ) : (
               <div style={{ position: "absolute", inset: 0, filter: light ? "grayscale(1) contrast(1.08)" : look === "paint" ? "sepia(0.35) saturate(0.85)" : undefined }}>
                 <Background scene={s} accent={brand.accent} color={brand.color} setting={backdrop} />
-                <Layout scene={s} productName={productName} productImage={productImage ?? ""} price={price} brand={brand} ctaText={ctaText} words={s.words} friend={friendProps} tipNo={tipNo} />
+                <Layout scene={s} productName={productName} productImage={productImage ?? ""} price={price} brand={brand} ctaText={ctaText} words={s.words} friend={friendProps} tipNo={tipNo} cast={cast} />
               </div>
             )}
             {s.stickers?.length ? <Stickers items={s.stickers} /> : null}
@@ -149,6 +165,10 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
           </Sequence>
         );
       })}
+      {/* Sợi chỉ chung của cả video: vạch tiến độ màu nhấn chạy liền qua mọi cảnh */}
+      {timeline.length > 1 ? (
+        <div data-testid="thread" style={{ position: "absolute", top: 0, left: 0, height: 8 * u, width: `${Math.min(100, (t / Math.max(0.1, total)) * 100)}%`, backgroundColor: brand.accent, opacity: 0.9 }} />
+      ) : null}
       {sfx
         ? sfxCues(timeline, look)
             .filter((c) => sfx[c.kind])
@@ -185,6 +205,11 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
           fontFamily: boardLook ? "'Segoe Print', 'Comic Sans MS', cursive" : undefined,
         }}
       >
+        {speakerTag ? (
+          <span data-testid="speaker-tag" style={{ color: speakerTag.show === false ? (boardLook ? "#374151" : "#E5E7EB") : speakerTag.color, display: "inline-block", marginRight: 18 * u, fontStyle: speakerTag.show === false ? "italic" : undefined }}>
+            {speakerTag.name}:
+          </span>
+        ) : null}
         {lineWords.map((w, i) => (
           <span
             key={`${w.text}-${i}`}

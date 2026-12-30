@@ -34,6 +34,7 @@ export const TEMPLATES: { id: SceneTemplate; label: string; hint: string }[] = [
   { id: "fact_card", label: "Thẻ sự thật", hint: "Một con số / sự thật thật to" },
   { id: "qanda", label: "Hỏi – đáp", hint: "Thẻ câu hỏi + vẹt suy nghĩ" },
   { id: "story", label: "Kể chuyện", hint: "Nhân vật trong bối cảnh + dải tiêu đề" },
+  { id: "cast", label: "Truyện (cả dàn nhân vật)", hint: "Mọi nhân vật trên sân khấu, chỉ người nói cử động miệng" },
   { id: "classic", label: "Cổ điển", hint: "Một hình ở giữa (kiểu cũ)" },
 ];
 /** Mẫu cần sản phẩm: không dùng cho video nội dung tự do. */
@@ -64,6 +65,7 @@ export const DEFAULT_POSE: Record<SceneTemplate, MascotPose> = {
   fact_card: "point_left",
   qanda: "thinking",
   story: "idle",
+  cast: "idle",
 };
 /** Số ô gạch đầu dòng mỗi mẫu cần (0 = không dùng). */
 export const BULLET_SLOTS: Partial<Record<SceneTemplate, { count: number; labels: string[] }>> = {
@@ -82,3 +84,41 @@ export const SETTING_COLORS: Record<string, [string, string]> = {
   classroom: ["#2F5D50", "#C79A6B"],
   shop: ["#FFF6E5", "#A47148"],
 };
+
+export const isStickman = (species?: string | null) => species === "stickman";
+
+export const hostDisplayName = (hostName?: string, hostSpecies?: string) =>
+  hostName?.trim() || (isStickman(hostSpecies) ? "Người que" : "Vẹt");
+
+const STICK_POSES: Partial<Record<MascotPose, string>> = {
+  wave: "Vẫy tay chào",
+  wing_up: "Giơ tay",
+};
+
+export function poseLabel(pose: MascotPose, hostSpecies?: string): string {
+  return (isStickman(hostSpecies) ? STICK_POSES[pose] : undefined) ?? POSE_LABEL[pose];
+}
+
+export function templateInfo(
+  id: SceneTemplate,
+  hostName?: string,
+  hostSpecies?: string,
+): { label: string; hint: string } {
+  const base = TEMPLATES.find((t) => t.id === id) ?? { id, label: TEMPLATE_LABEL[id], hint: "" };
+  if (!hostSpecies || hostSpecies === "parrot") return { label: base.label, hint: base.hint };
+  const who = isStickman(hostSpecies) ? "Người que" : hostDisplayName(hostName, hostSpecies);
+  switch (id) {
+    case "talk":
+      return { label: `${who} nói`, hint: `${who} nói với người xem, chữ to` };
+    case "hook":
+      return { label: base.label, hint: `Câu hỏi chữ to + ${who.toLowerCase()} ngạc nhiên` };
+    case "van_de":
+      return { label: base.label, hint: `Biểu tượng cảm xúc + ${who.toLowerCase()} suy nghĩ` };
+    case "cta":
+      return { label: base.label, hint: `${who} chỉ xuống: link ở bình luận đầu tiên` };
+    case "qanda":
+      return { label: base.label, hint: `Thẻ câu hỏi + ${who.toLowerCase()} suy nghĩ` };
+    default:
+      return { label: base.label, hint: base.hint };
+  }
+}

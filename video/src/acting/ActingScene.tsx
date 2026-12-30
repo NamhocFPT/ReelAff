@@ -23,6 +23,8 @@ export interface Acting {
   action: string;
   setting?: string | null;
   props?: string[] | null;
+  /** Trang phục theo nội dung cảnh (vd. vương miện khi lời nói tới nhà vua) */
+  costume?: string | null;
   emotion?: string | null;
   camera?: string | null;
   caption_position?: "top" | "bottom" | null;
@@ -64,6 +66,18 @@ function placeProp(id: string, x0: number, s: number, lift: number): { x: number
   switch (id) {
     case "sun":
       return { x: 850, y: 260, front: false };
+    case "throne":
+      return { x: 540, y: feet - 10, scale: 1.45, front: false };
+    case "scales":
+      return { x: x0 - 300, y: feet - 380, scale: 0.8, front: false };
+    case "gavel":
+      return { x: 790, y: feet - 640, scale: 1.1, front: false };
+    case "toilet":
+      return { x: x0 + 280, y: feet, scale: 0.9, front: false };
+    case "can":
+      return { x: x0 + 230, y: feet - 20, scale: 1, front: true };
+    case "scroll":
+      return { x: x0 + 250, y: feet - s * 0.55, scale: 0.8, front: true };
     case "map":
       return { x: x0 + s * 0.62, y: feet - s * 0.95, scale: 1.1, front: false };
     case "vehicle":
@@ -132,7 +146,8 @@ export const ActingScene: React.FC<{
   const enter = spring({ frame, fps, config: { damping: 14 } });
   const spec = actionSpec(acting.action);
   const stage = acting.setting || spec.stage;
-  const props = acting.props?.length ? acting.props : spec.props;
+  // Danh sách rỗng = cố ý không đạo cụ (lời cảnh không nhắc tới); thiếu hẳn = theo hành động
+  const props = Array.isArray(acting.props) ? acting.props : spec.props;
   const productHero = Boolean(spec.product && productImage);
   const s = productHero ? 470 : 560;
   const x0 = productHero ? 320 : 540;
@@ -146,7 +161,7 @@ export const ActingScene: React.FC<{
   const vbH = Math.min(1920, (1080 * height) / width);
   const vbY = Math.max(0, Math.min(1920 - vbH, FLOOR + 160 - vbH));
   const expression = EXPRESSION[acting.emotion || spec.emotion] ?? (rig.expression as Expression) ?? "happy";
-  const charSpec = { color: rig.color, accent: rig.accent, species: rig.species ?? "parrot", accessory: rig.accessory ?? "none", outfit: rig.outfit ?? "none", outfitColor: rig.outfitColor ?? null, expression, hair: rig.hair ?? null } as Parameters<typeof Character>[0]["spec"];
+  const charSpec = { color: rig.color, accent: rig.accent, species: rig.species ?? "parrot", accessory: acting.costume ?? spec.costume ?? rig.accessory ?? "none", outfit: rig.outfit ?? "none", outfitColor: rig.outfitColor ?? null, expression, hair: rig.hair ?? null } as Parameters<typeof Character>[0]["spec"];
   const stick = charSpec.species === "stickman";
   const sched = board ? boardSchedule(props.length, duration) : null;
   const reveal = sched ? figureReveal(sched, t) : null;

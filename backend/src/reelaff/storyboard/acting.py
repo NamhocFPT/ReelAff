@@ -15,6 +15,7 @@ from enum import StrEnum
 from pathlib import Path
 
 from reelaff.models import SceneRole, SceneTemplate
+from reelaff.storyboard import visual_match as vm
 
 _CATALOG_PATH = Path(__file__).resolve().parents[4] / "video" / "src" / "acting" / "catalog.json"
 
@@ -112,7 +113,7 @@ _BY_ROLE: dict[SceneRole, tuple[str, ...]] = {
 _ROTATION = ("think", "laugh", "celebrate", "phone", "read", "surprised")
 # Nội dung kể chuyện / kiến thức (không có sản phẩm): mặc định là kể, chỉ, nghĩ, đọc — không
 # "ăn mừng" hay "cười" khi lời đọc không nói tới (chỉ dùng khi từ khoá khớp).
-_STORY_ROTATION = ("tell", "think", "point_map", "read", "surprised", "study")
+_STORY_ROTATION = ("tell", "think", "explain", "point_map", "read", "surprised", "study")
 _STORY_BY_ROLE: dict[SceneRole, tuple[str, ...]] = {
     SceneRole.HOOK: ("surprised", "tell", "think"),
     SceneRole.PROBLEM: ("think", "sad", "tell"),
@@ -134,17 +135,33 @@ SERIOUS_OK = tuple(a for a, spec in ACTIONS.items() if spec.get("serious")) + (
     "surprised",
     "sad",
 )
-_SERIOUS_ROTATION = ("tell", "point_map", "think", "read", "surprised")
+_SERIOUS_ROTATION = ("tell", "point_map", "think", "explain", "read", "surprised")
 
 
 def is_serious(text: str) -> bool:
     return bool(_SERIOUS.search(_fold(text)))
 
 
+# Hành động gắn với nội dung riêng (nhà vua, phiên toà, nhà vệ sinh, lon nước, giấy tờ): dùng
+# cùng bộ từ khoá với kiểm "khớp nội dung" để hình và lời luôn đi cùng nhau.
+_CONTENT_ACTIONS: list[tuple[str, object]] = [
+    ("judge", lambda t: vm.stage_ok("courtroom", t)),
+    ("rule", lambda t: vm.costume_ok("crown", t)),
+    ("toilet", lambda t: vm.prop_ok("toilet", t)),
+    ("open_can", lambda t: vm.prop_ok("can", t)),
+    ("decree", lambda t: vm.prop_ok("scroll", t)),
+]
+
+
 def keyword_actions(text: str) -> list[str]:
     """Các hành động khớp lời đọc / mô tả, theo vị trí xuất hiện sớm nhất."""
     folded = _fold(text)
-    hits = []
+    # Việc đang làm (xử án, đi vệ sinh, bật lon) đứng trước "nhà vua" (nhân vật) khi cùng một câu
+    hits = [
+        (-1 if a == "rule" else -2, a)
+        for a, ok in _CONTENT_ACTIONS
+        if a in ACTIONS and ok(text)  # type: ignore[operator]
+    ]
     for action, rx in _KW:
         m = rx.search(folded)
         if m:
@@ -170,6 +187,10 @@ def valid_acting(raw: dict | None) -> dict | None:
     props = [p for p in (raw.get("props") or []) if p in PROPS]
     if props:
         out["props"] = list(dict.fromkeys(props))[:4]
+    elif isinstance(raw.get("props"), list) and not raw["props"]:
+        out["props"] = []  # cố ý không đạo cụ
+    if raw.get("costume") in vm.COSTUME_WORDS:
+        out["costume"] = raw["costume"]
     if raw.get("emotion") in EMOTIONS:
         out["emotion"] = raw["emotion"]
     if raw.get("camera") in CAMERAS:
@@ -204,7 +225,12 @@ def _serious_only(cands: list[str]) -> list[str]:
     return keep + [a for a in _SERIOUS_ROTATION if a in ACTIONS and a not in keep]
 
 
-def direct(scenes: list[dict], has_product: bool) -> list[dict | None]:
+def _fits(action: str, text: str) -> bool:
+    """Hành động dự phòng (lời không gọi tên) chỉ được dùng khi mọi đạo cụ của nó có trong lời."""
+    return all(vm.prop_ok(p, text) for p in ACTIONS[action].get("props", []))
+
+
+def direct(scenes: list[dict], has_product: bool, topic: str = "") -> list[dict | None]:
     """Chọn hoạt cảnh cho cả video.
 
     `scenes`: [{narration, caption, visual, role, template, asset, acting?}] theo thứ tự.
@@ -212,14 +238,13 @@ def direct(scenes: list[dict], has_product: bool) -> list[dict | None]:
     """
     if not ACTIONS:
         return [None] * len(scenes)
-    cameras = ("zoom_in", "pan_right", "zoom_out", "pan_left")
     serious = is_serious(" ".join(str(s.get("narration") or "") for s in scenes))
     story = not has_product
     out: list[dict | None] = []
     candidates: list[list[str]] = []
     prev: str | None = None
     used: set[str] = set()
-    for i, s in enumerate(scenes):
+    for s in scenes:
         template = SceneTemplate(s.get("template") or SceneTemplate.CLASSIC)
         if template not in ACTING_TEMPLATES:
             out.append(None)
@@ -234,6 +259,9 @@ def direct(scenes: list[dict], has_product: bool) -> list[dict | None]:
         cands = _candidates(text, SceneRole(s.get("role") or SceneRole.PRODUCT), hero, ai, story)
         if serious:
             cands = _serious_only(cands)
+        # Không bịa đạo cụ: hành động lời không gọi tên phải là hành động không cần đạo cụ lạ
+        wanted = set(([ai["action"]] if ai else []) + keyword_actions(text))
+        cands = [a for a in cands if a in wanted or hero or _fits(a, text)] or ["tell"]
         candidates.append(cands)
         # Lời đọc nói tới hành động (từ khoá / AI chọn) thì được lặp lại; còn lại không lặp
         # hành động đã dùng trong video khi còn lựa chọn khác.
@@ -244,11 +272,52 @@ def direct(scenes: list[dict], has_product: bool) -> list[dict | None]:
         )
         used.add(action)
         chosen = dict(ai) if ai and ai["action"] == action else {"action": action}
-        chosen.setdefault("camera", cameras[i % len(cameras)])
+        # Một kiểu máy quay cho cả video (đẩy nhẹ vào) để các cảnh liền mạch
+        chosen.setdefault("camera", "zoom_in")
         out.append(chosen)
         prev = action
     rotation = _SERIOUS_ROTATION if serious else _STORY_ROTATION if story else _ROTATION
-    return _ensure_variety(out, candidates, rotation=rotation)
+    out = _ensure_variety(out, candidates, rotation=rotation)
+    return fit_all(scenes, out, topic)
+
+
+def scene_text(s: dict) -> str:
+    return " ".join(str(s.get(k) or "") for k in ("narration", "caption", "visual"))
+
+
+def fit_all(scenes: list[dict], actings: list[dict | None], topic: str = "") -> list[dict | None]:
+    """Đạo cụ / bối cảnh / trang phục của từng cảnh chỉ lấy từ lời cảnh đó (xem visual_match)."""
+    lines = [scene_text(s) for s in scenes]
+    out: list[dict | None] = []
+    for i, a in enumerate(actings):
+        if a is None or a.get("action") not in ACTIONS:
+            out.append(a)
+            continue
+        out.append(vm.fit(a, ACTIONS[a["action"]], lines[i], topic, vm.carried_place(lines, i)))
+    return out
+
+
+_NEW_PART = {SceneRole.PRODUCT, SceneRole.CTA}
+
+
+def plan_transitions(scenes: list[dict], actings: list[dict | None]) -> list[str]:
+    """Một kiểu chuyển cảnh cho mỗi ranh giới: cắt thẳng trong cùng nhịp, nhẹ hơn khi đổi
+    thời gian / nơi chốn / sang phần mới (xem visual_match.transition_for)."""
+    out: list[str] = []
+    prev: dict | None = None
+    prev_role = None
+    for i, s in enumerate(scenes):
+        a = actings[i] or {}
+        role = s.get("role")
+        cur = {"setting": a.get("setting")} if a else {}
+        change = i > 0 and role != prev_role and role in _NEW_PART
+        out.append(
+            vm.transition_for(
+                prev if i else None, cur, scene_text(s), change, i == len(scenes) - 1 and i > 1
+            )
+        )
+        prev, prev_role = cur, role
+    return out
 
 
 def _ensure_variety(

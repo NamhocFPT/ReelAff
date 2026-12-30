@@ -17,7 +17,7 @@ router = APIRouter(prefix="/api/brief", tags=["brief"])
 
 
 class BriefIn(BaseModel):
-    source: Literal["product", "topic", "idea", "reference", "draft"] | None = None
+    source: Literal["product", "topic", "idea", "reference", "draft", "story"] | None = None
     mode: Literal["manual", "auto"] = "manual"
     count: Literal["one", "batch"] = "one"
     style: Literal["auto", "default", "stickman"] = "auto"

@@ -262,6 +262,7 @@ def series_out(session: Session, s: Series) -> dict:
         "pillar": s.pillar,
         "stock_mode": s.stock_mode,
         "next_episode": s.next_episode,
+        "kind": s.kind,
         "episodes": count,
         "archived": s.archived,
     }

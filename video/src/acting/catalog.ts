@@ -13,6 +13,8 @@ export interface ActionSpec {
   motion: Motion;
   stage: string;
   props: string[];
+  /** Trang phục đi kèm hành động (vd. "crown" cho nhà vua) */
+  costume?: string;
   particles: Particles;
   emotion: string;
   product?: boolean;

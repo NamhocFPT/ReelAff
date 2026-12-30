@@ -143,8 +143,8 @@ export function CastDrawer({ open, onClose, flow, set }: { open: boolean; onClos
   const [error, setError] = useState<string | null>(null);
   const chars = (lib.data?.characters ?? []).filter((c) => !c.archived);
   const series = (seriesApi.data ?? []).filter((s) => !s.archived);
-  const pickHost = (id: number) => {
-    set({ host: id, series: 0 });
+  const pickHost = (id: number, stick?: boolean) => {
+    set({ host: id, series: 0, ...(stick ? { style: "stickman" as const } : {}) });
     onClose();
   };
 
@@ -156,7 +156,7 @@ export function CastDrawer({ open, onClose, flow, set }: { open: boolean; onClos
       const c = await api.createCharacter({ name: name.trim(), species } as CharacterInput);
       lib.reload();
       setName("");
-      pickHost(c.id);
+      pickHost(c.id, c.species === "stickman");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -182,7 +182,7 @@ export function CastDrawer({ open, onClose, flow, set }: { open: boolean; onClos
             </li>
             {chars.map((c) => (
               <li key={c.id}>
-                <button type="button" role="radio" aria-checked={flow.host === c.id && !flow.series} onClick={() => pickHost(c.id)} className={row(flow.host === c.id && !flow.series)}>
+                <button type="button" role="radio" aria-checked={flow.host === c.id && !flow.series} onClick={() => pickHost(c.id, c.species === "stickman")} className={row(flow.host === c.id && !flow.series)}>
                   <span className="grid size-8 shrink-0 place-items-center rounded-full text-xs font-bold text-white" style={{ background: c.color }} aria-hidden>
                     {c.name.slice(0, 1)}
                   </span>

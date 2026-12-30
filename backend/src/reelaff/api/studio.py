@@ -223,6 +223,11 @@ def _schedule_next(session: Session, user: User, video) -> str | None:
     slots = policy.suggest(_taken(session, user, exclude=video.id), utcnow(), count=1)
     if not slots:
         return "Không còn giờ trống trong 30 ngày tới"
+    from reelaff.story import schedule_order_error
+
+    order = schedule_order_error(session, video, slots[0])
+    if order:
+        return order
     video.scheduled_at = aware(slots[0])
     video.status = VideoStatus.SCHEDULED
     video.publish_error = None

@@ -447,6 +447,12 @@ def approve_batch(
                     }
                 )
                 continue
+            from reelaff.story import schedule_order_error
+
+            order = schedule_order_error(session, v, slots[0])
+            if order:
+                skipped.append({"video_id": v.id, "title": v.title, "reason": order})
+                continue
             v.scheduled_at = aware(slots[0])
             v.status = VideoStatus.SCHEDULED
             v.publish_error = None

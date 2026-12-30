@@ -31,7 +31,13 @@
     { "id": "point_map", "label": "Chỉ vào bản đồ", "emoji": "🗺️", "pose": "point_right", "motion": "breathe", "stage": "studio", "props": ["map"], "particles": "none", "emotion": "neutral", "serious": true },
     { "id": "vehicle_arrive", "label": "Xe chạy tới", "emoji": "🚚", "pose": "point_right", "motion": "breathe", "stage": "street", "props": ["vehicle"], "particles": "none", "emotion": "surprised", "serious": true },
     { "id": "gate_fall", "label": "Cổng đổ", "emoji": "🚧", "pose": "point_right", "motion": "breathe", "stage": "street", "props": ["gate"], "particles": "none", "emotion": "surprised", "serious": true },
-    { "id": "raise_flag", "label": "Cắm cờ", "emoji": "🚩", "pose": "point_right", "motion": "breathe", "stage": "outdoor", "props": ["flag"], "particles": "none", "emotion": "neutral", "serious": true }
+    { "id": "raise_flag", "label": "Cắm cờ", "emoji": "🚩", "pose": "point_right", "motion": "breathe", "stage": "outdoor", "props": ["flag"], "particles": "none", "emotion": "neutral", "serious": true },
+    { "id": "explain", "label": "Giải thích", "emoji": "👉", "pose": "point_left", "motion": "bob", "stage": "studio", "props": [], "particles": "none", "emotion": "neutral", "serious": true },
+    { "id": "rule", "label": "Nhà vua trên ngai", "emoji": "👑", "pose": "idle", "motion": "breathe", "stage": "palace", "props": ["throne"], "costume": "crown", "particles": "sparkles", "emotion": "neutral", "serious": true },
+    { "id": "judge", "label": "Phiên toà", "emoji": "⚖️", "pose": "point_right", "motion": "breathe", "stage": "courtroom", "props": ["gavel", "scales"], "particles": "none", "emotion": "neutral", "serious": true },
+    { "id": "decree", "label": "Đọc chiếu chỉ / giấy tờ", "emoji": "📜", "pose": "point_down", "motion": "breathe", "stage": "studio", "props": ["scroll"], "particles": "none", "emotion": "neutral", "serious": true },
+    { "id": "toilet", "label": "Đi vệ sinh", "emoji": "🚽", "pose": "idle", "motion": "bob", "stage": "bathroom", "props": ["toilet"], "particles": "none", "emotion": "surprised" },
+    { "id": "open_can", "label": "Bật nắp lon", "emoji": "🥫", "pose": "point_down", "motion": "shake", "stage": "studio", "props": ["can"], "particles": "bubbles", "emotion": "surprised" }
   ],
   "stages": [
     { "id": "studio", "label": "Studio" },
@@ -48,9 +54,11 @@
     { "id": "rain", "label": "Trời mưa" },
     { "id": "night", "label": "Ban đêm" },
     { "id": "bathroom", "label": "Phòng tắm" },
-    { "id": "street", "label": "Đường phố" }
+    { "id": "street", "label": "Đường phố" },
+    { "id": "palace", "label": "Cung điện" },
+    { "id": "courtroom", "label": "Phòng xử án" }
   ],
-  "props": ["sun", "lounger", "sunglasses", "bed", "dumbbell", "food", "water", "pot", "book", "phone", "bag", "cart", "gift", "umbrella", "broom", "towel", "desk", "laptop", "coins", "clock", "map", "vehicle", "gate", "flag"],
+  "props": ["sun", "lounger", "sunglasses", "bed", "dumbbell", "food", "water", "pot", "book", "phone", "bag", "cart", "gift", "umbrella", "broom", "towel", "desk", "laptop", "coins", "clock", "map", "vehicle", "gate", "flag", "throne", "gavel", "scales", "toilet", "can", "scroll"],
   "emotions": ["happy", "neutral", "surprised", "sad", "excited", "sleepy"],
   "cameras": ["static", "zoom_in", "zoom_out", "pan_left", "pan_right"]
 }

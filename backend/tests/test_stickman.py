@@ -68,6 +68,36 @@ def test_stickman_story_preset(auth_client, settings):
     assert auth_client.patch(f"/api/videos/{v['id']}", json={"look": "neon"}).status_code == 422
 
 
+def test_choosing_stickman_host_forces_whiteboard_and_rig(auth_client):
+    stick = auth_client.post(
+        "/api/characters",
+        json={
+            "name": "Que Ngố",
+            "species": "stickman",
+            "hair": "curly",
+            "color": "#1F2937",
+            "accent": "#E63946",
+        },
+    ).json()
+    for preset in ("", "auto"):
+        sb = create_free(auth_client, host_id=stick["id"], preset=preset)
+        v = sb["video"]
+        assert v["host_species"] == "stickman" and v["host_name"] == "Que Ngố"
+        assert v["host_rig"]["species"] == "stickman" and v["host_rig"]["hair"] == "curly"
+        assert v["look"] == "whiteboard" and v["sfx"] is True
+        assert any(h["id"] == stick["id"] and h["species"] == "stickman" for h in sb["hosts"])
+    # tạo video mặc định (Vẹt) rồi đổi người dẫn sang Người que ngay trên trang Phân cảnh
+    plain = create_free(auth_client, preset="")["video"]
+    assert plain["look"] == "color" and plain["host_species"] != "stickman"
+    r = auth_client.patch(f"/api/videos/{plain['id']}", json={"host_id": stick["id"]})
+    switched = r.json()["video"]
+    assert (
+        switched["host_species"] == "stickman"
+        and switched["look"] == "whiteboard"
+        and switched["sfx"] is True
+    )
+
+
 def test_publishing_kit_and_cover(auth_client, tmp_path):
     assert cover_title("", "Vẹt biết hết nè! Nửa đêm hai giờ sáng vua gọi bạn dậy đi vệ sinh.") == (
         "Nửa đêm hai giờ sáng vua gọi bạn dậy đi…"

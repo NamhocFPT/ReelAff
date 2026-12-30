@@ -7,7 +7,8 @@ import { api } from "@/lib/api";
 import type { Look, Storyboard } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
-import { SETTING_COLORS } from "./labels";
+import { HostAvatar } from "./HostAvatar";
+import { hostDisplayName, SETTING_COLORS } from "./labels";
 
 const LOOKS: { id: Look; label: string }[] = [
   { id: "color", label: "Màu (mặc định)" },
@@ -31,8 +32,10 @@ export function FreeVideoSettings({
   locked: boolean;
   run: (fn: () => Promise<Storyboard>, success?: string) => Promise<void>;
 }) {
-  const { video, voices, settings } = data;
+  const { video, voices, settings, hosts } = data;
   const products = useApi(() => (video.affiliate ? Promise.resolve([]) : api.products()), [video.affiliate]);
+  const activeChars = hosts ?? [];
+  const hostText = hostDisplayName(video.host_name, video.host_species);
   return (
     <section aria-label="Bối cảnh và nhân vật" className="space-y-3 rounded-2xl bg-surface-2 p-4">
       <p className="text-sm">
@@ -63,6 +66,42 @@ export function FreeVideoSettings({
         </div>
       )}
       <div className="grid gap-3 sm:grid-cols-3">
+        <div className="space-y-1">
+          <span className="text-xs text-muted">Người dẫn video</span>
+          <div className="flex items-center gap-2.5">
+            <HostAvatar
+              hostRig={video.host_rig}
+              hostSpecies={video.host_species}
+              look={video.look}
+              size={36}
+              frameClass="size-10 rounded-xl"
+            />
+            {activeChars.length > 0 ? (
+              <select
+                aria-label="Người dẫn"
+                className={field}
+                disabled={locked}
+                value={video.host_id ? String(video.host_id) : ""}
+                onChange={(e) =>
+                  e.target.value &&
+                  void run(() => api.updateVideo(video.id, { host_id: Number(e.target.value) }), "Đã đổi người dẫn")
+                }
+              >
+                {!video.host_id && <option value="">{hostText}</option>}
+                {activeChars.map((c) => (
+                  <option key={c.id} value={String(c.id)}>
+                    {c.name} ({c.species_label})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <div className="flex h-10 flex-1 items-center rounded-xl bg-surface px-3 text-sm font-medium">
+                {hostText}
+                {video.host_species === "stickman" ? " · Người que" : ""}
+              </div>
+            )}
+          </div>
+        </div>
         <label className="block space-y-1">
           <span className="text-xs text-muted">Bối cảnh (khi cảnh không có cảnh nền)</span>
           <select

@@ -12,7 +12,7 @@ import {
 
 import { type Accessory, Character, type Expression, type Outfit, type Species } from "../../mascot/Character";
 import type { Pose } from "../../mascot/pose";
-import { formatPrice, type SceneTemplate, type Setting, type TimedScene, type TimedWord } from "./schema";
+import { type CastMember, formatPrice, type SceneTemplate, type Setting, type TimedScene, type TimedWord } from "./schema";
 import { SettingBackdrop } from "./settings";
 
 export const resolveSrc = (src: string) => (/^(https?:|data:)/.test(src) ? src : staticFile(src));
@@ -32,6 +32,7 @@ export const DEFAULT_POSE: Record<SceneTemplate, Pose> = {
   fact_card: "point_left",
   qanda: "thinking",
   story: "idle",
+  cast: "idle",
 };
 
 interface Rig {
@@ -51,6 +52,7 @@ export interface Friend extends Rig {
 }
 
 export interface Brand extends Rig {
+  name?: string | null;
   color: string;
   accent: string;
   show: boolean;
@@ -68,6 +70,8 @@ export interface LayoutProps {
   friend?: Friend;
   /** Số thứ tự của mẹo (mẫu Mẹo đánh số), bắt đầu từ 1. */
   tipNo?: number;
+  /** Truyện: cả dàn nhân vật. */
+  cast?: CastMember[];
 }
 
 function useScene() {
@@ -379,7 +383,7 @@ const Dialogue: React.FC<LayoutProps> = ({ scene, brand, words, friend }) => {
   const full = scene.narration.trim();
   const text = full && full.length <= 90 ? full : scene.caption || full;
   const fontSize = (text.length > 45 ? 48 : 58) * u;
-  const name = fromFriend ? friend?.name ?? "Mây" : "Vẹt";
+  const name = fromFriend ? friend?.name ?? "Mây" : brand.name || "Vẹt";
   return (
     <>
       <div style={{ position: "absolute", top: height * (portrait ? 0.14 : 0.08), left: fromFriend ? width * 0.2 : width * 0.06, right: fromFriend ? width * 0.06 : width * 0.2, transform: `scale(${enter})`, transformOrigin: fromFriend ? "bottom right" : "bottom left" }}>
@@ -462,6 +466,58 @@ const Story: React.FC<LayoutProps> = ({ scene, brand, words, friend }) => {
   );
 };
 
+const EMOTION_POSE: Record<string, Pose> = { surprised: "surprised", happy: "wave", excited: "wave", sad: "thinking", sleepy: "idle", neutral: "idle" };
+
+/** Truyện: cả dàn nhân vật đứng trên sân khấu; chỉ người đang nói cử động miệng, có bảng tên. */
+const Cast: React.FC<LayoutProps> = ({ scene, words, cast }) => {
+  const { u, width, height, portrait, t, enter } = useScene();
+  const people = (cast ?? []).filter((m) => m.show !== false).slice(0, 4);
+  const n = Math.max(1, people.length);
+  const size = Math.min((portrait ? 400 : 300) * u, (width * 0.88) / n);
+  const slot = width / n;
+  const speaker = scene.speaker ?? "";
+  const narrator = (cast ?? []).find((m) => m.key === speaker && m.show === false);
+  return (
+    <>
+      {narrator ? (
+        <div data-testid="narrator-tag" style={{ position: "absolute", top: height * (portrait ? 0.12 : 0.08), width: "100%", textAlign: "center" }}>
+          <span style={{ padding: `${10 * u}px ${30 * u}px`, borderRadius: 999, background: "rgba(17,24,39,0.78)", color: "#fff", fontSize: 38 * u, fontWeight: 800 }}>🎙 {narrator.name}</span>
+        </div>
+      ) : null}
+      {people.map((m, i) => {
+        const talking = m.key === speaker;
+        const left = slot * i + slot / 2 - size / 2;
+        const flip = slot * i + slot / 2 > width / 2;
+        const spec = { species: m.species ?? "parrot", color: m.color ?? "#FAD85D", accent: m.accent ?? "#FFFFFF", accessory: m.accessory, expression: m.expression, outfit: m.outfit, outfitColor: m.outfitColor, hair: m.hair };
+        return (
+          <div
+            key={m.key}
+            data-testid="cast-member"
+            data-speaking={talking ? "1" : "0"}
+            style={{ position: "absolute", bottom: height * GROUND, left, width: size, transform: `scale(${(0.6 + enter * 0.4) * (talking ? 1.08 : 0.94)})`, transformOrigin: "bottom center", opacity: talking || narrator ? 1 : 0.9 }}
+          >
+            {talking ? (
+              <div style={{ position: "absolute", bottom: "100%", left: "50%", transform: "translateX(-50%)", marginBottom: 10 * u, padding: `${6 * u}px ${20 * u}px`, borderRadius: 999, background: m.color ?? "#FAD85D", color: "#111", fontSize: 32 * u, fontWeight: 900, whiteSpace: "nowrap", boxShadow: "0 8px 20px rgba(0,0,0,0.3)" }}>
+                {m.name}
+              </div>
+            ) : null}
+            <Character
+              spec={spec}
+              t={t + i * 0.7}
+              pose={talking ? EMOTION_POSE[scene.emotion ?? "neutral"] ?? "idle" : "idle"}
+              size={size}
+              talking={talking}
+              words={talking ? words : null}
+              flip={flip}
+              action={talking ? scene.acting?.action ?? null : null}
+            />
+          </div>
+        );
+      })}
+    </>
+  );
+};
+
 export const LAYOUTS: Record<SceneTemplate, React.FC<LayoutProps>> = {
   classic: Classic,
   hook: Hook,
@@ -476,6 +532,7 @@ export const LAYOUTS: Record<SceneTemplate, React.FC<LayoutProps>> = {
   fact_card: FactCard,
   qanda: QandA,
   story: Story,
+  cast: Cast,
 };
 
 /** Mẫu cảnh có tự hiện tiêu đề không (để ReviewNhanh không vẽ tiêu đề lần nữa). */

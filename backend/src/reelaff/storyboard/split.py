@@ -18,6 +18,18 @@ from reelaff.models import MascotPose, SceneAsset, SceneRole, SceneTemplate
 from reelaff.storyboard.acting import ActingAction, ActingStage
 
 MIN_SCENES, MAX_SCENES = 4, 8
+STORY_MAX_SCENES = 24  # truyện: mỗi câu thoại một cảnh (một người nói, một giọng)
+
+
+def scene_cap(scenes) -> int:
+    """Số cảnh tối đa: truyện (mẫu Cả dàn nhân vật) được nhiều cảnh hơn video thường."""
+    return (
+        STORY_MAX_SCENES
+        if any(str(getattr(x, "template", "")) == "cast" for x in scenes)
+        else MAX_SCENES
+    )
+
+
 MIN_SCENE_SECONDS, MAX_SCENE_SECONDS = 3.0, 8.0
 WORDS_PER_SECOND = 2.8  # tốc độ đọc tiếng Việt của VieNeu (ước lượng)
 DISCLOSURE = "Video có chứa link tiếp thị liên kết Shopee"
@@ -132,6 +144,7 @@ DEFAULT_POSE: dict[SceneTemplate, MascotPose] = {
     SceneTemplate.FACT_CARD: MascotPose.POINT_LEFT,
     SceneTemplate.QANDA: MascotPose.THINKING,
     SceneTemplate.STORY: MascotPose.IDLE,
+    SceneTemplate.CAST: MascotPose.IDLE,
 }
 MAX_BULLETS, MAX_BULLET_CHARS = 3, 80
 _COMPARE = re.compile(

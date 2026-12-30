@@ -43,6 +43,8 @@ export const SCENE_TEMPLATES = [
   "fact_card",
   "qanda",
   "story",
+  // Truyện: cả dàn nhân vật trên sân khấu, chỉ người đang nói cử động miệng
+  "cast",
 ] as const;
 export type SceneTemplate = (typeof SCENE_TEMPLATES)[number];
 
@@ -60,6 +62,17 @@ const rigFields = {
   hair: z.enum(HAIRS).nullish(),
   outfitColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullish(),
 };
+
+/** Một nhân vật của truyện (vẽ giống nhau mọi tập). `key` khớp với `speaker` của cảnh. */
+export const castMemberSchema = z.object({
+  key: z.string().min(1).max(40),
+  name: z.string().max(40),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#FAD85D"),
+  accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullish(),
+  /** false = không đứng trên sân khấu (người dẫn truyện chỉ có giọng). */
+  show: z.boolean().default(true),
+  ...rigFields,
+});
 
 export const friendSchema = z.object({
   name: z.string().max(40).default("Mây"),
@@ -105,6 +118,7 @@ export const actingSchema = z.object({
   action: z.enum(ACTION_IDS),
   setting: z.enum(STAGES).nullish(),
   props: z.array(z.enum(PROPS)).max(4).nullish(),
+  costume: z.enum(ACCESSORIES).nullish(),
   emotion: z.enum(EMOTIONS).nullish(),
   camera: z.enum(CAMERAS).nullish(),
   caption_position: z.enum(["top", "bottom"]).nullish(),
@@ -151,8 +165,10 @@ export const sceneSchema = z.object({
   pose: z.enum(POSES).nullish(),
   /** Gạch đầu dòng (Điểm nổi bật) hoặc 2 vế so sánh (Trước / Sau). */
   bullets: z.array(z.string().max(80)).max(3).nullish(),
-  /** Ai đang nói trong cảnh: vẹt hoặc bạn diễn. */
-  speaker: z.enum(["mascot", "friend"]).nullish(),
+  /** Ai đang nói: vẹt, bạn diễn, hoặc (truyện) khoá nhân vật trong `cast` / "narrator". */
+  speaker: z.string().max(40).nullish(),
+  /** Cảm xúc của người nói (truyện). */
+  emotion: z.enum(["neutral", "happy", "sad", "surprised", "excited", "sleepy"]).nullish(),
   background: backgroundSchema.nullish(),
   caption: z.string().default(""),
   narration: z.string().min(1, "Cảnh thiếu lời đọc"),
@@ -180,6 +196,8 @@ export const reviewNhanhSchema = z
     productImage: z.string().default(""),
     setting: z.enum(SETTINGS).default("studio"),
     friend: friendSchema.optional(),
+    /** Truyện: cả dàn nhân vật (2–4 người + người dẫn truyện chỉ có giọng). */
+    cast: z.array(castMemberSchema).max(6).optional(),
     aspect: z.enum(["9:16", "1:1", "16:9"]).default("9:16"),
     /** Giá bán (VND) hiển thị ở mẫu Sản phẩm, nếu có. */
     price: z.number().int().nonnegative().nullish(),
@@ -187,7 +205,7 @@ export const reviewNhanhSchema = z
     /** Dòng công khai tiếp thị liên kết; trống khi video không gắn sản phẩm. */
     disclosure: z.string().default(DISCLOSURE),
     /** Phân cảnh (ưu tiên). Có `scenes` thì không cần `lines`. */
-    scenes: z.array(sceneSchema).min(1).max(12).optional(),
+    scenes: z.array(sceneSchema).min(1).max(30).optional(),
     /** Kiểu cũ: một file giọng + các câu có mốc thời gian. */
     voiceAudio: z.string().optional(),
     lines: z.array(scriptLineSchema).optional(),
@@ -222,6 +240,7 @@ export type ReviewNhanhParsed = z.output<typeof reviewNhanhSchema>;
 export type SceneInput = z.input<typeof sceneSchema>;
 export type MascotInput = z.input<typeof mascotSchema>;
 export type FriendInput = z.input<typeof friendSchema>;
+export type CastMember = z.input<typeof castMemberSchema>;
 
 /** Giá kiểu Việt Nam: 159000 -> "159.000đ". */
 export function formatPrice(vnd: number): string {

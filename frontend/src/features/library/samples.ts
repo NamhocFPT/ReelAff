@@ -36,6 +36,7 @@ export const SAMPLES: Record<SceneTemplate, { caption: string; narration: string
   fact_card: { caption: "là đủ để tỉnh táo", narration: "Hai mươi phút là đủ.", bullets: ["20 phút"] },
   qanda: { caption: "Ngủ lâu có sao không?", narration: "Ngủ trưa lâu có sao không?" },
   story: { caption: "Hôm qua Vẹt ngủ quên", narration: "Hôm qua Vẹt ngủ quên cả buổi chiều." },
+  cast: { caption: "Ai mở cánh cửa này?", narration: "Ai đã mở cánh cửa này trước chúng ta?" },
 };
 
 export function sampleScene(

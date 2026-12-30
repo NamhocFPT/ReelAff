@@ -192,3 +192,37 @@ Chưa đạt: app tự viết lại **một lần** đúng các cảnh chưa đ�
 **Phần sau** (bước 1 của Tạo video, chế độ tự động): Tự động / Có phần sau / Video lẻ. Khi có phần sau, dàn ý phần sau được lưu thành ý tưởng ở Xưởng sản xuất.
 
 Bản nháp cũ: nút **Kiểm tra quy chế** ở Phân cảnh — miễn phí, không đổi gì.
+
+## 8. Truyện nhiều tập / tập lẻ (2026-12-30)
+
+Trong **Tạo video**, bước 1 chọn nguồn **Truyện nhiều tập / tập lẻ** (không phải tab riêng). Truyện luôn làm từng bước, một tập một video, người duyệt từng bước.
+
+1. **Truyện mới**: tên, ý tưởng, nhiều tập (mặc định 3) hay tập lẻ, 60 / 75 / 90 giây mỗi tập. Chọn 2–4 nhân vật từ Xưởng nhân vật, ghi vai và giới tính. Mỗi người **một giọng cố định cho cả truyện**; để trống thì app tự chọn giọng khác nhau, hợp giới tính. Có thể thêm **Người dẫn truyện** (chỉ có giọng). Hai người trùng giọng hoặc giọng khác giới tính: app cảnh báo. Đã dựng tập đầu thì không đổi giọng / dàn nhân vật được nữa.
+2. **Dàn ý cả truyện**: AI viết (hiện số lần gọi và chi phí tối đa trước khi bấm) hoặc, khi chưa có khoá AI, app tạo khung để bạn tự điền. Sửa, lưu, rồi **Duyệt dàn ý**. Truyện nhiều tập cần ghi "Dẫn sang tập sau bằng" cho mọi tập trừ tập cuối.
+3. **Từng tập**: tập sau chỉ viết được khi đã duyệt lời tập trước. Mỗi dòng có người nói, lời, cảm xúc, hành động. Viết bằng AI (tối đa 2 lần gọi: 1 lần viết + 1 lần tự sửa) hoặc tự viết (miễn phí). Quy chế kịch bản (mục 7) áp cho từng tập; tên nhân vật lạ bị đánh dấu và chặn "Vẫn dùng". **Duyệt lời** rồi **Tạo video tập n** để sang Phân cảnh.
+4. **Trí nhớ truyện**: sau mỗi tập đã duyệt, app ghi điều đã xảy ra, quan hệ, việc còn bỏ ngỏ và đưa vào khi viết tập sau.
+5. **Video**: mỗi câu một cảnh, đọc bằng giọng của người nói; chỉ người nói cử động miệng; phụ đề có tên người nói. Tiêu đề và caption có "Tập n/N". Lịch đăng không cho tập sau lên trước tập trước.
+
+## 9. Chuyển cảnh và hình khớp lời (2026-12-30)
+
+- **Chuyển cảnh theo mạch**, app tự chọn khi chia cảnh, mọi nguồn:
+  - cắt thẳng trong cùng một nhịp;
+  - mờ dần qua đen khi lời đổi thời gian ("Năm 2019…", "Hôm sau…");
+  - lướt ngang khi đổi nơi chốn;
+  - zoom nhẹ khi sang phần mới (sản phẩm, kêu gọi, cảnh kết).
+  
+  Lướt và zoom đè lên cảnh trước nên không lộ nền đen. Tiếng và phụ đề không bị cắt. Đổi được từng cảnh ở Chỉnh sửa.
+- **Một sợi chỉ chung:**
+  - một kiểu máy quay (đẩy nhẹ vào) cho cả video;
+  - nhân vật đứng cùng chỗ;
+  - vạch tiến độ màu nhấn chạy liền qua mọi cảnh;
+  - cảnh trung tính đứng luôn ở nơi chốn vừa được nhắc.
+- **Hình lấy từ lời của chính cảnh đó:**
+  - "vua" → vương miện, ngai vàng, cung điện;
+  - "kiện", "phiên tòa" → phòng xử án, búa, cán cân;
+  - "nhà vệ sinh" → bồn cầu;
+  - "nắp lon" → lon nước;
+  - "chiếu chỉ", "đơn kiện" → cuộn giấy.
+  
+  Lời không gọi tên thì không vẽ đạo cụ, không đổi bối cảnh. Chủ đề cả video cũng được tính.
+- **Kiểm "khớp nội dung" (miễn phí):** đạo cụ, bối cảnh hay trang phục mà lời không nhắc bị ghi **Cần sửa** ngay ở cảnh đó, kèm tên thẻ và lý do. Nút **Kiểm tra quy chế** cũng báo. Hai cảnh liền nhau giống hệt (cùng chuyển cảnh, cùng bố cục) được nhắc, không chặn.

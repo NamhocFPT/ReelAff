@@ -161,3 +161,16 @@ describe("Cảnh nền", () => {
     expect(a.clearBackground).toHaveBeenCalledWith(2);
   });
 });
+
+describe("Khớp nội dung", () => {
+  it("cảnh có hình lời không gọi tên: hiện Cần sửa kèm thẻ và lý do, chỉ ở cảnh đó", () => {
+    renderCard({ ...scene(2), visual_flags: ['Bối cảnh "courtroom" (courtroom): lời cảnh này (và các câu trước) không nói tới nơi này'] });
+    const note = screen.getByRole("note", { name: "Cần sửa cảnh 2" });
+    expect(within(note).getByText(/courtroom/)).toBeInTheDocument();
+  });
+
+  it("không có lỗi: không hiện gì", () => {
+    renderCard({ ...scene(2), visual_flags: [] });
+    expect(screen.queryByRole("note", { name: /Cần sửa cảnh/ })).not.toBeInTheDocument();
+  });
+});

@@ -185,4 +185,48 @@ describe("StoryboardView tự chọn cảnh nền", () => {
     const [init] = callsTo(fetch, "/api/videos/7/auto-backgrounds");
     expect(JSON.parse(String(init.body))).toEqual({ provider: "auto", replace: false });
   });
+
+  it("video Người que: hiện đúng nhân vật Que, nhãn Người que nói và cho đổi người dẫn", async () => {
+    const stick = {
+      ...storyboard(
+        [
+          scene(1, { template: "talk", asset: "mascot", pose: "wave" }),
+          scene(2, { template: "dialogue", asset: "mascot", speaker: "mascot" }),
+        ],
+        {},
+        {
+          kind: "free",
+          affiliate: false,
+          use_friend: true,
+          friend_name: "Mây",
+          look: "whiteboard",
+          host_id: 11,
+          host_name: "Que",
+          host_species: "stickman",
+          host_rig: { name: "Que", color: "#1F2937", accent: "#E63946", species: "stickman", hair: "short", show: true },
+        },
+      ),
+      hosts: [
+        { id: 3, name: "Vẹt Vàng", species: "parrot" as const, species_label: "Vẹt" },
+        { id: 11, name: "Que", species: "stickman" as const, species_label: "Người que" },
+      ],
+    };
+    const f = routeFetch({
+      "GET /api/videos/7/storyboard": stick,
+      "GET /api/products": [],
+      "PATCH /api/videos/7": stick,
+    });
+    view();
+    expect(await screen.findByLabelText("Người dẫn")).toHaveValue("11");
+    expect(screen.getAllByTestId("host-avatar-stickman").length).toBeGreaterThanOrEqual(3);
+    expect(screen.getAllByText("Người que nói").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Vẹt nói")).not.toBeInTheDocument();
+    expect(screen.queryByText("Vẹt")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("option", { name: "Vẫy tay chào" }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByRole("option", { name: "Que" }).length).toBeGreaterThanOrEqual(1);
+
+    await userEvent.selectOptions(screen.getByLabelText("Người dẫn"), "3");
+    await vi.waitFor(() => expect(callsTo(f, "/api/videos/7").length).toBe(1));
+    expect(JSON.parse(String(callsTo(f, "/api/videos/7")[0].body))).toEqual({ host_id: 3 });
+  });
 });

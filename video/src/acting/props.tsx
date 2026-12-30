@@ -202,6 +202,67 @@ const PROP_ART: Record<string, (t: number, accent: string) => React.ReactNode> =
       <path d={`M 0 -320 Q 70 ${-340 + Math.sin(t * 4) * 12} 150 -310 L 150 -220 Q 70 ${-250 + Math.sin(t * 4) * 12} 0 -230 Z`} fill={accent} />
     </>
   ),
+  throne: (_t, accent) => (
+    <>
+      <rect x={-150} y={-420} width={300} height={360} rx={30} fill="#D4A73C" />
+      <rect x={-115} y={-385} width={230} height={290} rx={20} fill="#B91C1C" />
+      <rect x={-190} y={-120} width={380} height={70} rx={16} fill="#E9C46A" />
+      <rect x={-170} y={-50} width={40} height={60} fill="#D4A73C" />
+      <rect x={130} y={-50} width={40} height={60} fill="#D4A73C" />
+      <circle cx={0} cy={-430} r={26} fill={accent} />
+    </>
+  ),
+  gavel: (t) => (
+    <g transform={`rotate(${-25 + Math.max(0, Math.sin(t * 5)) * 30})`}>
+      <rect x={-12} y={-20} width={24} height={150} rx={10} fill="#C08A4D" stroke="#F5E6C4" strokeWidth={5} />
+      <rect x={-70} y={-70} width={140} height={60} rx={16} fill="#A0703F" stroke="#F5E6C4" strokeWidth={6} />
+      <rect x={-78} y={-62} width={16} height={44} rx={6} fill="#C9A227" />
+      <rect x={62} y={-62} width={16} height={44} rx={6} fill="#C9A227" />
+    </g>
+  ),
+  scales: (t) => {
+    const tilt = Math.sin(t * 2) * 8;
+    return (
+      <>
+        <rect x={-8} y={-260} width={16} height={260} fill="#C9A227" />
+        <rect x={-70} y={-10} width={140} height={20} rx={8} fill="#C9A227" />
+        <g transform={`rotate(${tilt} 0 -250)`}>
+          <rect x={-150} y={-258} width={300} height={14} rx={7} fill="#C9A227" />
+          <path d="M -150 -250 L -190 -150 L -110 -150 Z" fill="none" stroke="#C9A227" strokeWidth={5} />
+          <path d="M 150 -250 L 110 -150 L 190 -150 Z" fill="none" stroke="#C9A227" strokeWidth={5} />
+          <ellipse cx={-150} cy={-148} rx={50} ry={14} fill="#E9C46A" />
+          <ellipse cx={150} cy={-148} rx={50} ry={14} fill="#E9C46A" />
+        </g>
+      </>
+    );
+  },
+  toilet: () => (
+    <>
+      <rect x={10} y={-330} width={150} height={190} rx={18} fill="#F8FAFC" stroke="#94A3B8" strokeWidth={6} />
+      <path d="M -150 -150 L 170 -150 Q 170 -40 60 -20 L 50 0 L -40 0 L -50 -20 Q -150 -40 -150 -150 Z" fill="#FFFFFF" stroke="#94A3B8" strokeWidth={6} />
+      <ellipse cx={10} cy={-150} rx={160} ry={26} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={6} />
+    </>
+  ),
+  can: (t, accent) => (
+    <>
+      <rect x={-50} y={-150} width={100} height={150} rx={14} fill={accent} />
+      <rect x={-50} y={-110} width={100} height={46} fill="#FFFFFF" opacity={0.85} />
+      <ellipse cx={0} cy={-150} rx={50} ry={12} fill="#CBD5E1" />
+      <g transform={`rotate(${-Math.min(60, t * 80)} 18 -152)`}>
+        <rect x={-6} y={-160} width={30} height={12} rx={6} fill="#94A3B8" />
+      </g>
+    </>
+  ),
+  scroll: () => (
+    <>
+      <rect x={-110} y={-150} width={220} height={260} fill="#F5E6C4" stroke="#C9A227" strokeWidth={5} />
+      {[-100, -60, -20, 20, 60].map((y) => (
+        <rect key={y} x={-80} y={y} width={160} height={10} rx={5} fill="#A16207" opacity={0.5} />
+      ))}
+      <rect x={-130} y={-170} width={260} height={30} rx={15} fill="#B45309" />
+      <rect x={-130} y={100} width={260} height={30} rx={15} fill="#B45309" />
+    </>
+  ),
 };
 
 export const PROP_IDS = Object.keys(PROP_ART);

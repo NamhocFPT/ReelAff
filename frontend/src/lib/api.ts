@@ -6,7 +6,7 @@ import type { ReviewNhanhProps } from "@video/templates/ReviewNhanh/schema";
 
 import { ApiError } from "./api-error";
 import { startTask } from "./tasks";
-import type { Brief, ChannelReport, KeywordReport, NicheChannel, OutlierVideo, ResearchHistoryItem, ResearchMeta, ResearchOptions, ResearchVideo, ScriptScoreResult, VideoInsight, ImageGenOptions, ImageGenResult, ImageKind, TikTokPack, TrendOptions, TrendQuery, TrendResult, StudioAction, StudioBoard, StudioBulkResult, McpState, AssetLibraryData, AiUsage, Acting, BrandDna, BrandDnaState, DnaAnalysis, AiCommandResult, EditOp, EditorPresets, TimedWord, VariationResult, VideoVersionItem, AutopilotConfig, AutopilotData, AutopilotDigest, PlanItem, ActingCatalog, AiChoice, AiSettings, Aspect, AutoBatch, AutoInput, AutoRun, BatchInput, BrandKit, ChannelProfile, Character, CharacterInput, CharacterLibrary, CheckResponse, CheckResult, ContentLength, ContentSection, DashboardData, FreeformOptions, Idea, IdeasResult, IdeaStatus, Integration, MainContent, ManualProductInput, Offer, OfferPage, OfferSort, Onboarding, PostDraft, Product, Provider, QueueData, QueueItem, Reference, ReferenceApply, ReferenceLinkResult, ReportSummary, SaveResult, SceneEdit, ScriptsResult, Series, SeriesInput, SettingId, StockItem, StockProvider, Storyboard, User, Video, Workflow, RemixStyle, Preset, Look, AiCallEstimate, VoiceCatalog, VoicePreview, MusicLibrary, MusicListId, MusicMix, MusicTrack, RulesVerdict } from "./types";
+import type { Brief, ChannelReport, KeywordReport, NicheChannel, OutlierVideo, ResearchHistoryItem, ResearchMeta, ResearchOptions, ResearchVideo, ScriptScoreResult, VideoInsight, ImageGenOptions, ImageGenResult, ImageKind, TikTokPack, TrendOptions, TrendQuery, TrendResult, StudioAction, StudioBoard, StudioBulkResult, McpState, AssetLibraryData, AiUsage, Acting, BrandDna, BrandDnaState, DnaAnalysis, AiCommandResult, EditOp, EditorPresets, TimedWord, VariationResult, VideoVersionItem, AutopilotConfig, AutopilotData, AutopilotDigest, PlanItem, ActingCatalog, AiChoice, AiSettings, Aspect, AutoBatch, AutoInput, AutoRun, BatchInput, BrandKit, ChannelProfile, Character, CharacterInput, CharacterLibrary, CheckResponse, CheckResult, ContentLength, ContentSection, DashboardData, FreeformOptions, Idea, IdeasResult, IdeaStatus, Integration, MainContent, ManualProductInput, Offer, OfferPage, OfferSort, Onboarding, PostDraft, Product, Provider, QueueData, QueueItem, Reference, ReferenceApply, ReferenceLinkResult, ReportSummary, SaveResult, SceneEdit, ScriptsResult, Series, SeriesInput, SettingId, StockItem, StockProvider, Storyboard, User, Video, Workflow, RemixStyle, Preset, Look, AiCallEstimate, VoiceCatalog, VoicePreview, MusicLibrary, MusicListId, MusicMix, MusicTrack, RulesVerdict, StepEstimate, Story, StoryInput, StoryLine, StoryOutline, StorySummary } from "./types";
 
 export { ApiError } from "./api-error";
 
@@ -263,6 +263,7 @@ export const api = {
       voice?: string;
       aspect?: Aspect;
       setting?: SettingId;
+      host_id?: number;
       look?: Look;
       sfx?: boolean;
       use_friend?: boolean;
@@ -376,6 +377,22 @@ export const api = {
   setHost: (id: number) => request<{ characters: Character[] }>("POST", `/api/characters/${id}/host`),
   archiveCharacter: (id: number) => request<{ characters: Character[] }>("DELETE", `/api/characters/${id}`),
   series: () => request<Series[]>("GET", "/api/series"),
+  stories: () => request<StorySummary[]>("GET", "/api/stories"),
+  story: (id: number) => request<Story>("GET", `/api/stories/${id}`),
+  createStory: (body: StoryInput) => request<Story>("POST", "/api/stories", body),
+  updateStory: (id: number, body: StoryInput) => request<Story>("PUT", `/api/stories/${id}`, body),
+  storyEstimate: (id: number, step: "outline" | "episode") =>
+    request<StepEstimate>("GET", `/api/stories/${id}/estimate?step=${step}`),
+  writeOutline: (id: number) => request<Story>("POST", `/api/stories/${id}/outline`),
+  saveOutline: (id: number, outline: StoryOutline) => request<Story>("PUT", `/api/stories/${id}/outline`, outline),
+  approveOutline: (id: number) => request<Story>("POST", `/api/stories/${id}/outline/approve`),
+  writeEpisode: (id: number, n: number) => request<Story>("POST", `/api/stories/${id}/episodes/${n}/write`),
+  saveEpisode: (id: number, n: number, lines: StoryLine[], caption: string) =>
+    request<Story>("PUT", `/api/stories/${id}/episodes/${n}`, { lines, caption }),
+  acceptEpisode: (id: number, n: number) => request<Story>("POST", `/api/stories/${id}/episodes/${n}/accept`),
+  approveEpisode: (id: number, n: number) => request<Story>("POST", `/api/stories/${id}/episodes/${n}/approve`),
+  unapproveEpisode: (id: number, n: number) => request<Story>("POST", `/api/stories/${id}/episodes/${n}/unapprove`),
+  episodeVideo: (id: number, n: number) => request<Story>("POST", `/api/stories/${id}/episodes/${n}/video`),
   createSeries: (s: SeriesInput) => request<Series>("POST", "/api/series", s),
   updateSeries: (id: number, s: SeriesInput) => request<Series>("PUT", `/api/series/${id}`, s),
   archiveSeries: (id: number) => request<void>("DELETE", `/api/series/${id}`),

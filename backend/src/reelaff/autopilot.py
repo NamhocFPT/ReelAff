@@ -470,6 +470,10 @@ def schedule_approved(session: Session, user: User, now: datetime) -> int:
             if not slots:
                 continue
             when = aware(slots[0])
+        from reelaff.story import schedule_order_error
+
+        if schedule_order_error(session, v, when):
+            continue
         v.scheduled_at = when
         v.status = VideoStatus.SCHEDULED
         v.publish_error = None

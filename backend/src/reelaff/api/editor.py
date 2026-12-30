@@ -14,7 +14,6 @@ from sqlmodel import Session
 
 from reelaff.api.deps import AppContext, ctx, current_user, get_session
 from reelaff.api.storyboard import (
-    MAX_SCENES,
     _back_to_draft,
     _conflict,
     _renumber,
@@ -23,6 +22,7 @@ from reelaff.api.storyboard import (
     media_url,
     owned_scene,
     owned_video,
+    scene_cap,
     storyboard_out,
 )
 from reelaff.models import Product, Scene, SceneStatus, User, Video, VideoStatus
@@ -82,8 +82,8 @@ def duplicate_scene(
 ) -> dict:
     scene, video = owned_scene(session, user, scene_id)
     scenes = ensure_editable(session, video)
-    if len(scenes) >= MAX_SCENES:
-        raise _conflict(f"Tối đa {MAX_SCENES} cảnh")
+    if len(scenes) >= scene_cap(scenes):
+        raise _conflict(f"Tối đa {scene_cap(scenes)} cảnh")
     copy = Scene(
         video_id=video.id,
         role=scene.role,

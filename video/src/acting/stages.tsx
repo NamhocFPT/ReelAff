@@ -162,6 +162,42 @@ function Street() {
   );
 }
 
+function Palace({ accent }: { accent: string }) {
+  return (
+    <>
+      <R x={0} y={0} w={1080} h={FLOOR} c="#7A2E2E" />
+      {[90, 330, 750, 990].map((x) => (
+        <g key={x}>
+          <R x={x - 40} y={180} w={80} h={FLOOR - 180} c="#E9C46A" />
+          <R x={x - 60} y={160} w={120} h={40} c="#D4A73C" r={6} />
+          <R x={x - 60} y={FLOOR - 40} w={120} h={40} c="#D4A73C" r={6} />
+        </g>
+      ))}
+      <path d="M 380 120 Q 540 40 700 120 L 700 170 L 380 170 Z" fill="#E9C46A" />
+      <R x={0} y={FLOOR} w={1080} h={620} c="#5B1F1F" />
+      <path d={`M 440 ${FLOOR} L 640 ${FLOOR} L 760 1920 L 320 1920 Z`} fill="#B91C1C" />
+      <R x={0} y={90} w={1080} h={24} c={accent} o={0.5} />
+    </>
+  );
+}
+
+function Courtroom() {
+  return (
+    <>
+      <R x={0} y={0} w={1080} h={FLOOR} c="#E8DCC8" />
+      {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+        <R key={i} x={i * 160 + 20} y={140} w={120} h={FLOOR - 520} c="#D9C7A7" r={8} />
+      ))}
+      <R x={0} y={FLOOR - 380} w={1080} h={380} c="#8B5A2B" />
+      <R x={220} y={FLOOR - 560} w={640} h={220} c="#6B4423" r={10} />
+      <R x={200} y={FLOOR - 580} w={680} h={40} c="#9C6A3A" r={8} />
+      <circle cx={540} cy={260} r={70} fill="#C9A227" />
+      <circle cx={540} cy={260} r={48} fill="#E8DCC8" />
+      <R x={0} y={FLOOR} w={1080} h={620} c="#5C3B1E" />
+    </>
+  );
+}
+
 /** Vẽ bối cảnh hoạt cảnh: 7 bối cảnh gốc + 8 bối cảnh mới. */
 export function StageArt({ stage, color, accent, t }: { stage: string; color: string; accent: string; t: number }) {
   switch (stage) {
@@ -181,6 +217,10 @@ export function StageArt({ stage, color, accent, t }: { stage: string; color: st
       return <Bathroom />;
     case "street":
       return <Street />;
+    case "palace":
+      return <Palace accent={accent} />;
+    case "courtroom":
+      return <Courtroom />;
     default:
       return <SettingArt setting={stage} color={color} accent={accent} t={t} />;
   }

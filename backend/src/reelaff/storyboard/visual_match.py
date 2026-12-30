@@ -1,0 +1,366 @@
+"""Cảnh khớp nội dung: đạo cụ, bối cảnh, trang phục chỉ lấy từ lời của chính cảnh đó.
+
+- `prop_ok / stage_ok / costume_ok(tag, text)`: lời có gọi tên thứ đó không (vd. "vua" ->
+  vương miện, ngai, cung điện; "kiện", "toà" -> phòng xử án, búa, cán cân;
+  "nhà vệ sinh" -> bồn cầu).
+- `fit(acting, line, topic, place)`: bỏ đạo cụ / bối cảnh / trang phục mà lời không nhắc; bối cảnh
+  không có căn cứ thì về bối cảnh đang dùng (sợi chỉ chung) hoặc studio.
+- `check(scenes, topic)`: kiểm miễn phí "khớp nội dung" + hai cảnh liền nhau giống hệt.
+
+Bằng code, không gọi AI. Từ khoá so khớp trên chữ đã bỏ dấu; từ nào bỏ dấu dễ trùng nghĩa khác
+("vua"/"vừa", "kiện"/"kiến", "cờ"/"có") thì so trên chữ còn dấu.
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+
+NEUTRAL_STAGE = "studio"
+
+
+def fold(text: str) -> str:
+    s = unicodedata.normalize("NFD", text.lower().replace("đ", "d"))
+    return "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
+
+
+def _w(p: str) -> str:
+    return rf"(?<!\w)(?:{p})(?!\w)"
+
+
+# Nhân vật hoàng gia: "vua" phải đúng dấu (bỏ dấu thì trùng "vừa")
+# Người mang vương miện (trang phục) — "triều đình", "cung điện" là nơi chốn, không phải người
+_ROYAL_PERSON = (
+    r"vua|nhà vua|hoàng đế|nữ hoàng|quốc vương|hoàng thượng|thiên tử|hoàng hậu|công chúa|"
+    r"hoàng tử|bệ hạ|vương miện"
+)
+_ROYAL_RAW = _ROYAL_PERSON + r"|triều đình"
+_COURT_RAW = (
+    r"kiện|kiện tụng|khởi kiện|tòa|toà|tòa án|toà án|phiên tòa|phiên toà|thẩm phán|xét xử|"
+    r"xử án|bị cáo|nguyên đơn|luật sư|hầu tòa|hầu toà|bồi thường"
+)
+_TOILET = (
+    r"nha ve sinh|di ve sinh|toilet|wc|bo xi|nha xi|bon cau|di tieu|di cau|di ngoai|"
+    r"giai quyet noi buon"
+)
+_CAN = r"nap lon|bat nap|khui lon|lon nuoc|lon bia|lon soda|lon coca|nuoc ngot dong lon"
+
+# tag -> (mẫu trên chữ đã bỏ dấu, mẫu trên chữ còn dấu)
+PROP_WORDS: dict[str, tuple[str, str]] = {
+    "sun": (r"mat troi|phoi nang|tam nang|nang gat|nang som|chong nang", ""),
+    "lounger": (r"ghe nam|ghe xep|bai bien|phoi nang|tam nang", ""),
+    "sunglasses": (r"kinh ram|kinh mat|chong nang|phoi nang|bai bien", ""),
+    "bed": (r"giuong|ngu|giac ngu|di ngu|nam ngu|chan goi|mat ngu", ""),
+    "dumbbell": (r"ta tay|tap ta|qua ta|gym|ta don|tap the hinh", ""),
+    "food": (r"mon an|do an|bua sang|bua trua|bua toi|an vat|com|banh|pho|bun|chao", r"ăn"),
+    "water": (r"nuoc|uong|binh nuoc|ly nuoc|coc nuoc|khat|giu nhiet", ""),
+    "pot": (r"noi|nau|nau an|nha bep|vao bep|chien|luoc|xao", r"bếp"),
+    "book": (r"sach|nhat ky|truyen|cuon so|so tay|doc sach|vo ghi|tap vo|thu vien", ""),
+    "phone": (r"dien thoai|app|ung dung|nhan tin|zalo|facebook|tin nhan|goi dien|mang xa hoi", ""),
+    "bag": (r"tui|xach|ba lo|mua sam|tui xach", r"chợ"),
+    "cart": (r"xe day|gio hang|sieu thi|mua sam", r"chợ"),
+    "gift": (r"qua|hop qua|mo hop|unbox|giao hang|nhan hang|goi hang|kien hang", ""),
+    "umbrella": (r"cai o|chiec o|cai du|chiec du|troi mua|con mua|mua to|mua rao|ao mua", r"mưa"),
+    "broom": (r"choi|quet nha|quet don|don dep|lau nha|lau chui", ""),
+    "towel": (r"khan tam|khan|goi dau", r"tắm"),
+    "desk": (r"ban hoc|ban lam viec|ban giay|hoc bai|lam viec|van phong", r"bàn"),
+    "laptop": (r"laptop|may tinh|may vi tinh|lam viec|van phong", ""),
+    "coins": (
+        r"tien|tiet kiem|dong xu|\d+ ?(?:k|nghin|ngan|trieu|ty)|giam gia|khuyen mai|vi tien|"
+        r"tra gia",
+        r"đồng",
+    ),
+    "clock": (r"dong ho|tre gio|di muon|den muon|bao thuc|gio hen|dung gio", ""),
+    "map": (r"ban do|so do|chien dich|mat tran|toa do|tien quan|duong di|lo trinh", ""),
+    "vehicle": (r"xe tang|o to|xe hoi|doan xe|thiet giap|xe may|xe buyt|xe tai|xe", ""),
+    "gate": (r"canh cong|hang rao", r"cổng"),
+    "flag": (r"la co|cam co|keo co|treo co|quoc ky", r"cờ"),
+    "throne": (r"ngai vang|ngai vua", _ROYAL_RAW + r"|ngai"),
+    "gavel": (r"", _COURT_RAW),
+    "scales": (r"can can|cong ly", _COURT_RAW),
+    "toilet": (_TOILET, r"xí"),
+    "can": (_CAN, r"lon"),
+    "scroll": (
+        r"chieu chi|sac lenh|thanh chi|cuon giay|ban an|don kien|giay to|hop dong|van ban|thu tay",
+        "",
+    ),
+}
+
+STAGE_WORDS: dict[str, tuple[str, str]] = {
+    "living_room": (r"phong khach|sofa|o nha|trong nha|tivi|ti vi", ""),
+    "kitchen": (r"nha bep|vao bep|nau an|tu lanh", r"bếp"),
+    "office": (r"van phong|cong ty|cong so|dong nghiep|sep|phong hop|lam viec", ""),
+    "outdoor": (
+        r"cong vien|ngoai troi|bai co|cay xanh|chay bo|di bo|goc bang|san truong|khu vuon|vuon",
+        "",
+    ),
+    "classroom": (r"lop hoc|truong hoc|thay giao|co giao|hoc sinh|bang den|hoc bai|lop", ""),
+    "shop": (r"cua hang|shop|tiem|quay hang|cua tiem", ""),
+    "beach": (r"bai bien|di bien|tam bien|phoi nang|bien", ""),
+    "bedroom": (r"phong ngu|giuong|di ngu|ngu", ""),
+    "gym": (r"gym|phong tap|tap ta", ""),
+    "supermarket": (r"sieu thi|mua sam|di cho", r"chợ"),
+    "rain": (r"troi mua|con mua|mua to|mua rao", r"mưa"),
+    "night": (r"ban dem|nua dem|khuya|dem khuya|toi muon", r"đêm|tối"),
+    "bathroom": (_TOILET + r"|phong tam|nha tam", r"tắm|xí"),
+    "street": (r"duong pho|tren duong|nga tu|via he|xe co|ra duong", r"phố"),
+    "palace": (r"cung dien|hoang cung|kinh thanh|ngai vang|cung dinh", _ROYAL_RAW),
+    "courtroom": (r"", _COURT_RAW),
+}
+
+# Đồ vật gắn với nội dung riêng: câu gọi tên là vẽ, dù hành động là gì
+NAMED_PROPS: dict[str, tuple[str, str]] = {
+    "throne": (r"ngai vang|ngai vua", r"ngai"),
+    "toilet": (_TOILET, ""),
+    "can": (_CAN, ""),
+    "scroll": (r"chieu chi|sac lenh|thanh chi|don kien|ban an", ""),
+    "map": (r"ban do|so do", ""),
+}
+
+COSTUME_WORDS: dict[str, tuple[str, str]] = {
+    "crown": (r"", _ROYAL_PERSON),
+    "glasses": (r"deo kinh|cap kinh|kinh can", ""),
+}
+
+PROP_LABEL = {
+    "sun": "mặt trời",
+    "lounger": "ghế nằm",
+    "sunglasses": "kính râm",
+    "bed": "giường",
+    "dumbbell": "tạ",
+    "food": "đồ ăn",
+    "water": "nước",
+    "pot": "nồi",
+    "book": "sách",
+    "phone": "điện thoại",
+    "bag": "túi",
+    "cart": "xe đẩy",
+    "gift": "hộp quà",
+    "umbrella": "ô",
+    "broom": "chổi",
+    "towel": "khăn",
+    "desk": "bàn",
+    "laptop": "máy tính",
+    "coins": "tiền xu",
+    "clock": "đồng hồ",
+    "map": "bản đồ",
+    "vehicle": "xe",
+    "gate": "cổng",
+    "flag": "cờ",
+    "throne": "ngai vàng",
+    "gavel": "búa xử án",
+    "scales": "cán cân",
+    "toilet": "bồn cầu",
+    "can": "lon nước",
+    "scroll": "cuộn giấy",
+}
+COSTUME_LABEL = {"crown": "vương miện", "glasses": "kính"}
+
+_CACHE: dict[str, tuple[re.Pattern | None, re.Pattern | None]] = {}
+
+
+def _rx(table: dict[str, tuple[str, str]], tag: str) -> tuple[re.Pattern | None, re.Pattern | None]:
+    key = f"{id(table)}:{tag}"
+    if key not in _CACHE:
+        folded, raw = table.get(tag, ("", ""))
+        _CACHE[key] = (
+            re.compile(_w(folded)) if folded else None,
+            re.compile(_w(raw)) if raw else None,
+        )
+    return _CACHE[key]
+
+
+def _hit(table: dict[str, tuple[str, str]], tag: str, text: str) -> bool:
+    f, r = _rx(table, tag)
+    return bool((f and f.search(fold(text))) or (r and r.search(text.lower())))
+
+
+def prop_ok(tag: str, text: str) -> bool:
+    return _hit(PROP_WORDS, tag, text)
+
+
+def stage_ok(tag: str, text: str) -> bool:
+    return tag == NEUTRAL_STAGE or _hit(STAGE_WORDS, tag, text)
+
+
+def costume_ok(tag: str, text: str) -> bool:
+    return _hit(COSTUME_WORDS, tag, text)
+
+
+# Nơi chốn "giữ" sang câu sau chỉ khi lời nói rõ đang ở đó (nhắc vụ kiện chưa phải đang ở toà)
+PLACE_WORDS: dict[str, tuple[str, str]] = {
+    **STAGE_WORDS,
+    "courtroom": (r"", r"tòa án|toà án|phiên tòa|phiên toà|xét xử|thẩm phán|hầu tòa|hầu toà"),
+}
+
+
+def named_stage(text: str) -> str | None:
+    """Nơi chốn mà lời nói rõ (đầu tiên theo vị trí trong câu); không có thì None."""
+    best: tuple[int, str] | None = None
+    for tag in PLACE_WORDS:
+        f, r = _rx(PLACE_WORDS, tag)
+        for rx, src in ((f, fold(text)), (r, text.lower())):
+            m = rx.search(src) if rx else None
+            if m and (best is None or m.start() < best[0]):
+                best = (m.start(), tag)
+    return best[1] if best else None
+
+
+def named_costume(text: str) -> str | None:
+    return next((c for c in COSTUME_WORDS if costume_ok(c, text)), None)
+
+
+def effective(acting: dict, spec: dict) -> tuple[str, list[str], str | None]:
+    """Thứ thật sự hiện trên hình: bối cảnh, đạo cụ, trang phục (thiếu thì theo hành động)."""
+    stage = acting.get("setting") or spec.get("stage") or NEUTRAL_STAGE
+    props = acting["props"] if isinstance(acting.get("props"), list) else spec.get("props", [])
+    costume = acting.get("costume") or spec.get("costume")
+    return stage, list(props), costume
+
+
+def fit(acting: dict, spec: dict, line: str, topic: str = "", place: str | None = None) -> dict:
+    """Chỉ giữ thứ mà lời cảnh (hoặc chủ đề cả video) gọi tên. Ghi rõ bối cảnh và đạo cụ vào
+    hoạt cảnh để video dựng đúng như vậy (danh sách đạo cụ rỗng = không đạo cụ).
+
+    `place`: nơi gọi tên ở câu này hoặc câu trước; cảnh trung tính đứng luôn ở đó (liền mạch)."""
+    ctx = f"{line} {topic}"
+    stage, props, costume = effective(acting, spec)
+    out = dict(acting)
+    if not stage_ok(stage, line) and not (stage == place and place) and not stage_ok(stage, topic):
+        stage = place or NEUTRAL_STAGE
+    elif stage == NEUTRAL_STAGE and place:
+        stage = place
+    out["setting"] = stage
+    kept = [p for p in props if prop_ok(p, ctx)]
+    # Đồ vật đặc trưng mà chính câu gọi tên thì vẽ thêm (vd. "ngồi trên ngai vàng" -> ngai)
+    kept += [p for p in NAMED_PROPS if p not in kept and _hit(NAMED_PROPS, p, line)][:2]
+    out["props"] = kept[:4]
+    # Trang phục chỉ khi chính câu này nói tới nhân vật đó (không mặc vương miện cả video)
+    costume = costume if costume and costume_ok(costume, line) else named_costume(line)
+    if costume:
+        out["costume"] = costume
+    else:
+        out.pop("costume", None)
+    return out
+
+
+def carried_place(lines: list[str], i: int) -> str | None:
+    """Bối cảnh gần nhất được gọi tên ở câu này hoặc các câu trước (nơi chốn giữ tới khi đổi)."""
+    for j in range(i, -1, -1):
+        st = named_stage(lines[j])
+        if st:
+            return st
+        if _TIME_SHIFT.search(fold(lines[j])[:60]):
+            return None  # chuyện sang thời điểm khác: nơi chốn cũ không còn
+    return None
+
+
+# ---------- Chuyển cảnh ----------
+
+_TIME_SHIFT = re.compile(
+    _w(
+        r"hom sau|sang hom sau|ngay hom sau|toi hom do|dem hom do|vai ngay sau|mot thoi gian sau|"
+        r"nhieu nam sau|vai nam sau|tuan sau|thang sau|nam sau|mot luc sau|sau do|trong khi do|"
+        r"cung luc do|ngay xua|nam \d{3,4}|thuo ay|luc ay|den nay|ngay nay|hien nay|tro lai"
+    )
+)
+
+
+def transition_for(prev: dict | None, cur: dict, line: str, role_change: bool, last: bool) -> str:
+    """Cắt thẳng trong cùng một nhịp; nhẹ hơn chỉ khi đổi chủ đề / thời gian / nơi chốn.
+
+    - đổi thời gian ("hôm sau", "năm 1998", "sau đó") -> mờ dần qua đen (fade)
+    - đổi nơi chốn (bối cảnh khác cảnh trước) -> lướt ngang (slide)
+    - vào phần mới (mở đầu -> thân bài, vào cảnh kết) -> zoom nhẹ (zoom)
+    - còn lại -> cắt thẳng (cut)
+    """
+    if prev is None:
+        return "cut"
+    if _TIME_SHIFT.search(fold(line)[:60]):
+        return "fade"
+    if prev.get("setting") and cur.get("setting") and prev["setting"] != cur["setting"]:
+        return "slide"
+    if role_change or last:
+        return "zoom"
+    return "cut"
+
+
+# ---------- Kiểm miễn phí ----------
+
+
+def check(scenes: list[dict], topic: str = "", specs: dict[str, dict] | None = None) -> dict:
+    """Mỗi cảnh: {narration, acting (dict|None), template, transition, speaker?}.
+
+    problems (chặn, theo từng cảnh): đạo cụ / bối cảnh / trang phục mà lời cảnh không gọi tên.
+    warnings (không chặn): hai cảnh liền nhau cùng kiểu chuyển cảnh và bố cục gần như y hệt.
+    """
+    specs = specs or {}
+    lines = [str(s.get("narration") or "") for s in scenes]
+    problems: list[dict] = []
+    warnings: list[dict] = []
+    for i, s in enumerate(scenes):
+        acting = s.get("acting")
+        if not acting:
+            continue
+        spec = specs.get(acting.get("action", ""), {})
+        stage, props, costume = effective(acting, spec)
+        line, ctx = lines[i], f"{lines[i]} {topic}"
+        place = carried_place(lines, i)
+
+        def flag(kind: str, tag: str, label: str, why: str, i: int = i, line: str = line) -> None:
+            problems.append(
+                {
+                    "part": "visual",
+                    "part_label": "Khớp nội dung",
+                    "reason": f'{kind} "{label}" ({tag}): {why}',
+                    "index": i,
+                    "line": line,
+                    "gate": True,
+                    "tag": tag,
+                }
+            )
+
+        for p in props:
+            if not prop_ok(p, ctx):
+                flag("Đạo cụ", p, PROP_LABEL.get(p, p), "lời cảnh này không nhắc tới")
+        if not stage_ok(stage, line) and stage != place and not stage_ok(stage, topic):
+            flag("Bối cảnh", stage, stage, "lời cảnh này (và các câu trước) không nói tới nơi này")
+        if costume and not costume_ok(costume, line):
+            flag(
+                "Trang phục",
+                costume,
+                COSTUME_LABEL.get(costume, costume),
+                "câu này không nói tới nhân vật mặc nó",
+            )
+    for i in range(1, len(scenes)):
+        a, b = scenes[i - 1], scenes[i]
+        if _layout(a, specs) == _layout(b, specs) and (a.get("transition") or "cut") == (
+            b.get("transition") or "cut"
+        ):
+            warnings.append(
+                {
+                    "part": "flow",
+                    "part_label": "Nhịp cảnh",
+                    "reason": "Hai cảnh liền nhau cùng kiểu chuyển cảnh và bố cục gần như y hệt: "
+                    "đổi hành động, góc máy hoặc chuyển cảnh",
+                    "index": i,
+                    "line": lines[i],
+                    "gate": False,
+                }
+            )
+    return {"problems": problems, "warnings": warnings}
+
+
+def _layout(s: dict, specs: dict[str, dict]) -> tuple:
+    acting = s.get("acting") or {}
+    spec = specs.get(acting.get("action", ""), {})
+    stage, props, costume = effective(acting, spec) if acting else (None, [], None)
+    return (
+        s.get("template"),
+        s.get("speaker") or "",
+        acting.get("action"),
+        stage,
+        tuple(props),
+        costume,
+        acting.get("camera"),
+    )

@@ -487,6 +487,8 @@ export interface Scene {
   stickers: Sticker[];
   /** Hoạt cảnh: nhân vật diễn theo lời nói; null = đứng nói (mẫu cảnh thường). */
   acting?: Acting | null;
+  /** Lỗi "khớp nội dung" của riêng cảnh này (đạo cụ / bối cảnh lời không gọi tên) */
+  visual_flags?: string[];
   transition?: Transition;
   text_style?: TextStyle | null;
   words?: TimedWord[];
@@ -514,8 +516,10 @@ export type SceneTemplate =
   | "list_tips"
   | "fact_card"
   | "qanda"
-  | "story";
-export type Speaker = "mascot" | "friend";
+  | "story"
+  | "cast";
+/** mascot | friend | (truyện) c<id nhân vật> | narrator */
+export type Speaker = string;
 export type SettingId = "studio" | "living_room" | "kitchen" | "office" | "outdoor" | "classroom" | "shop";
 
 export interface FreeformOptions {
@@ -609,11 +613,14 @@ export interface Storyboard {
     host_id?: number | null;
     host_name?: string;
     host_species?: string;
+    host_rig?: HostRig | null;
     /** Phong cách nói một đằng, cảnh dùng một nẻo (rỗng = khớp) */
     style_mismatch?: string;
     status: VideoStatus;
     script_text: string | null;
-    split_source: "claude" | "rules" | null;
+    split_source: "claude" | "rules" | "story" | null;
+    /** Truyện: ai nói được trong cảnh + giọng cố định của từng người. */
+    story_cast?: { key: string; name: string; voice: string }[];
     render_url: string | null;
     download_url: string | null;
     render_error: string | null;
@@ -630,6 +637,7 @@ export interface Storyboard {
   summary: StoryboardSummary;
   voices: string[];
   settings: { id: SettingId; label: string }[];
+  hosts?: { id: number; name: string; species: Species; species_label: string }[];
   /** Mẫu cảnh dùng được cho video này (video tự do không có Sản phẩm / Kêu gọi). */
   templates: SceneTemplate[];
 }
@@ -645,6 +653,8 @@ export interface Acting {
   action: string;
   setting?: string;
   props?: string[];
+  /** Trang phục theo lời cảnh (vd. "crown" khi lời nói tới nhà vua) */
+  costume?: string;
   emotion?: string;
   camera?: string;
   caption_position?: "top" | "bottom";
@@ -676,6 +686,19 @@ export type Look = "color" | "mono" | "whiteboard" | "paint";
 export type Accessory = "none" | "glasses" | "hat" | "cap" | "scarf" | "bow" | "headphones" | "crown" | "bowtie" | "flower";
 export type Outfit = "none" | "tshirt" | "hoodie" | "apron" | "suit" | "sport" | "raincoat";
 export type Expression = "happy" | "cheeky" | "calm" | "excited";
+
+export interface HostRig {
+  name?: string;
+  color: string;
+  accent: string;
+  species?: Species | null;
+  accessory?: Accessory | null;
+  expression?: Expression | null;
+  outfit?: Outfit | null;
+  outfitColor?: string | null;
+  hair?: Hair | null;
+  show?: boolean;
+}
 
 export interface CharacterInput {
   name: string;
@@ -731,6 +754,7 @@ export interface SeriesInput {
 
 export interface Series extends SeriesInput {
   id: number;
+  kind?: "chain" | "story";
   next_guest_id?: number | null;
   next_episode: number;
   episodes: number;
@@ -937,7 +961,7 @@ export interface AutoInput {
 export type Rewrite = "close" | "balanced" | "creative";
 /** Phiếu sản xuất: mọi lựa chọn của luồng Tạo video, lưu trên máy chủ. */
 export interface Brief {
-  source: "product" | "topic" | "idea" | "reference" | "draft" | null;
+  source: "product" | "topic" | "idea" | "reference" | "draft" | "story" | null;
   mode: "manual" | "auto";
   count: "one" | "batch";
   style: "auto" | "default" | "stickman";
@@ -1413,4 +1437,123 @@ export interface MusicMix {
   url?: string;
   voice?: string;
   error?: string;
+}
+
+
+// ---------- Truyện nhiều tập / tập lẻ ----------
+
+export type StoryMode = "series" | "single";
+export type StoryEmotion = "neutral" | "happy" | "sad" | "surprised" | "excited" | "sleepy";
+export type EpisodeState = "empty" | "written" | "needs_fix" | "approved";
+
+export interface StoryCastInput {
+  character_id: number;
+  role: string;
+  gender: "" | "Nam" | "Nữ";
+  voice: string;
+}
+
+export interface StoryCast extends StoryCastInput {
+  key: string;
+  name: string;
+  voice_info: { gender?: string; region?: string; style?: string };
+}
+
+export interface StoryInput {
+  name: string;
+  mode: StoryMode;
+  premise: string;
+  genre: string;
+  episodes_planned: number;
+  seconds: number;
+  narrator_on: boolean;
+  narrator_voice: string;
+  setting: string;
+  cast: StoryCastInput[];
+}
+
+export interface EpisodeOutline {
+  no?: number;
+  title: string;
+  summary: string;
+  question: string;
+  cliff: string;
+}
+
+export interface StoryOutline {
+  title: string;
+  logline: string;
+  episodes: EpisodeOutline[];
+}
+
+export interface StoryLine {
+  speaker: string;
+  name?: string;
+  text: string;
+  emotion: StoryEmotion;
+  action: string;
+}
+
+export interface StoryEpisode {
+  no: number;
+  outline: EpisodeOutline | null;
+  fmt: "episode" | "final" | "standalone";
+  state: EpisodeState;
+  lines: StoryLine[];
+  caption: string;
+  rules: RulesVerdict | null;
+  rewritten: boolean;
+  accepted: boolean;
+  flags: string[];
+  by: string;
+  can_write: string | null;
+  video_id: number | null;
+  video_status: string | null;
+}
+
+export interface StoryMemory {
+  episode: number;
+  facts: string[];
+  relations: string[];
+  open_threads: string[];
+}
+
+export interface Story {
+  id: number;
+  name: string;
+  setting: string;
+  mode: StoryMode;
+  premise: string;
+  genre: string;
+  episodes_planned: number;
+  seconds: number;
+  narrator: { on: boolean; voice: string };
+  cast: StoryCast[];
+  voice_warnings: string[];
+  voices_locked: boolean;
+  outline: StoryOutline | null;
+  outline_by: string;
+  outline_approved: boolean;
+  memory: StoryMemory[];
+  episodes: StoryEpisode[];
+  emotions: Record<StoryEmotion, string>;
+  narrator_name: string;
+  has_key: boolean | null;
+  note?: string;
+  video_id?: number;
+}
+
+export interface StorySummary {
+  id: number;
+  name: string;
+  mode: StoryMode;
+  episodes_planned: number;
+  approved: number;
+}
+
+export interface StepEstimate {
+  has_key: boolean;
+  calls_max: number;
+  vnd_max: number;
+  step: "outline" | "episode";
 }

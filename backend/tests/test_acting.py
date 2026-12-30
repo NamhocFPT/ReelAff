@@ -72,7 +72,12 @@ def test_ai_choice_kept_and_cleaned():
         "acting": {"action": "work", "setting": "office", "props": ["laptop", "rocket"]}
     }
     out = acting.direct([row], has_product=False)
-    assert out[0]["action"] == "work" and out[0]["setting"] == "office"
+    # Lời không nói tới văn phòng hay máy tính: không vẽ (khớp nội dung)
+    assert out[0]["action"] == "work" and out[0]["setting"] == "studio"
+    assert out[0]["props"] == []
+    named = _row("Một ngày bận rộn ở văn phòng với chiếc máy tính") | {"acting": row["acting"]}
+    out = acting.direct([named], has_product=False)
+    assert out[0]["setting"] == "office" and out[0]["props"] == ["laptop"]
     assert acting.valid_acting({"action": "fly_to_moon"}) is None
     assert acting.valid_acting({"action": "read", "props": ["book", "x"]}) == {
         "action": "read",
@@ -142,7 +147,9 @@ def test_keywords_do_not_misread_folded_words():
         keyword_actions("Nhân vật chính trong chuyện này") == []
     )  # "nhan vat" không phải "ăn vặt"
     assert keyword_actions("An toàn là trên hết") == []  # "an" không phải "ăn"
-    assert keyword_actions("Nghề hầu vua đi vệ sinh") == []  # đi vệ sinh không phải dọn dẹp
+    royal = keyword_actions("Nghề hầu vua đi vệ sinh")  # đi vệ sinh không phải dọn dẹp
+    assert "clean" not in royal and {"rule", "toilet"} <= set(royal)
+    assert keyword_actions("Tôi vừa về tới nhà") == []  # "vừa" không phải "vua"
     assert "eat" in keyword_actions("Hôm nay ăn gì")
     assert "clean" in keyword_actions("Dọn vệ sinh nhà cửa")
 
@@ -169,7 +176,10 @@ def test_story_actions_do_not_repeat_or_default_to_celebrate():
     )
     acts = [a["action"] for a in out if a]
     assert "celebrate" not in acts and "laugh" not in acts
-    assert len(set(acts)) == len(acts)  # 6 cảnh, 6 hành động khác nhau
+    # Hành động lời không đòi thì không lặp; "vua" (nhà vua trên ngai) được lặp vì lời gọi tên
+    free = [a for a in acts if a != "rule"]
+    assert len(set(free)) == len(free)
+    assert acts.count("rule") == 2
     # lời đọc nói tới ăn mừng thì vẫn được ăn mừng (kể cả lặp lại)
     cheer = direct(
         [

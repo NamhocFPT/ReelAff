@@ -551,6 +551,11 @@ def schedule(
         _policy(kit).check(body.scheduled_at, _taken(session, user, exclude=video.id), utcnow())
     except ScheduleError as e:
         raise _bad(str(e), status.HTTP_422_UNPROCESSABLE_CONTENT) from e
+    from reelaff.story import schedule_order_error
+
+    order = schedule_order_error(session, video, body.scheduled_at)
+    if order:
+        raise _bad(order, status.HTTP_422_UNPROCESSABLE_CONTENT)
     video.scheduled_at = aware(body.scheduled_at)
     video.status = VideoStatus.SCHEDULED
     video.publish_error = None

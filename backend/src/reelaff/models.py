@@ -65,6 +65,7 @@ class SceneTemplate(StrEnum):
     FACT_CARD = "fact_card"  # một con số / sự thật thật to
     QANDA = "qanda"  # hỏi – đáp
     STORY = "story"  # kể chuyện trên bối cảnh
+    CAST = "cast"  # truyện: cả dàn nhân vật trên sân khấu, chỉ người nói cử động miệng
 
 
 class MascotPose(StrEnum):
@@ -208,7 +209,9 @@ class Scene(SQLModel, table=True):
     duration: float = 4.0  # thời lượng dự kiến (giây)
     template: SceneTemplate = SceneTemplate.CLASSIC
     pose: MascotPose | None = None  # None = tư thế mặc định của mẫu cảnh
-    speaker: str = "mascot"  # mascot | friend (ai đang nói trong cảnh)
+    speaker: str = "mascot"  # mascot | friend | c<id nhân vật> | narrator (truyện)
+    emotion: str = ""  # cảm xúc của người nói (truyện)
+    voice_used: str = ""  # giọng đã đọc cảnh này (kiểm mỗi câu đúng giọng người nói)
     bullets_json: str = "[]"  # gạch đầu dòng (Điểm nổi bật) / 2 vế (So sánh)
     stickers_json: str = "[]"  # nhãn dán [{text,x,y,size}] thêm trong trình chỉnh sửa
     acting_json: str | None = (
@@ -431,6 +434,8 @@ class Series(SQLModel, table=True):
     pillar: str = ""  # chủ đề kênh mặc định
     stock_mode: str = "auto"  # tự chọn cảnh nền cho các tập: off | auto | pixabay | pexels
     next_episode: int = 1
+    kind: str = "chain"  # chain = chuỗi video thường | story = truyện nhiều tập / tập lẻ
+    story_json: str = ""  # dữ liệu truyện (reelaff.story): dàn nhân vật, dàn ý, trí nhớ, từng tập
     archived: bool = False
     created_at: datetime = Field(default_factory=utcnow)
 

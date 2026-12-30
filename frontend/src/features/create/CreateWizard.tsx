@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, BookOpenCheck, Check, FileClock, Layers, Lightbulb, Lock, Pencil, Repeat2, ShoppingBag, Sparkles, UserRound, Wand2, type LucideIcon, Palette, PenLine } from "lucide-react";
+import { ArrowRight, BookHeart, BookOpenCheck, Check, FileClock, Layers, Lightbulb, Lock, Pencil, Repeat2, ShoppingBag, Sparkles, UserRound, Wand2, type LucideIcon, Palette, PenLine } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -22,6 +22,7 @@ import { useApi } from "@/lib/useApi";
 import type { Brief, ContentLength, NextPart } from "@/lib/types";
 
 import { MusicLibraryButton } from "../music/MusicPicker";
+import { StoryStudio } from "../story/StoryStudio";
 import { VoiceField } from "../voices/VoicePicker";
 import { IdeaManual, IdeaPanel, ideaTitle, useIdeas } from "./IdeaStep";
 import { briefOf, bodyFor, castOf, flowQuery, parseFlow, SOURCE_INFO, WIZARD_STEPS, type Count, type Flow, type Mode, type Source, presetFor } from "./flow";
@@ -34,7 +35,7 @@ const NEXT_PART_INFO: [NextPart, string, string][] = [
   ["no", "Video lẻ", "Trả lời trọn vẹn, kết bằng một câu hỏi cụ thể; không hứa phần sau."],
 ];
 
-const SOURCE_ICON: Record<Source, LucideIcon> = { product: ShoppingBag, topic: Sparkles, idea: Lightbulb, reference: BookOpenCheck, draft: FileClock };
+const SOURCE_ICON: Record<Source, LucideIcon> = { product: ShoppingBag, topic: Sparkles, idea: Lightbulb, reference: BookOpenCheck, story: BookHeart, draft: FileClock };
 
 /** Thanh 8 bước gọn: bước 1–2 ở đây; từ Phân cảnh trở đi tiếp tục ở trang video. */
 function WizardSteps({ current }: { current: 1 | 2 }) {
@@ -123,7 +124,7 @@ function MoreLikeThis({ set }: { set: (p: Partial<Flow>) => void }) {
 }
 
 function SourceStep({ flow, set }: { flow: Flow; set: (p: Partial<Flow>) => void }) {
-  const single = flow.source === "draft";
+  const single = flow.source === "draft" || flow.source === "story";
   const [castOpen, setCastOpen] = useState(false);
   const [find, setFind] = useState<"trends" | "research" | null>(null);
   const lib = useApi(api.characters);
@@ -159,7 +160,7 @@ function SourceStep({ flow, set }: { flow: Flow; set: (p: Partial<Flow>) => void
                 disabled={single}
                 icon={Wand2}
                 title="Tự động 1 bấm"
-                text={single ? "Bản nháp mở lại đúng chỗ đang dừng." : "Máy làm từ ý tưởng (hoặc video mẫu) đến video, dừng ở Chờ duyệt."}
+                text={flow.source === "story" ? "Truyện: người duyệt dàn ý và từng tập, không chạy tự động." : single ? "Bản nháp mở lại đúng chỗ đang dừng." : "Máy làm từ ý tưởng (hoặc video mẫu) đến video, dừng ở Chờ duyệt."}
               />
             </div>
           </div>
@@ -173,10 +174,16 @@ function SourceStep({ flow, set }: { flow: Flow; set: (p: Partial<Flow>) => void
                 disabled={single}
                 icon={Layers}
                 title="Hàng loạt"
-                text={single ? "Bản nháp mở lại từng video." : "Nhiều sản phẩm / chủ đề / video mẫu, tạo lần lượt, duyệt cả lô."}
+                text={flow.source === "story" ? "Truyện làm lần lượt từng tập, tập sau sau khi duyệt tập trước." : single ? "Bản nháp mở lại từng video." : "Nhiều sản phẩm / chủ đề / video mẫu, tạo lần lượt, duyệt cả lô."}
               />
             </div>
           </div>
+          {flow.source === "story" ? (
+            <p className="rounded-2xl bg-surface-2/60 p-4 text-sm text-muted">
+              Truyện chọn dàn nhân vật (2–4 người), giọng cố định của từng người, số tập và độ dài ở bước sau.
+            </p>
+          ) : (
+          <>
           <div>
             <p className="mb-2 text-sm font-semibold">Phong cách</p>
             <div role="radiogroup" aria-label="Phong cách" className="grid gap-3 md:grid-cols-3">
@@ -191,7 +198,10 @@ function SourceStep({ flow, set }: { flow: Flow; set: (p: Partial<Flow>) => void
               <Choice on={flow.style === "default"} onClick={() => set({ style: "default" })} icon={Palette} title="Mặc định" text="Linh vật của kênh, bối cảnh màu, hoạt cảnh theo lời nói." />
               <Choice
                 on={flow.style === "stickman"}
-                onClick={() => set({ style: "stickman" })}
+                onClick={() => {
+                  const chosen = (lib.data?.characters ?? []).find((c) => c.id === flow.host);
+                  set({ style: "stickman", ...(chosen && chosen.species !== "stickman" ? { host: 0 } : {}) });
+                }}
                 disabled={flow.source === "draft"}
                 icon={PenLine}
                 title="Người que kể chuyện"
@@ -263,6 +273,8 @@ function SourceStep({ flow, set }: { flow: Flow; set: (p: Partial<Flow>) => void
               </div>
             </div>
           </div>
+          </>
+          )}
           <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
             {needRef && <p className="text-sm text-amber">Chọn ít nhất một video mẫu ở trên.</p>}
             {needIdea && <p className="text-sm text-amber">Chọn ít nhất một ý tưởng ở trên.</p>}
@@ -298,6 +310,7 @@ function SourceStep({ flow, set }: { flow: Flow; set: (p: Partial<Flow>) => void
 function summaryLines(flow: Flow): [string, string][] {
   const refN = flow.refs.length || (flow.ref ? 1 : 0);
   const ideaN = flow.ideas.length || (flow.idea ? 1 : 0);
+  if (flow.source === "story") return [["Nguồn", SOURCE_INFO.story.title], ["Cách làm", "Duyệt dàn ý và từng tập"]];
   return [
     ["Nguồn", flow.source ? SOURCE_INFO[flow.source].title : "Chưa chọn"],
     ...(flow.source === "reference" ? ([["Video mẫu", refN ? `${refN} mẫu · ${REWRITE_INFO[flow.rewrite].title}` : "Chưa chọn"]] as [string, string][]) : []),
@@ -425,7 +438,8 @@ export function CreateWizard() {
   const current = pending?.key === stateKey ? pending.flow : flow;
   const set = (p: Partial<Flow>) => {
     const next: Flow = { ...current, ...p };
-    if (p.source === "draft") Object.assign(next, { mode: "manual" as Mode, count: "one" as Count });
+    if (p.source === "draft" || p.source === "story") Object.assign(next, { mode: "manual" as Mode, count: "one" as Count });
+    if (p.source && p.source !== "story") next.story = undefined;
     if (p.count === "batch") next.mode = "auto";
     if (p.source && p.source !== "reference") Object.assign(next, { ref: undefined, refs: [] });
     if (p.source && p.source !== "idea") Object.assign(next, { idea: undefined, ideas: [] });
@@ -479,6 +493,7 @@ export function CreateWizard() {
       {body === "product" && <CreateVideoForm productId={current.product} embedded preset={presetFor(current)} cast={cast} />}
       {body === "topic" && <FreeVideoForm embedded preset={presetFor(current)} cast={cast} />}
       {body === "reference" && <ReferenceStep flow={current} />}
+      {body === "story" && <StoryStudio storyId={current.story} onOpen={(id) => set({ story: id })} />}
       {body === "draft" && <DraftList />}
     </>
   );

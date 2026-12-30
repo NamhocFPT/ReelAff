@@ -259,7 +259,7 @@ export function StoryboardView({ videoId, pollMs = POLL_MS }: { videoId: number;
 
       <section id="scenes" className="scroll-mt-[260px] space-y-3" aria-label="Danh sách cảnh">
         {scenes.map((s, i) => (
-          <SceneCard key={s.id} scene={s} index={i} count={scenes.length} hostName={video.host_name} nameHint={data.name_hints?.[String(s.id)] ?? null} productImage={video.product_image} images={video.product_images} locked={locked} requeueLocked={pending || video.status === "rendering"} actions={actions} templates={data.templates} friendName={video.use_friend && !video.affiliate ? video.friend_name : null} />
+          <SceneCard key={s.id} scene={s} index={i} count={scenes.length} hostName={video.host_name} hostSpecies={video.host_species} hostRig={video.host_rig} look={video.look} nameHint={data.name_hints?.[String(s.id)] ?? null} productImage={video.product_image} images={video.product_images} locked={locked} requeueLocked={pending || video.status === "rendering"} actions={actions} templates={data.templates} friendName={video.use_friend && !video.affiliate ? video.friend_name : null} storyCast={video.story_cast} />
         ))}
         <Button onClick={() => void run(() => api.addScene(video.id, scenes[scenes.length - 2]?.id))} disabled={locked || scenes.length >= 8}>
           <Plus size={16} /> Thêm cảnh
@@ -275,6 +275,7 @@ const AI_NAME: Record<string, string> = { gemini: "Gemini", claude: "Claude" };
 /** Nói đúng cái đã dùng: AI nào chia cảnh / chọn hoạt cảnh, hay luật có sẵn. */
 export function splitLabel(source: string | null): string {
   source = source ?? "rules";
+  if (source === "story") return "Truyện: mỗi câu thoại một cảnh, đọc bằng giọng của người nói";
   if (AI_NAME[source]) return `Chia cảnh bằng ${AI_NAME[source]}`;
   const [, ai] = source.split("+");
   if (ai) return `Chia theo câu kịch bản · hoạt cảnh do ${AI_NAME[ai] ?? ai} chọn`;

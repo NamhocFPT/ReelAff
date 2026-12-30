@@ -2,7 +2,7 @@
 
 import type { Brief, ContentLength, NextPart, Rewrite } from "@/lib/types";
 
-export type Source = "product" | "topic" | "idea" | "reference" | "draft";
+export type Source = "product" | "topic" | "idea" | "reference" | "story" | "draft";
 export type Mode = "manual" | "auto";
 export type Count = "one" | "batch";
 export type Style = "auto" | "default" | "stickman";
@@ -31,9 +31,11 @@ export interface Flow {
   voice: string;
   /** Phần sau: Tự động / Có / Không (quy chế kịch bản) */
   nextPart: NextPart;
+  /** Truyện đang mở (nguồn "Truyện") */
+  story?: number;
 }
 
-const SOURCES: Source[] = ["product", "topic", "idea", "reference", "draft"];
+const SOURCES: Source[] = ["product", "topic", "idea", "reference", "story", "draft"];
 const STYLES: Style[] = ["auto", "default", "stickman"];
 const REWRITES: Rewrite[] = ["close", "balanced", "creative"];
 const LENGTHS: ContentLength[] = ["short", "medium", "long"];
@@ -54,7 +56,7 @@ export function parseFlow(get: (k: string) => string | null | undefined, saved?:
   let count: Count = has("count") ? (get("count") === "batch" ? "batch" : "one") : b.count === "batch" && source === b.source ? "batch" : "one";
   // Hàng loạt luôn chạy tự động. Chỉ "Tiếp tục bản nháp" là thật sự một video, từng bước.
   if (count === "batch") mode = "auto";
-  if (source === "draft") {
+  if (source === "draft" || source === "story") {
     mode = "manual";
     count = "one";
   }
@@ -80,6 +82,7 @@ export function parseFlow(get: (k: string) => string | null | undefined, saved?:
     ideas: ideasRaw.slice(0, 20),
     voice: (has("voice") ? get("voice") : b.voice) ?? "",
     nextPart: pick(get("next") ?? b.next_part, NEXT_PARTS, "auto"),
+    story: source === "story" ? num(get("story")) : undefined,
   };
 }
 
@@ -102,6 +105,7 @@ export function flowQuery(f: Partial<Flow>): string {
   if (f.ideas?.length) q.set("ideas", f.ideas.join(","));
   if (f.voice && f.source !== "draft") q.set("voice", f.voice);
   if (f.nextPart && f.nextPart !== "auto" && f.source !== "draft") q.set("next", f.nextPart);
+  if (f.story && f.source === "story") q.set("story", String(f.story));
   const s = q.toString();
   return s ? `/create?${s}` : "/create";
 }
@@ -136,9 +140,10 @@ export const createFromRef = (ref: number, rewrite?: Rewrite) => `/create?source
 export const castOf = (f: Flow) => ({ host_id: f.series ? null : f.host || null, series_id: f.series || null, length: f.length, voice: f.voice, next_part: f.nextPart });
 
 /** Bước 2 hiển thị phần nào (dùng lại các form có sẵn, không lặp code). */
-export type Body = "batch" | "auto" | "product" | "topic" | "idea" | "reference" | "draft";
+export type Body = "batch" | "auto" | "product" | "topic" | "idea" | "reference" | "story" | "draft";
 export function bodyFor(f: Flow): Body {
   if (f.source === "draft") return "draft";
+  if (f.source === "story") return "story";
   if (f.count === "batch") return "batch";
   if (f.source === "reference") return f.mode === "auto" ? "auto" : "reference";
   if (f.mode === "auto") return "auto";
@@ -156,5 +161,9 @@ export const SOURCE_INFO: Record<Source, { title: string; text: string }> = {
   topic: { title: "Chủ đề tự do", text: "Mẹo, kiến thức, giải trí — không bán hàng. Gõ chủ đề, AI viết nội dung chính." },
   idea: { title: "Từ ý tưởng đã lưu", text: "Ý tưởng đã lên ở Xưởng sản xuất: giữ đúng móc mở đầu và kịch bản của ý tưởng. Làm được tự làm, tự động hoặc hàng loạt." },
   reference: { title: "Từ video mẫu", text: "Chọn mẫu đã lưu hoặc dán link / lời thoại; xoay mới cùng câu chuyện hoặc áp cấu trúc cho sản phẩm. Làm được tự động, hàng loạt, với bất kỳ nhân vật nào." },
+  story: {
+    title: "Truyện nhiều tập / tập lẻ",
+    text: "Nhiều nhân vật, mỗi người một giọng cố định. Duyệt dàn ý cả truyện, rồi viết và duyệt từng tập.",
+  },
   draft: { title: "Tiếp tục bản nháp", text: "Mở lại video đang làm dở, chạy tiếp từ bước đang dừng." },
 };
