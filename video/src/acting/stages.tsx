@@ -198,6 +198,115 @@ function Courtroom() {
   );
 }
 
+/** Ruộng lúa: trời, đồi xa, bờ ruộng, các khóm lúa đung đưa (lúa chín vàng ở xa, xanh ở gần). */
+function RiceField({ t }: { t: number }) {
+  return (
+    <>
+      <rect width={1080} height={FLOOR - 300} fill="url(#sky)" />
+      <path d={`M 0 ${FLOOR - 330} Q 220 ${FLOOR - 470} 460 ${FLOOR - 340} T 1080 ${FLOOR - 360} L 1080 ${FLOOR - 260} L 0 ${FLOOR - 260} Z`} fill="#7FB77E" />
+      <R x={0} y={FLOOR - 300} w={1080} h={300} c="#E9C45A" />
+      {Array.from({ length: 7 }).map((_, row) =>
+        Array.from({ length: 12 }).map((__, i) => {
+          const y = FLOOR - 280 + row * 42;
+          const x = i * 96 + (row % 2) * 48 - 20;
+          const sway = Math.sin(t * 1.6 + i * 0.7 + row) * (3 + row);
+          return <path key={`${row}-${i}`} d={`M ${x} ${y} q ${sway} -${16 + row * 3} ${sway * 1.6} -${28 + row * 4} M ${x + 8} ${y} q ${sway} -${14 + row * 3} ${sway * 1.4 + 10} -${24 + row * 4}`} stroke={row < 3 ? "#C99A2E" : "#B88A1E"} strokeWidth={5 + row} fill="none" strokeLinecap="round" />;
+        }),
+      )}
+      <R x={0} y={FLOOR - 10} w={1080} h={640} c="#7CA65A" />
+      <path d={`M 0 ${FLOOR + 30} L 1080 ${FLOOR - 10} L 1080 ${FLOOR + 60} L 0 ${FLOOR + 100} Z`} fill="#A07A4A" />
+      {Array.from({ length: 9 }).map((_, i) => (
+        <path key={i} d={`M ${i * 130 + 20} ${FLOOR + 260 + (i % 2) * 90} q ${6 + Math.sin(t * 2 + i) * 6} -50 ${14} -90 M ${i * 130 + 34} ${FLOOR + 260 + (i % 2) * 90} q 14 -40 30 -76`} stroke="#3F7D3A" strokeWidth={10} fill="none" strokeLinecap="round" />
+      ))}
+    </>
+  );
+}
+
+/** Làng quê: luỹ tre, mái nhà, giếng, sân đất. */
+function Village({ t }: { t: number }) {
+  return (
+    <>
+      <rect width={1080} height={FLOOR} fill="url(#sky)" />
+      {Array.from({ length: 11 }).map((_, i) => {
+        const x = i * 100 + (i % 2) * 30 - 20;
+        const top = FLOOR - 760 + (i % 3) * 60;
+        const sway = Math.sin(t * 0.8 + i) * 14;
+        return (
+          <g key={i}>
+            <path d={`M ${x} ${FLOOR - 260} Q ${x + sway * 0.4} ${(FLOOR - 260 + top) / 2} ${x + sway} ${top}`} stroke="#6B9E4A" strokeWidth={12} fill="none" strokeLinecap="round" />
+            {[0.25, 0.5, 0.75].map((k) => (
+              <ellipse key={k} cx={x + sway * k * k} cy={FLOOR - 260 - (FLOOR - 260 - top) * k} rx={9} ry={3} fill="#4E7A35" />
+            ))}
+            {[-1, 1, -1, 1].map((d, j) => (
+              <ellipse key={j} cx={x + sway + d * 34} cy={top + 30 + j * 36} rx={38} ry={9} fill="#3F7D3A" transform={`rotate(${d * 25} ${x + sway + d * 34} ${top + 30 + j * 36})`} />
+            ))}
+          </g>
+        );
+      })}
+      {[150, 700].map((x, i) => (
+        <g key={x}>
+          <R x={x} y={FLOOR - 330} w={260} h={250} c={i ? "#E8D7B0" : "#EADFC4"} />
+          <path d={`M ${x - 50} ${FLOOR - 320} L ${x + 130} ${FLOOR - 470} L ${x + 310} ${FLOOR - 320} Z`} fill="#B98A4A" />
+          <R x={x + 100} y={FLOOR - 230} w={70} h={150} c="#7A5230" r={6} />
+        </g>
+      ))}
+      <R x={0} y={FLOOR - 80} w={1080} h={700} c="#C9A46A" />
+      <ellipse cx={560} cy={FLOOR - 40} rx={90} ry={26} fill="#8B8B8B" />
+      <R x={470} y={FLOOR - 120} w={180} h={80} c="#9CA3AF" r={10} />
+      <R x={0} y={FLOOR + 160} w={1080} h={20} c="#B38E55" o={0.6} />
+    </>
+  );
+}
+
+/** Bảo tàng: tường, khung tranh, bục trưng bày có lồng kính. */
+function Museum({ accent }: { accent: string }) {
+  return (
+    <>
+      <R x={0} y={0} w={1080} h={FLOOR} c="#EFE7DA" />
+      <R x={0} y={FLOOR - 120} w={1080} h={120} c="#DCCFBA" />
+      {[120, 450, 780].map((x, i) => (
+        <g key={x}>
+          <R x={x} y={240} w={200} h={260} c="#8B6B3E" r={6} />
+          <R x={x + 16} y={256} w={168} h={228} c={["#9CC5A1", "#E8B07A", "#9FB8D9"][i]} />
+          <R x={x + 70} y={520} w={60} h={10} c="#8B6B3E" />
+        </g>
+      ))}
+      <R x={60} y={FLOOR - 300} w={180} h={300} c="#F8F4EC" r={6} />
+      <R x={60} y={FLOOR - 470} w={180} h={170} c="#CFE8F5" o={0.55} r={6} />
+      <ellipse cx={150} cy={FLOOR - 340} rx={36} ry={46} fill="#B5651D" />
+      <R x={0} y={FLOOR} w={1080} h={620} c="#9C8566" />
+      {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+        <R key={i} x={i * 160} y={FLOOR} w={6} h={620} c="#8A7455" />
+      ))}
+      <R x={0} y={90} w={1080} h={18} c={accent} o={0.4} />
+    </>
+  );
+}
+
+/** Lò rèn / xưởng: tường tối, lò lửa bập bùng, dụng cụ treo tường. */
+function Workshop({ t }: { t: number }) {
+  const glow = 0.6 + Math.sin(t * 7) * 0.15;
+  return (
+    <>
+      <R x={0} y={0} w={1080} h={FLOOR} c="#4A3B32" />
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <R key={i} x={0} y={i * 220 + 60} w={1080} h={6} c="#3A2E27" />
+      ))}
+      <R x={700} y={FLOOR - 520} w={300} h={520} c="#6B5A4E" r={10} />
+      <R x={740} y={FLOOR - 300} w={220} h={160} c="#2A1F1A" r={80} />
+      <ellipse cx={850} cy={FLOOR - 200} rx={90} ry={60} fill="#F97316" opacity={glow} />
+      <ellipse cx={850} cy={FLOOR - 200} rx={50} ry={34} fill="#FDE047" opacity={glow} />
+      {[120, 210, 300].map((x, i) => (
+        <g key={x}>
+          <R x={x} y={300} w={14} h={200 + i * 30} c="#A8A29E" />
+          <R x={x - 20} y={290} w={54} h={30} c="#78716C" r={6} />
+        </g>
+      ))}
+      <R x={0} y={FLOOR} w={1080} h={620} c="#2E2520" />
+    </>
+  );
+}
+
 /** Vẽ bối cảnh hoạt cảnh: 7 bối cảnh gốc + 8 bối cảnh mới. */
 export function StageArt({ stage, color, accent, t }: { stage: string; color: string; accent: string; t: number }) {
   switch (stage) {
@@ -221,6 +330,14 @@ export function StageArt({ stage, color, accent, t }: { stage: string; color: st
       return <Palace accent={accent} />;
     case "courtroom":
       return <Courtroom />;
+    case "rice_field":
+      return <RiceField t={t} />;
+    case "village":
+      return <Village t={t} />;
+    case "museum":
+      return <Museum accent={accent} />;
+    case "workshop":
+      return <Workshop t={t} />;
     default:
       return <SettingArt setting={stage} color={color} accent={accent} t={t} />;
   }

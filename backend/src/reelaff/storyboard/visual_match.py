@@ -68,7 +68,8 @@ PROP_WORDS: dict[str, tuple[str, str]] = {
     "coins": (
         r"tien|tiet kiem|dong xu|\d+ ?(?:k|nghin|ngan|trieu|ty)|giam gia|khuyen mai|vi tien|"
         r"tra gia",
-        r"đồng",
+        # "đồng" chỉ là tiền khi đi với số / tiền xu ("ra đồng", "cánh đồng" là ruộng)
+        r"(?:\d|nghìn|ngàn|triệu|tỷ|trăm|chục|mươi|mười) đồng|đồng (?:tiền|xu|bạc)",
     ),
     "clock": (r"dong ho|tre gio|di muon|den muon|bao thuc|gio hen|dung gio", ""),
     "map": (r"ban do|so do|chien dich|mat tran|toa do|tien quan|duong di|lo trinh", ""),
@@ -84,11 +85,21 @@ PROP_WORDS: dict[str, tuple[str, str]] = {
         r"chieu chi|sac lenh|thanh chi|cuon giay|ban an|don kien|giay to|hop dong|van ban|thu tay",
         "",
     ),
+    # Nông nghiệp & lịch sử: nhiều từ bỏ dấu trùng nghĩa khác (lúa ~ lửa / lừa, liềm ~ liếm,
+    # cuốc ~ cuộc, đe ~ đe doạ) nên so trên chữ còn dấu
+    "sickle": (r"luoi hai|cai hai", r"liềm|hái lúa|gặt lúa|cắt lúa"),
+    "rice": (r"bong lua|bo lua|than lua|thoc", r"lúa|gạo|mạ"),
+    "hoe": (r"", r"cái cuốc|cuốc đất|cái cày|cày ruộng|cày bừa|cái bừa|xẻng|cuốc"),
+    "pole": (r"don ganh|quang ganh", r"gánh|thúng|quang gánh"),
+    "anvil": (r"lo ren|tho ren|ren sat|ren dao|ren liem|cai de", r"rèn"),
+    "vase": (r"binh gom|do gom|co vat|hien vat|binh co|gom su", r"gốm"),
+    "buffalo": (r"con trau|trau bo|chan trau|trau cay", r"trâu"),
+    "stone_tool": (r"da sac|riu da|manh da|do da|thoi ky do da|dao da|cong cu bang da", ""),
 }
 
 STAGE_WORDS: dict[str, tuple[str, str]] = {
     "living_room": (r"phong khach|sofa|o nha|trong nha|tivi|ti vi", ""),
-    "kitchen": (r"nha bep|vao bep|nau an|tu lanh", r"bếp"),
+    "kitchen": (r"nha bep|vao bep|nau an|tu lanh|\bninh\b|nuoc dung", r"bếp"),
     "office": (r"van phong|cong ty|cong so|dong nghiep|sep|phong hop|lam viec", ""),
     "outdoor": (
         r"cong vien|ngoai troi|bai co|cay xanh|chay bo|di bo|goc bang|san truong|khu vuon|vuon|"
@@ -103,7 +114,10 @@ STAGE_WORDS: dict[str, tuple[str, str]] = {
     "shop": (r"cua hang|shop|tiem|quay hang|cua tiem", ""),
     "beach": (r"bai bien|di bien|tam bien|phoi nang|bien", ""),
     "bedroom": (r"phong ngu|giuong|di ngu|ngu", ""),
-    "gym": (r"gym|phong tap|tap ta", ""),
+    "gym": (
+        r"gym|phong tap|tap ta|muc ta|nang ta|qua ta|tap luyen|tap the hinh|len co|tang co",
+        "",
+    ),
     "supermarket": (r"sieu thi|mua sam|di cho", r"chợ"),
     "rain": (r"troi mua|con mua|mua to|mua rao", r"mưa"),
     "night": (r"ban dem|nua dem|khuya|dem khuya|toi muon", r"đêm|tối"),
@@ -112,10 +126,21 @@ STAGE_WORDS: dict[str, tuple[str, str]] = {
     "street": (r"duong pho|tren duong|nga tu|via he|xe co|ra duong", r"phố"),
     "palace": (r"cung dien|hoang cung|kinh thanh|ngai vang|cung dinh", _ROYAL_RAW),
     "courtroom": (r"", _COURT_RAW),
+    "rice_field": (
+        r"ruong|canh dong|dong lua|nong dan|nha nong|cay lua|gat lua|mua gat|mua vu",
+        r"lúa|ruộng|cánh đồng|đồng lúa",
+    ),
+    "village": (r"lang que|nong thon|xom lang|luy tre|san dinh|gieng lang|mai ra", r"làng|xóm|quê"),
+    "museum": (r"bao tang|co vat|hien vat|khao co|di chi|trung bay|di vat", ""),
+    "workshop": (r"lo ren|tho ren|ren sat|ren dao|ren liem", r"rèn|xưởng|lò rèn"),
 }
 
 # Đồ vật gắn với nội dung riêng: câu gọi tên là vẽ, dù hành động là gì
 NAMED_PROPS: dict[str, tuple[str, str]] = {
+    "sickle": PROP_WORDS["sickle"],
+    "buffalo": PROP_WORDS["buffalo"],
+    "stone_tool": PROP_WORDS["stone_tool"],
+    "vase": (r"binh gom|co vat|binh co", r"gốm"),
     "throne": (r"ngai vang|ngai vua", r"ngai"),
     "toilet": (_TOILET, ""),
     "can": (_CAN, ""),
@@ -158,6 +183,14 @@ PROP_LABEL = {
     "scales": "cán cân",
     "toilet": "bồn cầu",
     "can": "lon nước",
+    "sickle": "liềm",
+    "rice": "bó lúa",
+    "hoe": "cuốc",
+    "pole": "đòn gánh",
+    "anvil": "đe rèn",
+    "vase": "bình gốm",
+    "buffalo": "con trâu",
+    "stone_tool": "rìu đá",
     "scroll": "cuộn giấy",
 }
 COSTUME_LABEL = {"crown": "vương miện", "glasses": "kính"}

@@ -70,9 +70,13 @@ _KEYWORDS: list[tuple[str, str]] = [
     ("sleep", r"\bngu\b|giac ngu|buon ngu|mat ngu|thuc khuya|di ngu|ngu som"),
     ("late", r"tre gio|di muon|den muon|voi vang|chay voi|tre hen|bao thuc"),
     ("jog", r"chay bo|di bo|the duc|cardio|van dong|chay quanh"),
-    ("lift", r"tap ta|\bgym\b|ta tay|co bap|tap luyen|tap the hinh|hiep"),
+    (
+        "lift",
+        r"tap ta|\bgym\b|ta tay|co bap|tap luyen|tap the hinh|hiep|muc ta|nang ta|qua ta|"
+        r"cuc ta|ta don|soi co|tang co|len co",
+    ),
     ("umbrella", r"troi mua|con mua|mua to|uot sung|cai o\b|cai du|ao mua"),
-    ("cook", r"nau an|nau|\bchien\b|\bluoc\b|cong thuc|vao bep|xao"),
+    ("cook", r"nau an|nau|\bchien\b|\bluoc\b|cong thuc|vao bep|xao|\bninh\b|\bham xuong|nuoc dung"),
     ("eat", r"\b(bua sang|bua trua|bua toi|mon an|do an|an vat|ngon mieng)\b"),
     ("drink", r"\buong\b|nuoc loc|khat|binh nuoc|giu nhiet|ca phe|tra sua|hai lit"),
     ("bath", r"\btam\b|goi dau|xa phong|sua tam|duong da|cham soc da|rua mat"),
@@ -84,7 +88,11 @@ _KEYWORDS: list[tuple[str, str]] = [
     ("work", r"lam viec|van phong|may tinh|laptop|deadline|cong viec|hop hanh"),
     ("read", r"doc sach|cuon sach|doc truyen|\bsach\b"),
     ("phone", r"dien thoai|\bapp\b|ung dung|nhan tin|luot|mang xa hoi|zalo|facebook"),
-    ("save_money", r"tiet kiem|tien|\bgia\b|\bre\b|giam gia|uu dai|khuyen mai|\d+k\b|dong\b"),
+    (
+        "save_money",
+        r"tiet kiem|tien|\bgia\b|\bre\b|giam gia|uu dai|khuyen mai|\d+k\b|"
+        r"(?:\d|nghin|ngan|trieu|ty|tram|chuc|muoi) dong\b|dong (?:tien|xu|bac)\b",
+    ),
     ("shopping", r"mua sam|di cho|sieu thi|gio hang|dat hang|san sale|\bmua\b"),
     ("unbox", r"mo hop|unbox|dap hop|nhan hang|giao hang|hop qua"),
     ("compare", r"so sanh|khac nhau|loai nao|hay la|chon cai nao|hon han"),
@@ -142,6 +150,16 @@ def is_serious(text: str) -> bool:
     return bool(_SERIOUS.search(_fold(text)))
 
 
+_RAW = {
+    k: re.compile(rf"(?<!\w)({p})(?!\w)")
+    for k, p in {
+        "harvest": r"gặt|gặt lúa|thu hoạch|cắt lúa|hái lúa|mùa gặt",
+        "plant": r"cấy|cấy lúa|gieo|gieo mạ|trồng lúa|trồng cây|gieo hạt",
+        "dig": r"cuốc đất|đào đất|xới đất|cày ruộng|cày bừa|đào|cuốc",
+        "carry": r"gánh|gánh hàng|quang gánh|khiêng|vác",
+    }.items()
+}
+
 # Hành động gắn với nội dung riêng (nhà vua, phiên toà, nhà vệ sinh, lon nước, giấy tờ): dùng
 # cùng bộ từ khoá với kiểm "khớp nội dung" để hình và lời luôn đi cùng nhau.
 _CONTENT_ACTIONS: list[tuple[str, object]] = [
@@ -150,6 +168,13 @@ _CONTENT_ACTIONS: list[tuple[str, object]] = [
     ("toilet", lambda t: vm.prop_ok("toilet", t)),
     ("open_can", lambda t: vm.prop_ok("can", t)),
     ("decree", lambda t: vm.prop_ok("scroll", t)),
+    # Nông nghiệp & lịch sử (so trên chữ còn dấu: "gặt", "cấy", "gánh", "rèn"…)
+    ("harvest", lambda t: bool(_RAW["harvest"].search(t.lower()))),
+    ("plant", lambda t: bool(_RAW["plant"].search(t.lower()))),
+    ("dig", lambda t: bool(_RAW["dig"].search(t.lower()))),
+    ("carry", lambda t: bool(_RAW["carry"].search(t.lower()))),
+    ("forge", lambda t: vm.prop_ok("anvil", t)),
+    ("exhibit", lambda t: vm.stage_ok("museum", t)),
 ]
 
 

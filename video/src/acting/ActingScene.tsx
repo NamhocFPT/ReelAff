@@ -59,7 +59,7 @@ const LightStage: React.FC<{ look: Look; t: number }> = ({ look, t }) => {
 
 const EXPRESSION: Record<string, Expression> = { happy: "happy", excited: "excited", neutral: "calm", sad: "calm", sleepy: "calm", surprised: "excited" };
 /** Đạo cụ cầm trên tay: vẽ ở đầu cánh phải, đi theo chuyển động. */
-const HELD = new Set(["dumbbell", "water", "phone", "bag", "umbrella", "broom", "clock", "book"]);
+const HELD = new Set(["dumbbell", "water", "phone", "bag", "umbrella", "broom", "clock", "book", "sickle", "hoe", "stone_tool"]);
 
 function placeProp(id: string, x0: number, s: number, lift: number): { x: number; y: number; scale?: number; rotate?: number; front: boolean } {
   const feet = FLOOR + 20;
@@ -122,6 +122,22 @@ function placeProp(id: string, x0: number, s: number, lift: number): { x: number
       return { x: x0 + s * 0.46, y: feet - s * 0.82, scale: 0.7, front: true };
     case "book":
       return { x: x0, y: feet - s * 0.4, scale: 0.95, front: true };
+    case "sickle":
+      return { x: x0 + s * 0.4, y: feet - s * 0.5 + Math.sin(lift) * 20, scale: 0.9, rotate: Math.sin(lift * 2) * 25, front: true };
+    case "rice":
+      return { x: x0 - 260, y: feet - 20, scale: 1.2, front: false };
+    case "hoe":
+      return { x: x0 + s * 0.42, y: feet - s * 0.2, scale: 1, rotate: -20 + Math.sin(lift * 3) * 20, front: true };
+    case "pole":
+      return { x: x0, y: feet - s * 0.95, scale: 0.9, front: true };
+    case "anvil":
+      return { x: x0 + 280, y: feet - 90, scale: 0.9, front: true };
+    case "vase":
+      return { x: x0 + 300, y: feet - 90, scale: 1, front: false };
+    case "buffalo":
+      return { x: 300, y: feet - 30, scale: 0.9, front: false };
+    case "stone_tool":
+      return { x: x0 + s * 0.38, y: feet - s * 0.55, scale: 0.9, rotate: Math.sin(lift * 2) * 15, front: true };
     default:
       return { x: x0 + 220, y: feet - 40, front: true };
   }
@@ -217,7 +233,15 @@ export const ActingScene: React.FC<{
         </defs>
         <g transform={`translate(${540 + cam.x} ${960}) scale(${cam.scale}) translate(-540 -960)`}>
           {board ? (
-            <LightStage look={look} t={t} />
+            <>
+              <LightStage look={look} t={t} />
+              {/* Bảng trắng / trắng đen: bối cảnh vẽ mờ như nét chì để mỗi cảnh một nơi, không chỉ nền trắng */}
+              {stage !== "studio" ? (
+                <g data-testid={`board-stage-${stage}`} filter="url(#board-ink)" opacity={0.3}>
+                  <StageArt stage={stage} color={rig.color} accent={rig.accent} t={t} />
+                </g>
+              ) : null}
+            </>
           ) : (
             <g filter={look === "paint" ? "url(#paint-paper)" : undefined}>
               <StageArt stage={stage} color={rig.color} accent={rig.accent} t={t} />

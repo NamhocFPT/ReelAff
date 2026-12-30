@@ -122,6 +122,27 @@ export function stickPose(action: string | null | undefined, pose: Pose, t: numb
       return { ...STAND, armR: L(55, -60), armL: L(-55, 60) };
     case "bath":
       return { ...STAND, armR: L(150 + Math.sin(t * 9) * 15, -40), armL: L(-120, 40) };
+    case "harvest": {
+      // cúi người, tay trái gom lúa, tay phải đưa liềm cắt qua lại
+      const cut = Math.sin(t * 4);
+      return { ...STAND, lean: 22, head: 12, armL: L(-40, 60), armR: L(60 + cut * 35, 30), legL: L(-16, 18), legR: L(16, -18), dy: 6 };
+    }
+    case "plant": {
+      const dip = (Math.sin(t * 3) + 1) / 2;
+      return { ...STAND, lean: 30 + dip * 8, head: 16, armL: L(-20, 10), armR: L(20 + dip * 10, -10), legL: L(-18, 20), legR: L(18, -20), dy: 8 };
+    }
+    case "dig": {
+      const up = (Math.sin(t * 3.4) + 1) / 2; // giơ cuốc lên rồi bổ xuống
+      return { ...STAND, lean: 10 + (1 - up) * 14, armL: L(-30 - up * 120, 40), armR: L(40 + up * 120, -40), legL: L(-16, 10), legR: L(16, -10) };
+    }
+    case "carry":
+      return { ...gait(t, 5, 20, 2), armL: L(-160, -30), armR: L(160, 30) };
+    case "forge": {
+      const up = (Math.sin(t * 5) + 1) / 2; // búa lên xuống
+      return { ...STAND, lean: 6, armL: L(-40, 50), armR: L(60 + up * 100, -20 - up * 30), legL: L(-14, 6), legR: L(14, -6) };
+    }
+    case "exhibit":
+      return { ...STAND, head: 6, armR: L(95 + w * 2, 0), armL: L(-20, 70) };
     case "sunbathe":
     case "sleep":
       // nằm: cảnh xoay cả người; tay gối đầu, chân duỗi

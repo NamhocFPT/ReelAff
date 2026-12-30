@@ -263,6 +263,81 @@ const PROP_ART: Record<string, (t: number, accent: string) => React.ReactNode> =
       <rect x={-130} y={100} width={260} height={30} rx={15} fill="#B45309" />
     </>
   ),
+  // --- Nông nghiệp & lịch sử ---
+  sickle: () => (
+    <>
+      <rect x={-12} y={0} width={24} height={110} rx={10} fill="#8B5E3C" />
+      <path d="M 0 4 C -10 -90 70 -150 140 -110 C 90 -120 40 -80 26 4 Z" fill="#CBD5E1" stroke="#64748B" strokeWidth={5} />
+      {[0, 1, 2, 3].map((i) => (
+        <path key={i} d={`M ${30 + i * 24} ${-100 - i * 6} l 6 10`} stroke="#64748B" strokeWidth={4} />
+      ))}
+    </>
+  ),
+  rice: (t) => (
+    <>
+      {[-40, -20, 0, 20, 40].map((x, i) => (
+        <g key={x}>
+          <path d={`M ${x * 0.4} 60 Q ${x * 0.7} -40 ${x + Math.sin(t * 1.5 + i) * 6} -120`} stroke="#B88A1E" strokeWidth={7} fill="none" strokeLinecap="round" />
+          {[0, 1, 2, 3].map((k) => (
+            <ellipse key={k} cx={x + Math.sin(t * 1.5 + i) * 6 + (k % 2 ? 8 : -8)} cy={-110 + k * 16} rx={7} ry={11} fill="#E9C45A" />
+          ))}
+        </g>
+      ))}
+      <rect x={-34} y={20} width={68} height={16} rx={6} fill="#8B5E3C" />
+    </>
+  ),
+  hoe: () => (
+    <>
+      <rect x={-10} y={-200} width={20} height={300} rx={8} fill="#8B5E3C" />
+      <path d="M -10 -200 L -110 -170 L -100 -140 L -10 -165 Z" fill="#94A3B8" stroke="#475569" strokeWidth={5} />
+    </>
+  ),
+  pole: (t) => (
+    <>
+      <rect x={-260} y={-10} width={520} height={18} rx={9} fill="#A16207" />
+      {[-230, 230].map((x) => (
+        <g key={x} transform={`rotate(${Math.sin(t * 5) * 4} ${x} 0)`}>
+          <line x1={x - 40} y1={0} x2={x - 50} y2={130} stroke="#78350F" strokeWidth={4} />
+          <line x1={x + 40} y1={0} x2={x + 50} y2={130} stroke="#78350F" strokeWidth={4} />
+          <path d={`M ${x - 70} 130 L ${x + 70} 130 L ${x + 50} 200 L ${x - 50} 200 Z`} fill="#D6A85C" stroke="#92400E" strokeWidth={5} />
+        </g>
+      ))}
+    </>
+  ),
+  anvil: (t) => (
+    <>
+      <path d="M -150 -60 L 150 -60 Q 190 -60 200 -30 L 90 -20 L 60 30 L -60 30 L -90 -20 L -150 -20 Z" fill="#374151" />
+      <rect x={-80} y={30} width={160} height={70} rx={6} fill="#4B5563" />
+      <rect x={-40} y={-80} width={110} height={22} rx={6} fill="#F97316" opacity={0.7 + Math.sin(t * 8) * 0.2} />
+    </>
+  ),
+  vase: (_t, accent) => (
+    <>
+      <rect x={-90} y={40} width={180} height={40} rx={6} fill="#E5E7EB" />
+      <path d="M -40 -150 Q -60 -120 -30 -100 Q -90 -40 -60 20 Q -40 40 0 40 Q 40 40 60 20 Q 90 -40 30 -100 Q 60 -120 40 -150 Z" fill="#B5651D" />
+      <path d="M -66 -40 Q 0 -20 66 -40" stroke={accent} strokeWidth={10} fill="none" opacity={0.8} />
+      <path d="M -60 -10 Q 0 6 60 -10" stroke="#F5DEB3" strokeWidth={6} fill="none" />
+    </>
+  ),
+  buffalo: (t) => (
+    <g transform={`translate(0 ${Math.sin(t * 2) * 3})`}>
+      <ellipse cx={0} cy={-70} rx={190} ry={95} fill="#4B5563" />
+      {[-130, -60, 70, 140].map((x) => (
+        <rect key={x} x={x - 16} y={-10} width={32} height={90} rx={10} fill="#374151" />
+      ))}
+      <ellipse cx={-210} cy={-110} rx={70} ry={55} fill="#4B5563" />
+      <path d="M -250 -150 Q -330 -170 -320 -110 M -170 -150 Q -100 -190 -110 -120" stroke="#E5E7EB" strokeWidth={14} fill="none" strokeLinecap="round" />
+      <circle cx={-235} cy={-115} r={7} fill="#111827" />
+      <path d={`M 186 -80 q 30 ${20 + Math.sin(t * 4) * 10} 10 60`} stroke="#374151" strokeWidth={10} fill="none" />
+    </g>
+  ),
+  stone_tool: () => (
+    <>
+      <rect x={-8} y={-10} width={16} height={130} rx={6} fill="#8B5E3C" />
+      <path d="M -60 -40 L 40 -90 L 70 -30 L -20 10 Z" fill="#9CA3AF" stroke="#4B5563" strokeWidth={5} />
+      <path d="M -20 -20 L 30 -50" stroke="#6B7280" strokeWidth={4} />
+    </>
+  ),
 };
 
 export const PROP_IDS = Object.keys(PROP_ART);
