@@ -89,6 +89,21 @@ describe("CreateWizard", () => {
     expect(replace).toHaveBeenLastCalledWith("/create?source=reference&mode=auto&count=one&style=stickman&ref=4&rewrite=close&length=medium", { scroll: false });
   });
 
+  it("Truyện nhiều tập: bước 1 không có gì để chọn nên bấm là sang thẳng bước 2", async () => {
+    routeFetch({});
+    render(<CreateWizard />);
+    await userEvent.click(screen.getByRole("radio", { name: /Truyện/ }));
+    expect(replace).toHaveBeenLastCalledWith(expect.stringMatching(/source=story.*step=2/), { scroll: false });
+  });
+
+  it("bước 2: đổi Tự làm / Tự động ngay tại chỗ, không quay lại bước 1", async () => {
+    routeFetch({});
+    search = new URLSearchParams("source=reference&ref=4&step=2");
+    render(<CreateWizard />);
+    await userEvent.click(screen.getByRole("button", { name: /Đổi sang Tự động 1 bấm/ }));
+    expect(replace).toHaveBeenLastCalledWith(expect.stringMatching(/source=reference&mode=auto&count=one.*step=2.*ref=4/), { scroll: false });
+  });
+
   it("bước 2: hiện lựa chọn đã chọn và nút Sửa quay về bước 1", async () => {
     routeFetch({ "GET /api/videos": [] });
     search = new URLSearchParams("source=draft&step=2");

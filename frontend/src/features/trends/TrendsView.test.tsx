@@ -57,6 +57,6 @@ it("xem thịnh hành theo danh mục, phân tích rồi mở Xoay mới cho V�
   expect(url).toContain("category=26");
   await userEvent.click(within(list).getByRole("button", { name: /Phân tích Mẹo gấp áo/ }));
   // vào thẳng luồng Tạo video (giữ phong cách / người dẫn đã chọn trong phiếu)
-  await waitFor(() => expect(within(list).getByRole("link", { name: /Làm video từ mẫu/ })).toHaveAttribute("href", "/create?source=reference&ref=42"));
+  await waitFor(() => expect(within(list).getByRole("link", { name: /Làm video từ mẫu/ })).toHaveAttribute("href", "/create?source=reference&ref=42&step=2"));
   expect(within(list).getByRole("link", { name: /Xem phân tích/ })).toHaveAttribute("href", "/references?ref=42&mode=structure");
 });

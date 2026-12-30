@@ -107,7 +107,7 @@ function MoreLikeThis({ set }: { set: (p: Partial<Flow>) => void }) {
           <li key={s.video_id} className="min-w-0">
             <button
               type="button"
-              onClick={() => set({ source: s.brief.source, product: s.brief.product ?? undefined, style: s.brief.style, host: s.brief.host ?? undefined, series: s.brief.series ?? undefined })}
+              onClick={() => set({ source: s.brief.source, product: s.brief.product ?? undefined, style: s.brief.style, host: s.brief.host ?? undefined, series: s.brief.series ?? undefined, step: 2 })}
               className="flex w-full min-w-0 items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-left text-sm hover:border-primary/40"
             >
               <Repeat2 size={15} className="shrink-0 text-primary" aria-hidden />
@@ -144,7 +144,7 @@ function SourceStep({ flow, set }: { flow: Flow; set: (p: Partial<Flow>) => void
         <div className="space-y-6">
           <div role="radiogroup" aria-label="Nguồn nội dung" className="grid gap-3 md:grid-cols-2">
             {(Object.keys(SOURCE_INFO) as Source[]).map((s) => (
-              <Choice key={s} on={flow.source === s} onClick={() => set({ source: s })} icon={SOURCE_ICON[s]} title={SOURCE_INFO[s].title} text={SOURCE_INFO[s].text} />
+              <Choice key={s} on={flow.source === s} onClick={() => set(s === "story" ? { source: s, step: 2 } : { source: s })} icon={SOURCE_ICON[s]} title={SOURCE_INFO[s].title} text={SOURCE_INFO[s].text} />
             ))}
           </div>
           {flow.source === "reference" && <SamplePanel flow={flow} set={set} onFind={() => setFind("trends")} />}
@@ -343,7 +343,7 @@ function Summary({ flow }: { flow: Flow }) {
   );
 }
 
-function SummaryBar({ flow, onEdit }: { flow: Flow; onEdit: () => void }) {
+function SummaryBar({ flow, onEdit, onMode }: { flow: Flow; onEdit: () => void; onMode?: (m: Mode) => void }) {
   return (
     <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-border bg-surface px-4 py-3 text-sm">
       {summaryLines(flow).map(([k, v]) => (
@@ -352,7 +352,17 @@ function SummaryBar({ flow, onEdit }: { flow: Flow; onEdit: () => void }) {
           <span className="font-semibold">{v}</span>
         </span>
       ))}
-      <button type="button" onClick={onEdit} className="ml-auto inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-border px-4 text-sm font-semibold hover:bg-surface-2">
+      {onMode && (
+        <button
+          type="button"
+          onClick={() => onMode(flow.mode === "auto" ? "manual" : "auto")}
+          className="ml-auto inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-border px-4 text-sm font-semibold hover:bg-surface-2"
+        >
+          {flow.mode === "auto" ? <Pencil size={14} /> : <Wand2 size={14} />}
+          {flow.mode === "auto" ? "Đổi sang Tự làm từng bước" : "Đổi sang Tự động 1 bấm"}
+        </button>
+      )}
+      <button type="button" onClick={onEdit} className={`${onMode ? "" : "ml-auto "}inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-border px-4 text-sm font-semibold hover:bg-surface-2`}>
         <Pencil size={14} /> Sửa lựa chọn
       </button>
     </div>
@@ -467,7 +477,12 @@ export function CreateWizard() {
   return (
     <>
       <WizardSteps current={2} />
-      <SummaryBar flow={current} onEdit={() => set({ step: 1, run: undefined })} />
+      <SummaryBar
+        flow={current}
+        onEdit={() => set({ step: 1, run: undefined })}
+        // đổi cách làm ngay ở bước 2, không phải quay lại bước 1 (chưa chạy gì, chưa tốn gì)
+        onMode={current.count === "one" && !current.run && current.source !== "draft" && current.source !== "story" ? (m) => set({ mode: m }) : undefined}
+      />
       {body === "batch" && (
         <BatchView
           key={`${refList.data ? "r" : "n"}${ideaList.data ? "i" : ""}`}

@@ -134,7 +134,8 @@ export function briefOf(f: Flow): Brief {
 
 /** Link mở luồng Tạo video từ một video mẫu (Xu hướng, Nghiên cứu, Video mẫu…): chỉ điền nguồn,
  *  các lựa chọn khác lấy từ phiếu đã lưu. */
-export const createFromRef = (ref: number, rewrite?: Rewrite) => `/create?source=reference&ref=${ref}${rewrite && rewrite !== "close" ? `&rewrite=${rewrite}` : ""}`;
+/** Mẫu đã chọn sẵn -> vào thẳng bước 2 (cách làm / phong cách / người dẫn lấy từ phiếu; "Sửa" ở thanh tóm tắt để đổi). */
+export const createFromRef = (ref: number, rewrite?: Rewrite) => `/create?source=reference&ref=${ref}${rewrite && rewrite !== "close" ? `&rewrite=${rewrite}` : ""}&step=2`;
 
 /** Lựa chọn người dẫn / chuỗi / độ dài gửi kèm khi tạo video */
 export const castOf = (f: Flow) => ({ host_id: f.series ? null : f.host || null, series_id: f.series || null, length: f.length, voice: f.voice, next_part: f.nextPart });

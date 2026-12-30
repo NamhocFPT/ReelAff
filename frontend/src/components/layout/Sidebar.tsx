@@ -24,7 +24,8 @@ export type HubTab = { href: string; label: string };
 export type Hub = NavItem & { tabs: HubTab[] };
 type Group = { label: string | null; items: Hub[] };
 
-const preset = (source: Source) => flowQuery({ source });
+// Truyện không có gì để chọn ở bước 1 (dàn nhân vật, số tập chọn ở bước sau) -> vào thẳng bước 2
+const preset = (source: Source) => flowQuery(source === "story" ? { source, step: 2 } : { source });
 
 /** Menu chia theo mục đích làm video. Mỗi lối tắt chỉ mở Tạo video với nguồn chọn sẵn;
  *  mọi đường dẫn cũ vẫn mở đúng trang và sáng đúng mục. */

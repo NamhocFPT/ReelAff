@@ -38,7 +38,7 @@ describe("Sidebar", () => {
     const href = (n: string) => screen.getByRole("link", { name: n }).getAttribute("href");
     expect(href("Review sản phẩm")).toBe("/create?source=product");
     expect(href("Video lẻ")).toBe("/create?source=topic");
-    expect(href("Truyện nhiều tập")).toBe("/create?source=story");
+    expect(href("Truyện nhiều tập")).toBe("/create?source=story&step=2");
     expect(href("Làm lại từ video mẫu")).toBe("/create?source=reference");
     expect(href("Từ ý tưởng")).toBe("/create?source=idea");
   });
