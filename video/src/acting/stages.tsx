@@ -365,6 +365,69 @@ function Lab({ t }: { t: number }) {
   );
 }
 
+/** Ngân hàng: quầy giao dịch có kính, bảng tỉ giá chạy số, cột đá. */
+function Bank({ t, accent }: { t: number; accent: string }) {
+  return (
+    <>
+      <R x={0} y={0} w={1080} h={FLOOR} c="#EEF2F6" />
+      {[60, 960].map((x) => (
+        <g key={x}>
+          <R x={x - 30} y={140} w={60} h={FLOOR - 140} c="#D7DEE7" />
+          <R x={x - 44} y={130} w={88} h={24} c="#C3CCD8" r={4} />
+        </g>
+      ))}
+      <R x={180} y={150} w={720} h={170} c="#1E293B" r={14} />
+      {[0, 1, 2].map((i) => (
+        <g key={i}>
+          <R x={210} y={178 + i * 46} w={260} h={28} c="#334155" r={6} />
+          <R x={620} y={178 + i * 46} w={250} h={28} c={i === Math.floor(t) % 3 ? "#22C55E" : "#334155"} r={6} o={0.9} />
+        </g>
+      ))}
+      <R x={140} y={FLOOR - 420} w={800} h={260} c="#DCEBF7" o={0.6} r={10} />
+      {[0, 1, 2, 3].map((i) => (
+        <R key={i} x={140 + i * 200} y={FLOOR - 420} w={8} h={260} c="#94A3B8" />
+      ))}
+      <R x={100} y={FLOOR - 170} w={880} h={170} c="#8B6B4A" r={8} />
+      <R x={100} y={FLOOR - 186} w={880} h={24} c="#A3825E" r={8} />
+      <R x={0} y={FLOOR} w={1080} h={620} c="#CBD5E1" />
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <R key={i} x={i * 180} y={FLOOR} w={180} h={620} c={i % 2 ? "#D5DEE8" : "#C2CDD9"} />
+      ))}
+      <R x={0} y={96} w={1080} h={16} c={accent} o={0.45} />
+    </>
+  );
+}
+
+/** Chợ: mái bạt sọc, sạp rau quả, thúng, đèn treo. */
+function Market({ t }: { t: number }) {
+  return (
+    <>
+      <rect width={1080} height={FLOOR} fill="url(#sky)" />
+      {[0, 1].map((side) => {
+        const x = side ? 600 : 40;
+        return (
+          <g key={side}>
+            {Array.from({ length: 6 }).map((_, i) => (
+              <path key={i} d={`M ${x + i * 72} 300 L ${x + i * 72 + 72} 300 L ${x + i * 72 + 72} 360 Q ${x + i * 72 + 36} ${392 + Math.sin(t * 2 + i) * 4} ${x + i * 72} 360 Z`} fill={i % 2 ? "#FFFFFF" : side ? "#EF4444" : "#2563EB"} />
+            ))}
+            <R x={x + 10} y={360} w={12} h={FLOOR - 520} c="#78350F" />
+            <R x={x + 410} y={360} w={12} h={FLOOR - 520} c="#78350F" />
+            <R x={x} y={FLOOR - 240} w={432} h={90} c="#A16207" r={8} />
+            {Array.from({ length: 7 }).map((__, i) => (
+              <circle key={i} cx={x + 40 + i * 58} cy={FLOOR - 252} r={26} fill={["#F97316", "#22C55E", "#EF4444", "#FACC15", "#84CC16", "#F97316", "#EF4444"][(i + side * 3) % 7]} />
+            ))}
+          </g>
+        );
+      })}
+      <R x={0} y={FLOOR - 150} w={1080} h={150} c="#D6C3A1" />
+      <R x={0} y={FLOOR} w={1080} h={620} c="#B9A27C" />
+      {[180, 900].map((x) => (
+        <ellipse key={x} cx={x} cy={FLOOR + 120} rx={90} ry={30} fill="#8B6B3E" />
+      ))}
+    </>
+  );
+}
+
 /** Vẽ bối cảnh hoạt cảnh: 7 bối cảnh gốc + 8 bối cảnh mới. */
 export function StageArt({ stage, color, accent, t }: { stage: string; color: string; accent: string; t: number }) {
   switch (stage) {
@@ -400,6 +463,10 @@ export function StageArt({ stage, color, accent, t }: { stage: string; color: st
       return <Hospital t={t} />;
     case "lab":
       return <Lab t={t} />;
+    case "bank":
+      return <Bank t={t} accent={accent} />;
+    case "market":
+      return <Market t={t} />;
     default:
       return <SettingArt setting={stage} color={color} accent={accent} t={t} />;
   }

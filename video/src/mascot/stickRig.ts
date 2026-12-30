@@ -158,6 +158,20 @@ export function stickPose(action: string | null | undefined, pose: Pose, t: numb
       const pour = (Math.sin(t * 2) + 1) / 2;
       return { ...STAND, head: 8, armL: L(-50, 70), armR: L(70 + pour * 20, -60 - pour * 30) };
     }
+    case "count_money": {
+      const flick = Math.sin(t * 7);
+      return { ...STAND, head: 10, armL: L(-30, 95), armR: L(35 + flick * 12, -95 + flick * 10) };
+    }
+    case "pay":
+      // đưa tiền / ví ra phía trước
+      return { ...STAND, armR: L(85 + w * 3, -15), armL: L(-25, 40) };
+    case "budget":
+    case "piggy": {
+      const drop = (Math.sin(t * 3) + 1) / 2;
+      return { ...STAND, lean: 8, head: 10, armR: L(60 + drop * 20, -40), armL: L(-30, 50) };
+    }
+    case "invest":
+      return { ...STAND, armR: L(120 + w * 5, -20), armL: L(-30, 60), head: -4 };
     case "sick":
     case "sunbathe":
     case "sleep":

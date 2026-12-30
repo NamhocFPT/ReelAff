@@ -59,7 +59,7 @@ const LightStage: React.FC<{ look: Look; t: number }> = ({ look, t }) => {
 
 const EXPRESSION: Record<string, Expression> = { happy: "happy", excited: "excited", neutral: "calm", sad: "calm", sleepy: "calm", surprised: "excited" };
 /** Đạo cụ cầm trên tay: vẽ ở đầu cánh phải, đi theo chuyển động. */
-const HELD = new Set(["dumbbell", "water", "phone", "bag", "umbrella", "broom", "clock", "book", "sickle", "hoe", "stone_tool", "pill"]);
+const HELD = new Set(["dumbbell", "water", "phone", "bag", "umbrella", "broom", "clock", "book", "sickle", "hoe", "stone_tool", "pill", "cash", "wallet", "calculator"]);
 
 function placeProp(id: string, x0: number, s: number, lift: number): { x: number; y: number; scale?: number; rotate?: number; front: boolean } {
   const feet = FLOOR + 20;
@@ -148,6 +148,18 @@ function placeProp(id: string, x0: number, s: number, lift: number): { x: number
       return { x: x0 + 260, y: feet - 380, scale: 0.9, front: true };
     case "microscope":
       return { x: x0 - 280, y: feet - 420, scale: 0.95, front: false };
+    case "cash":
+      return { x: x0 + s * 0.4, y: feet - s * 0.6, scale: 0.6, front: true };
+    case "wallet":
+      return { x: x0 + s * 0.42, y: feet - s * 0.6, scale: 0.7, front: true };
+    case "calculator":
+      return { x: x0 + s * 0.4, y: feet - s * 0.6, scale: 0.6, front: true };
+    case "jars":
+      return { x: x0 + 20, y: feet - 40, scale: 0.85, front: true };
+    case "chart":
+      return { x: x0 + 300, y: feet - s * 0.95, scale: 0.95, front: false };
+    case "piggy":
+      return { x: x0 + 270, y: feet - 110, scale: 0.85, front: true };
     case "stone_tool":
       return { x: x0 + s * 0.38, y: feet - s * 0.55, scale: 0.9, rotate: Math.sin(lift * 2) * 15, front: true };
     default:

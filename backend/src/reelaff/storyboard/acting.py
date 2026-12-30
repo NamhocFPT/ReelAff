@@ -167,6 +167,13 @@ _RAW = {
         "medicine": r"uống thuốc|viên thuốc|thuốc(?! lá)|vitamin|kháng sinh",
         "sick": r"bị ốm|ốm|sốt|cảm cúm|nằm viện|nhập viện|bị bệnh|đau ốm",
         "stretch": r"vươn vai|giãn cơ|yoga|thể dục|đứng dậy|đi lại|mỏi lưng|đau lưng|mỏi cổ",
+        # Tiền bạc ("lương" ~ "lượng", "hũ" ~ "hư", "đầu tư" ~ "dấu từ" khi bỏ dấu)
+        "count_money": r"đếm tiền|tiền lương|lương|thu nhập|tiền mặt|xấp tiền|cọc tiền",
+        "pay": r"trả tiền|thanh toán|đi chợ|mặc cả|trả giá|mua bán",
+        "budget": r"chia lương|chia tiền|ngân sách|phần trăm cho|để dành|quỹ khẩn cấp|hũ|"
+        r"kế hoạch chi tiêu",
+        "invest": r"đầu tư|cổ phiếu|lãi suất|sinh lời|lãi kép|chứng khoán",
+        "piggy": r"ống heo|heo đất|bỏ ống",
         # "vi khuẩn" thôi chưa đủ (vi khuẩn trong cơ thể); cần việc / đồ của phòng thí nghiệm
         "experiment": r"thí nghiệm|nhà khoa học|kính hiển vi|ống nghiệm|hoá chất|hóa chất",
     }.items()
@@ -365,7 +372,8 @@ def fit_all(scenes: list[dict], actings: list[dict | None], topic: str = "") -> 
     lines = [scene_text(s) for s in scenes]
     video = f"{' '.join(lines)} {topic}"
     carry = not vm.is_list(lines)  # video liệt kê / mẹo: mỗi ý một nền, không kéo nơi chốn
-    home = vm.topic_stage(lines, topic)
+    # Nền chung: nơi cả video nói tới nhiều nhất, không thì nơi mà các hành động cụ thể gợi ra
+    home = vm.topic_stage(lines, topic) or vm.action_home(actings, ACTIONS)
     out: list[dict | None] = []
     for i, a in enumerate(actings):
         if a is None or a.get("action") not in ACTIONS:

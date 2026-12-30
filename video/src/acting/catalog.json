@@ -48,7 +48,12 @@
     { "id": "medicine", "label": "Uống thuốc", "emoji": "💊", "pose": "thinking", "motion": "sip", "stage": "hospital", "props": ["pill", "water"], "particles": "none", "emotion": "neutral" },
     { "id": "sick", "label": "Ốm, nằm viện", "emoji": "🤒", "pose": "idle", "motion": "lie", "stage": "hospital", "props": ["bed", "thermometer"], "particles": "sweat", "emotion": "sad", "serious": true },
     { "id": "stretch", "label": "Vươn vai, giãn cơ", "emoji": "🧘", "pose": "wing_up", "motion": "sway", "stage": "living_room", "props": ["mat"], "particles": "sparkles", "emotion": "happy" },
-    { "id": "experiment", "label": "Làm thí nghiệm", "emoji": "🧪", "pose": "point_down", "motion": "bob", "stage": "lab", "props": ["flask", "microscope"], "particles": "bubbles", "emotion": "excited", "serious": true }
+    { "id": "experiment", "label": "Làm thí nghiệm", "emoji": "🧪", "pose": "point_down", "motion": "bob", "stage": "lab", "props": ["flask", "microscope"], "particles": "bubbles", "emotion": "excited", "serious": true },
+    { "id": "count_money", "label": "Đếm tiền", "emoji": "💵", "pose": "point_down", "motion": "bob", "stage": "bank", "props": ["cash"], "particles": "coins", "emotion": "happy" },
+    { "id": "pay", "label": "Trả tiền, mua bán", "emoji": "🧾", "pose": "point_right", "motion": "breathe", "stage": "market", "props": ["wallet"], "particles": "none", "emotion": "neutral" },
+    { "id": "budget", "label": "Chia tiền vào hũ", "emoji": "🫙", "pose": "point_down", "motion": "sway", "stage": "living_room", "props": ["jars"], "particles": "sparkles", "emotion": "happy" },
+    { "id": "invest", "label": "Xem biểu đồ, đầu tư", "emoji": "📈", "pose": "point_right", "motion": "breathe", "stage": "bank", "props": ["chart"], "particles": "sparkles", "emotion": "excited" },
+    { "id": "piggy", "label": "Bỏ ống heo", "emoji": "🐷", "pose": "point_down", "motion": "bounce", "stage": "living_room", "props": ["piggy"], "particles": "coins", "emotion": "happy" }
   ],
   "stages": [
     { "id": "studio", "label": "Studio" },
@@ -73,9 +78,11 @@
     { "id": "museum", "label": "Bảo tàng" },
     { "id": "workshop", "label": "Lò rèn" },
     { "id": "hospital", "label": "Bệnh viện" },
-    { "id": "lab", "label": "Phòng thí nghiệm" }
+    { "id": "lab", "label": "Phòng thí nghiệm" },
+    { "id": "bank", "label": "Ngân hàng" },
+    { "id": "market", "label": "Chợ" }
   ],
-  "props": ["sun", "lounger", "sunglasses", "bed", "dumbbell", "food", "water", "pot", "book", "phone", "bag", "cart", "gift", "umbrella", "broom", "towel", "desk", "laptop", "coins", "clock", "map", "vehicle", "gate", "flag", "throne", "gavel", "scales", "toilet", "can", "scroll", "sickle", "rice", "hoe", "pole", "anvil", "vase", "buffalo", "stone_tool", "stethoscope", "pill", "thermometer", "mat", "flask", "microscope"],
+  "props": ["sun", "lounger", "sunglasses", "bed", "dumbbell", "food", "water", "pot", "book", "phone", "bag", "cart", "gift", "umbrella", "broom", "towel", "desk", "laptop", "coins", "clock", "map", "vehicle", "gate", "flag", "throne", "gavel", "scales", "toilet", "can", "scroll", "sickle", "rice", "hoe", "pole", "anvil", "vase", "buffalo", "stone_tool", "stethoscope", "pill", "thermometer", "mat", "flask", "microscope", "cash", "wallet", "jars", "chart", "piggy", "calculator"],
   "emotions": ["happy", "neutral", "surprised", "sad", "excited", "sleepy"],
   "cameras": ["static", "zoom_in", "zoom_out", "pan_left", "pan_right"]
 }

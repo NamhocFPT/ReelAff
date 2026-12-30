@@ -389,6 +389,79 @@ const PROP_ART: Record<string, (t: number, accent: string) => React.ReactNode> =
       <rect x={-60} y={-182} width={40} height={30} rx={6} fill="#1E293B" transform="rotate(-20 -40 -167)" />
     </>
   ),
+  // --- Tiền bạc ---
+  cash: (t) => (
+    <>
+      {[0, 1, 2, 3].map((i) => (
+        <g key={i} transform={`translate(${Math.sin(t * 3 + i) * (i === 3 ? 18 : 2)} ${-i * 16}) rotate(${i === 3 ? Math.sin(t * 3) * 10 : 0})`}>
+          <rect x={-110} y={-40} width={220} height={80} rx={8} fill="#86EFAC" stroke="#15803D" strokeWidth={5} />
+          <circle r={24} fill="#BBF7D0" stroke="#15803D" strokeWidth={4} />
+          <text y={9} textAnchor="middle" fontSize={26} fontWeight={700} fill="#15803D">đ</text>
+        </g>
+      ))}
+    </>
+  ),
+  wallet: (_t, accent) => (
+    <>
+      <rect x={-90} y={-60} width={180} height={120} rx={18} fill="#7C4A21" />
+      <rect x={-70} y={-82} width={130} height={40} rx={6} fill="#86EFAC" stroke="#15803D" strokeWidth={4} />
+      <rect x={20} y={-20} width={86} height={50} rx={14} fill={accent} />
+      <circle cx={70} cy={5} r={9} fill="#FFFFFF" />
+    </>
+  ),
+  jars: (t) => (
+    <>
+      {[-150, 0, 150].map((x, i) => {
+        const fill = [0.5, 0.3, 0.2][i];
+        return (
+          <g key={x}>
+            <rect x={x - 55} y={-140} width={110} height={180} rx={22} fill="#E0F2FE" stroke="#64748B" strokeWidth={6} opacity={0.95} />
+            <rect x={x - 49} y={40 - 170 * fill} width={98} height={170 * fill - 6} rx={16} fill={["#FACC15", "#60A5FA", "#F472B6"][i]} opacity={0.85} />
+            <rect x={x - 62} y={-160} width={124} height={26} rx={8} fill="#64748B" />
+            <text x={x} y={-55} textAnchor="middle" fontSize={34} fontWeight={800} fill="#334155">{[50, 30, 20][i]}%</text>
+            <circle cx={x + 20} cy={-10 - ((t * 50 + i * 30) % 60)} r={10} fill="#FDE047" opacity={0.9} />
+          </g>
+        );
+      })}
+    </>
+  ),
+  chart: (t) => {
+    const grow = Math.min(1, (t % 4) / 2);
+    return (
+      <>
+        <rect x={-170} y={-150} width={340} height={260} rx={16} fill="#FFFFFF" stroke="#CBD5E1" strokeWidth={6} />
+        {[0, 1, 2, 3].map((i) => (
+          <rect key={i} x={-130 + i * 70} y={80 - (40 + i * 40) * grow} width={44} height={(40 + i * 40) * grow} rx={6} fill="#60A5FA" />
+        ))}
+        <path d={`M -130 60 L -60 30 L 10 0 L 80 -60`} stroke="#22C55E" strokeWidth={10} fill="none" strokeLinecap="round" />
+        <path d="M 80 -60 l -34 4 M 80 -60 l -6 32" stroke="#22C55E" strokeWidth={10} strokeLinecap="round" />
+      </>
+    );
+  },
+  piggy: (t) => (
+    <g transform={`translate(0 ${Math.abs(Math.sin(t * 4)) * -8})`}>
+      <ellipse cx={0} cy={0} rx={130} ry={95} fill="#F9A8D4" />
+      <circle cx={-110} cy={-10} r={40} fill="#F472B6" />
+      <circle cx={-124} cy={-14} r={8} fill="#831843" />
+      <circle cx={-100} cy={-14} r={8} fill="#831843" />
+      <circle cx={-60} cy={-40} r={10} fill="#1F2937" />
+      <path d="M -40 -90 L -20 -130 L 0 -88 Z" fill="#F472B6" />
+      <rect x={-20} y={-100} width={60} height={12} rx={6} fill="#831843" />
+      {[-70, -20, 40, 90].map((x) => (
+        <rect key={x} x={x - 14} y={70} width={28} height={40} rx={8} fill="#F472B6" />
+      ))}
+      <circle cx={10} cy={-150 + ((t * 120) % 50)} r={20} fill="#FACC15" stroke="#CA8A04" strokeWidth={5} />
+    </g>
+  ),
+  calculator: () => (
+    <>
+      <rect x={-80} y={-110} width={160} height={220} rx={18} fill="#334155" />
+      <rect x={-62} y={-92} width={124} height={50} rx={8} fill="#BEF264" />
+      {Array.from({ length: 9 }).map((_, i) => (
+        <rect key={i} x={-58 + (i % 3) * 42} y={-28 + Math.floor(i / 3) * 42} width={32} height={32} rx={6} fill="#94A3B8" />
+      ))}
+    </>
+  ),
 };
 
 export const PROP_IDS = Object.keys(PROP_ART);

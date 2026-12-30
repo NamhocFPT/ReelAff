@@ -105,6 +105,13 @@ PROP_WORDS: dict[str, tuple[str, str]] = {
     "mat": (r"tham tap|yoga|gian co|vuon vai|bai tap the duc|tap the duc", ""),
     "flask": (r"thi nghiem|hoa chat|ong nghiem|binh cau|dung dich|phan ung hoa hoc", ""),
     "microscope": (r"kinh hien vi|vi khuan|te bao|vi sinh|vi rut|virus", ""),
+    # Tiền bạc
+    "cash": (r"tien mat|xap tien|dem tien|tien luong|to tien|coc tien", r"lương|thu nhập"),
+    "wallet": (r"vi tien|cai vi|chiec vi|vi da", r"trả tiền|thanh toán"),
+    "jars": (r"ngan sach|quy khan cap", r"hũ|chia lương|chia tiền|phần trăm cho|để dành"),
+    "chart": (r"bieu do|do thi|co phieu|chung khoan|tang truong|lai kep|sinh loi|lai suat", ""),
+    "piggy": (r"ong heo|heo dat|bo ong", ""),
+    "calculator": (r"may tinh tien|bam may tinh|tinh toan|tinh tien", ""),
 }
 
 STAGE_WORDS: dict[str, tuple[str, str]] = {
@@ -150,6 +157,12 @@ STAGE_WORDS: dict[str, tuple[str, str]] = {
         r"phong thi nghiem|thi nghiem|nha khoa hoc|kinh hien vi|hoa chat|ong nghiem",
         "",
     ),
+    "bank": (
+        r"ngan hang|so tiet kiem|gui tiet kiem|\batm\b|the tin dung|vay tien|lai suat|"
+        r"gui tien",
+        "",
+    ),
+    "market": (r"hang rong|sap hang|ba ban hang", r"chợ|sạp|mặc cả|trả giá"),
     "workshop": (r"lo ren|tho ren|ren sat|ren dao|ren liem", r"rèn|xưởng|lò rèn"),
 }
 
@@ -215,6 +228,12 @@ PROP_LABEL = {
     "mat": "thảm tập",
     "flask": "bình thí nghiệm",
     "microscope": "kính hiển vi",
+    "cash": "xấp tiền",
+    "wallet": "ví tiền",
+    "jars": "hũ chia tiền",
+    "chart": "biểu đồ",
+    "piggy": "ống heo",
+    "calculator": "máy tính tiền",
     "scroll": "cuộn giấy",
 }
 COSTUME_LABEL = {"crown": "vương miện", "glasses": "kính"}
@@ -348,15 +367,37 @@ def carried_place(lines: list[str], i: int, carry: bool = True) -> str | None:
 
 
 def stage_allowed(
-    stage: str, line: str, topic: str = "", place: str | None = None, video: str = ""
+    stage: str,
+    line: str,
+    topic: str = "",
+    place: str | None = None,
+    video: str = "",
+    home: str | None = None,
 ) -> bool:
-    """Bối cảnh được vẽ khi: câu này (hoặc nơi đang ở) nói tới, chủ đề nói tới, hoặc là nền nhẹ
-    hợp nội dung cả video (AI / hành động chọn lớp học cho bài về thi cử...)."""
+    """Bối cảnh được vẽ khi: câu này (hoặc nơi đang ở) nói tới, chủ đề nói tới, là nền nhẹ hợp
+    nội dung cả video (AI / hành động chọn lớp học cho bài về thi cử...), hoặc là nền chung của
+    video (xem action_home)."""
     if stage == NEUTRAL_STAGE or stage_ok(stage, line) or stage_ok(stage, topic):
         return True
-    if place and stage == place:
+    if (place and stage == place) or (home and stage == home and stage not in LOUD_STAGES):
         return True
     return stage not in LOUD_STAGES and bool(video) and stage_ok(stage, video)
+
+
+def action_home(actings: list[dict | None], specs: dict[str, dict]) -> str | None:
+    """Nền nhẹ mà chính các hành động cụ thể của video gợi ra (đếm tiền, chia lương -> ngân hàng;
+    gặt, cấy -> ruộng lúa): cần ít nhất 2 cảnh, chỉ hành động có đạo cụ (không tính nghĩ / kể),
+    không lấy nền "ồn" (cung điện, toà án, đêm...) — những nền đó vẫn phải được lời gọi tên."""
+    count: dict[str, int] = {}
+    for a in actings:
+        spec = specs.get((a or {}).get("action", ""), {})
+        stage = spec.get("stage")
+        if spec.get("props") and stage and stage != NEUTRAL_STAGE and stage not in LOUD_STAGES:
+            count[stage] = count.get(stage, 0) + 1
+    if not count:
+        return None
+    best = max(count, key=lambda k: count[k])
+    return best if count[best] >= 2 else None
 
 
 def topic_stage(lines: list[str], topic: str = "") -> str | None:
@@ -414,6 +455,7 @@ def check(scenes: list[dict], topic: str = "", specs: dict[str, dict] | None = N
     lines = [str(s.get("narration") or "") for s in scenes]
     video = f"{' '.join(lines)} {topic}"
     carry = not is_list(lines)
+    home = topic_stage(lines, topic) or action_home([s.get("acting") for s in scenes], specs)
     problems: list[dict] = []
     warnings: list[dict] = []
     for i, s in enumerate(scenes):
@@ -441,7 +483,7 @@ def check(scenes: list[dict], topic: str = "", specs: dict[str, dict] | None = N
         for p in props:
             if not prop_ok(p, ctx):
                 flag("Đạo cụ", p, PROP_LABEL.get(p, p), "lời cảnh này không nhắc tới")
-        if not stage_allowed(stage, line, topic, place, video):
+        if not stage_allowed(stage, line, topic, place, video, home):
             flag("Bối cảnh", stage, stage, "lời cảnh này (và các câu trước) không nói tới nơi này")
         if costume and not costume_ok(costume, line):
             flag(

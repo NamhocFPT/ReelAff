@@ -152,3 +152,52 @@ def test_then_is_not_exam():
     # "vì sao" (nghĩ) đứng trước trong câu nhưng "sốt" cụ thể hơn
     out = acting.direct(rows(["Vì sao trẻ hay sốt về đêm?", "Ai cũng từng như vậy."]), False)
     assert out[0]["action"] == "sick"
+
+
+def test_money_catalog_and_keywords():
+    for a in ["count_money", "pay", "budget", "invest", "piggy"]:
+        assert a in acting.ACTIONS
+    cases = {
+        "Nhận lương xong mình đếm tiền ngay": "count_money",
+        "Ra chợ mặc cả từng nghìn": "pay",
+        "Chia lương vào ba cái hũ": "budget",
+        "Đầu tư cổ phiếu cần kiên nhẫn": "invest",
+        "Hồi nhỏ ai cũng có ống heo": "piggy",
+    }
+    for line, action in cases.items():
+        assert action in acting.keyword_actions(line), line
+    # bỏ dấu dễ nhầm: "lượng", "hư", "dấu từ"
+    for line, action in {
+        "Chất lượng ngủ quan trọng": "count_money",
+        "Đồ chơi bị hư rồi": "budget",
+        "Đánh dấu từng bước": "invest",
+    }.items():
+        assert action not in acting.keyword_actions(line), line
+
+
+def test_money_scenes_share_a_place():
+    lines = [
+        "Lương về là tiêu hết thì làm sao?",
+        "Hãy chia lương vào ba cái hũ ngay khi nhận.",
+        "Năm mươi phần trăm cho chi tiêu thiết yếu.",
+        "Ba mươi phần trăm cho điều bạn thích.",
+        "Hai mươi phần trăm để dành và đầu tư.",
+        "Bạn đã thử cách này chưa?",
+    ]
+    out = acting.direct(rows(lines), has_product=False, topic="Chia lương")
+    settings = {o["setting"] for o in out}
+    assert "studio" not in settings, out
+    assert "jars" in out[1]["props"]
+    report = vm.check(
+        [{"narration": line, "acting": a} for line, a in zip(lines, out, strict=True)],
+        topic="Chia lương",
+        specs=acting.ACTIONS,
+    )
+    assert not report["problems"], report["problems"]
+
+
+def test_action_home_needs_two_concrete_scenes():
+    specs = acting.ACTIONS
+    assert vm.action_home([{"action": "budget"}], specs) is None
+    assert vm.action_home([{"action": "think"}, {"action": "think"}], specs) is None
+    assert vm.action_home([{"action": "harvest"}, {"action": "harvest"}], specs) == "rice_field"
