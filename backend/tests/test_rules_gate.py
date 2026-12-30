@@ -168,9 +168,7 @@ def test_fallback_templates_and_ctas_pass_the_rules():
         for v in range(3):
             cases.append(rules_main(p, Prod(), length=length, mode="auto", variant=v).narration)
             cases.append(rules_main(p, None, "Mẹo ngủ trưa", length=length, variant=v).narration)
-    cases.append(
-        rules_retell(p, "Nghề hầu vua đi vệ sinh", ["Năm 1536"], ["Henry Norris"]).narration
-    )
+    retell = rules_retell(p, "Nghề hầu vua đi vệ sinh", ["Năm 1536"], ["Henry Norris"]).narration
     for d in fallback_scripts(
         IdeaDraft(pillar="Soi giá", hook="Đáng tiền không?", angle="", why=""), Prod(), p
     ):
@@ -183,8 +181,10 @@ def test_fallback_templates_and_ctas_pass_the_rules():
     ):
         cases.append([x for x in d.lines if "[" not in x])
     bad = []
-    for lines in cases:
-        v = check(lines, topic="Bình giữ nhiệt / mẹo ngủ trưa", names=names, greetings=greet)
+    # mỗi kịch bản kiểm với đúng chủ đề của nó (có kiểm "đúng chủ đề")
+    topics = [(x, "Bình giữ nhiệt / mẹo ngủ trưa") for x in cases]
+    for lines, topic in [*topics, (retell, "Nghề hầu vua đi vệ sinh")]:
+        v = check(lines, topic=topic, names=names, greetings=greet)
         if not v.ok:
             bad.append((lines, v.summary()))
     assert bad == []

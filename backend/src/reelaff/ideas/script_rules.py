@@ -41,8 +41,9 @@ PART_LABEL = {
     "ending": "Kết",
     "banned": "Câu bị cấm",
     "facts": "Sự thật",
+    "topic": "Đúng chủ đề",
 }
-GATE_PARTS = ("hook", "payoff", "ending", "banned", "facts")
+GATE_PARTS = ("hook", "payoff", "ending", "banned", "facts", "topic")
 SPEECH_RATE = 4.5  # âm tiết / giây (giọng VieNeu, ước lượng khi chưa có audio)
 HOOK_MAX_S = 4.0  # "khoảng 3 giây" + chút dư (ước tính theo số âm tiết)
 LINE_MAX_S = 10.0
@@ -536,8 +537,72 @@ def check(
                         "Kết chưa đủ mở: thêm một câu hỏi cụ thể hoặc chi tiết gợi tò mò về chủ đề",
                         end_i,
                     )
+    # --- đúng chủ đề: từ chính của kịch bản phải gặp từ chính của chủ đề / nguồn ---
+    drift = topic_drift(lines, topic, source, names)
+    if drift:
+        fail("topic", drift[1], drift[0])
     v.ok = not any(p.gate and p.part in GATE_PARTS for p in v.problems)
     return v
+
+
+# Lạc chủ đề: so âm tiết GIỮ DẤU. Bỏ dấu thì "hại" = "hai", "dân" = "dần", "cười" = "cuối",
+# "thi" = "thì": trùng giả làm kịch bản lạc đề vẫn qua, còn chủ đề "ôn thi" thì mất chữ "thi".
+DRIFT_RATIO = 0.1  # dưới 10% từ chính của kịch bản có trong chủ đề / nguồn
+DRIFT_MIN_HITS = 4  # và ít hơn 4 từ chung
+DRIFT_SOURCE_WORDS = 15  # nguồn đủ dài để so (lời video mẫu, mô tả sản phẩm)
+_DRIFT_STOP = set(
+    (
+        "và là của có không được một những các cho với này đó thì mà như để từ trong ra vào lên "
+        "xuống rồi cũng đã đang sẽ rất lại nữa nhưng nên vì khi nào gì ai bạn mình tôi chúng ta "
+        "họ nó ông bà anh chị em người cái chiếc con việc điều thế sao vậy đây kia nhé nha nè ạ "
+        "à ơi hết cả mọi năm ngày lúc sau trước hơn nhất thật biết xem làm đi nói chuyện bằng "
+        "thứ hai ba bốn năm cuối cùng đầu tiên mỗi nhiều ít quá lắm hay hoặc nếu thì là theo dõi "
+        "thêm nhỏ lớn mới cũ khác giờ còn chỉ đều luôn vẫn đó ấy kìa thôi nhỉ chứ "
+        "thú vị đặc biệt bất ngờ nghe kể câu chút lạ cực siêu tốt xấu bao cách"
+    ).split()
+)
+
+
+def _syllables(text: str) -> list[str]:
+    t = unicodedata.normalize("NFC", (text or "").lower())
+    return [w for w in words(t) if len(w) > 1 and not w.isdigit() and w not in _DRIFT_STOP]
+
+
+def topic_drift(
+    lines: list[str], topic: str = "", source: str = "", names: tuple[str, ...] = ()
+) -> tuple[int, str] | None:
+    """Kịch bản có lạc khỏi chủ đề / nguồn không. Trả (cảnh đầu tiên lạc, lý do) hoặc None.
+    Chỉ bắt khi gần như không có từ chung — viết lại góc khác, đổi ví dụ vẫn qua."""
+    from collections import Counter
+
+    skip = {w for n in names for w in _syllables(n)}
+    body = [x for x in lines if not is_tail(x)] or lines
+    script = [w for w in _syllables(" ".join(body)) if w not in skip]
+    mine = set(script)
+    topic_w = set(_syllables(topic)) - skip
+    src_w = set(_syllables(source)) - skip
+    ref = topic_w | src_w
+    if len(mine) < 6 or len(ref) < 2:
+        return None
+    hits = mine & ref
+    ratio = len(hits) / len(mine)
+    if len(src_w) >= DRIFT_SOURCE_WORDS:
+        drifted = ratio < DRIFT_RATIO and len(hits) < DRIFT_MIN_HITS
+        what = "nguồn"
+    else:  # chỉ có chủ đề: lạc khi không câu nào nhắc tới chủ đề
+        drifted = len(topic_w) >= 2 and not (hits & topic_w) and ratio < DRIFT_RATIO
+        what = "chủ đề"
+    if not drifted:
+        return None
+    top = [w for w, _ in Counter(w for w in script if w not in ref).most_common(4)]
+    want = [
+        w for w, _ in Counter(w for w in _syllables(f"{topic} {source}") if w in ref).most_common(4)
+    ]
+    first = next((i for i, x in enumerate(lines) if not (set(_syllables(x)) & ref)), 0)
+    return first, (
+        f"Lạc chủ đề: kịch bản nói về “{', '.join(top)}” nhưng {what} nói về "
+        f"“{', '.join(want)}” ({len(hits)}/{len(mine)} từ chung)"
+    )
 
 
 def rewrite_prompt(lines: list[str], verdict: Verdict) -> str:

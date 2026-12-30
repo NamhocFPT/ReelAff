@@ -887,7 +887,7 @@ export type AutoStatus = "queued" | "running" | "waiting" | "done" | "failed" | 
 
 /** Quy chế kịch bản: một lỗi (chặn) hoặc lưu ý (không chặn) ở một cảnh. */
 export interface RuleProblem {
-  part: "hook" | "payoff" | "middle" | "ending" | "banned" | "facts";
+  part: "hook" | "payoff" | "middle" | "ending" | "banned" | "facts" | "topic" | "visual" | "flow";
   part_label: string;
   reason: string;
   index: number | null;

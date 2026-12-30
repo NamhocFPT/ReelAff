@@ -60,3 +60,16 @@ it("Kiểm tra quy chế cho bản nháp: chỉ đọc, hiện kết quả", asy
   expect(screen.getByText(/Lưu ý thêm \(1, không chặn\)/)).toBeInTheDocument();
   expect(fetch.mock.calls.every(([, i]) => !i?.method || i.method === "GET")).toBe(true);
 });
+
+it("Kiểm tra quy chế: kịch bản lạc chủ đề hiện Đúng chủ đề kèm lý do", async () => {
+  const drift: RulesVerdict = {
+    ...FAIL,
+    problems: [{ part: "topic", part_label: "Đúng chủ đề", reason: "Lạc chủ đề: kịch bản nói về “cơ, tạ” nhưng nguồn nói về “lúa, gặt” (0/30 từ chung)", index: 1, line: "Thiếu protein", gate: true }],
+    warnings: [],
+  };
+  vi.stubGlobal("fetch", routeFetch({ "GET /api/videos/7/script-check": { ...drift, summary: "x" } }));
+  ui(<ScriptCheckButton videoId={7} />);
+  await userEvent.click(screen.getByRole("button", { name: /Kiểm tra quy chế/ }));
+  expect(await screen.findByText(/Đúng chủ đề/)).toBeInTheDocument();
+  expect(screen.getByText(/Lạc chủ đề: kịch bản nói về/)).toBeInTheDocument();
+});

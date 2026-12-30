@@ -517,13 +517,15 @@ def run_ai_stages(session: Session, run: AutoRun, c) -> None:
         from reelaff.ideas.script_rules import recent_hook_types
 
         content.narration = lines
+        ref_src = ref.transcript if ref is not None and product is None else ""
         content = enforce(
             content,
             llm,
             persona,
             product,
             run.topic,
-            st.get("ref_notes", ""),
+            # video mẫu (không sản phẩm): kiểm "đúng chủ đề" so với chính lời của mẫu
+            f"{st.get('ref_notes', '')}\n{ref_src}",
             next_part=run.next_part,  # type: ignore[arg-type]
             recent_hook_types=recent_hook_types(session, run.user_id),
         )
@@ -870,6 +872,16 @@ def accept_script(session: Session, run: AutoRun) -> AutoRun:
     return start_run(session, run)
 
 
+def _ref_text(session: Session, run: AutoRun) -> str:
+    """Lời của video mẫu mà lần chạy dùng (để kiểm "đúng chủ đề"); không có mẫu thì rỗng."""
+    if not run.reference_id:
+        return ""
+    from reelaff.models import Reference
+
+    ref = session.get(Reference, run.reference_id)
+    return ref.transcript if ref is not None and ref.user_id == run.user_id else ""
+
+
 def edit_script(session: Session, run: AutoRun, lines: list[str]) -> AutoRun:
     """Bạn sửa lời ở trạng thái Cần sửa: kiểm lại bằng code (không gọi AI); đạt thì chạy tiếp."""
     from reelaff.api.brand import get_kit
@@ -893,7 +905,7 @@ def edit_script(session: Session, run: AutoRun, lines: list[str]) -> AutoRun:
         fmt="episode" if nxt else "standalone",
         next_outline=nxt,
         topic=run.topic or (product.name if product else ""),
-        source=product_facts(product) if product else "",
+        source=product_facts(product) if product else _ref_text(session, run),
         names=(persona.mascot_name,),
         greetings=(persona.opening,) if persona.opening else (),
         serious=is_serious(f"{run.topic} {' '.join(lines)}"),
