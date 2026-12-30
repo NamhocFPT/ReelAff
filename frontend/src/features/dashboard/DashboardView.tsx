@@ -6,6 +6,7 @@ import { ConnectionBanner } from "@/features/connections/ConnectionStatus";
 import { QuickStart } from "@/features/home/QuickStart";
 import { OnboardingChecklist } from "@/features/onboarding/OnboardingChecklist";
 import { OutputChart, SalesLineChart, StatusPie, WeeklyBarChart } from "@/components/charts/LazyCharts";
+import { Mascot } from "@/components/mascot/Mascot";
 import { Calendar } from "@/components/ui/Calendar";
 import { Card } from "@/components/ui/Card";
 import { CountUp } from "@/components/ui/CountUp";
@@ -85,13 +86,23 @@ export function DashboardView({ data, now = new Date() }: { data: DashboardData;
       {/* Thẻ chào + biểu đồ sản lượng video (kiểu analytics) */}
       <section className="grid grid-cols-1 gap-6 rounded-[24px] border border-border bg-surface p-6 shadow-[var(--shadow-card)] xl:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
         <div className="flex flex-col">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <h2 className="text-xl font-semibold tracking-tight md:text-2xl">Xin chào, {data.greeting_name}</h2>
-            <span className="hidden text-xs text-muted md:inline xl:hidden 2xl:inline">
-              Bấm <kbd className="rounded bg-surface-2 px-1.5">?</kbd> để xem phím tắt
-            </span>
+          <div className="flex items-center gap-4">
+            <Mascot
+              directions="/mascots/me-directions.webp"
+              reactions="/mascots/me-reactions.webp"
+              size={84}
+              label="mascot cá nhân"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <h2 className="text-xl font-semibold tracking-tight md:text-2xl">Xin chào, {data.greeting_name}</h2>
+                <span className="hidden text-xs text-muted md:inline xl:hidden 2xl:inline">
+                  Bấm <kbd className="rounded bg-surface-2 px-1.5">?</kbd> để xem phím tắt
+                </span>
+              </div>
+              <p className="mt-1 text-sm text-muted">{summary}</p>
+            </div>
           </div>
-          <p className="mt-1 text-sm text-muted">{summary}</p>
           <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3 xl:grid-cols-1">
             <MiniStat icon={ClipboardCheck} tile="bg-amber/15 text-amber" value={data.pending_review} label="Chờ duyệt" href="/queue#review" />
             <MiniStat icon={CalendarClock} tile="bg-primary/15 text-primary" value={scheduled} label="Đã lên lịch đăng" href="/queue" />
