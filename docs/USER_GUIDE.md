@@ -226,3 +226,17 @@ Trong **Tạo video**, bước 1 chọn nguồn **Truyện nhiều tập / tập
   
   Lời không gọi tên thì không vẽ đạo cụ, không đổi bối cảnh. Chủ đề cả video cũng được tính.
 - **Kiểm "khớp nội dung" (miễn phí):** đạo cụ, bối cảnh hay trang phục mà lời không nhắc bị ghi **Cần sửa** ngay ở cảnh đó, kèm tên thẻ và lý do. Nút **Kiểm tra quy chế** cũng báo. Hai cảnh liền nhau giống hệt (cùng chuyển cảnh, cùng bố cục) được nhắc, không chặn.
+
+## 10. Menu theo mục đích (2026-12-30)
+
+| Nhóm | Mục | Mở ra |
+|------|-----|-------|
+| Bán hàng | Review sản phẩm · Sản phẩm | Tạo video (nguồn Sản phẩm) · danh sách sản phẩm |
+| Kể chuyện | Video lẻ · Truyện nhiều tập · Làm lại từ video mẫu | Tạo video, nguồn Chủ đề tự do / Truyện / Video mẫu |
+| Sáng tạo nhanh | Từ ý tưởng · Bắt trend | Tạo video (nguồn Ý tưởng) · Xu hướng + Nghiên cứu |
+| Quản lý | Xưởng sản xuất · Báo cáo | Bảng sản xuất, Ý tưởng, Kho video, Hàng đợi đăng, Lái tự động · hoa hồng |
+| Thư viện | Nhân vật · Giọng đọc · Nhạc nền · Video mẫu · Cảnh & phong cách · Kho tài nguyên | các thư viện dùng chung |
+
+- Các lối tắt chỉ mở **cùng một quy trình Tạo video** với nguồn chọn sẵn; mục đang dùng sáng lên.
+- Đường dẫn cũ vẫn mở đúng trang (vd. /videos/free → Video lẻ, /ideas → Xưởng sản xuất).
+- **Giọng đọc** (/voices) và **Nhạc nền** (/music) mở đúng bộ chọn giọng và thư viện nhạc dùng trong Tạo video / Phân cảnh.
