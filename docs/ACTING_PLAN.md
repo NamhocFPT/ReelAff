@@ -111,3 +111,49 @@ Mình không xem được link YouTube Shorts bạn gửi (không tải video v�
 4. Mức "mạnh tay": nhiều hiệu ứng / rung / zoom kiểu hài, hay nhẹ nhàng kiểu kể chuyện?
 
 Ảnh chỉ dùng để tham khảo cách diễn. Mình không sao chép hình, nhân vật hay phong cách nhận diện của video đó.
+
+---
+
+## 5. Theo 3 ảnh mẫu bạn gửi
+
+Mình không mở được ảnh trực tiếp trên máy. Phần này dựa trên mô tả 3 ảnh:
+- người que vừa khóc vừa ăn cơm trên ghế dài, trong xưởng màu xám;
+- người que bước xuống xe buýt vàng, đường phố đêm mưa;
+- bóng đen đi vào cửa nhà máy, chữ "12 giờ. Một ngày. Một kiếp người."
+
+Ảnh chỉ để tham khảo cách diễn và bố cục. Mình không sao chép hình vẽ của video đó.
+
+### 5a. Vẽ bằng code (miễn phí, làm trong các pha trên)
+| Thứ cần có | Pha |
+|---|---|
+| Mặt khóc có nước mắt chảy, miệng méo | A |
+| Vạch rung quanh người (đang nức nở), giọt mồ hôi | A, G |
+| Hơi nóng bốc lên từ hộp cơm | G |
+| Hộp cơm + đôi đũa (đạo cụ cầm tay), động tác gắp ăn | E (đạo cụ), C (chuỗi tư thế vừa ăn vừa khóc) |
+| Ghế dài | đạo cụ mới trong `video/src/acting/props.tsx` |
+| Bóng đen (người que tô kín màu tối, ngược sáng) | kiểu vẽ mới trong `video/src/mascot/Stickman.tsx` |
+| Chữ lớn giữa màn hình kiểu "câu kết" (hiện từng cụm) | trùng ý 1 của bộ skill 2D (chữ nảy theo giọng đọc) |
+| Rung dọc nhẹ cả khung (cảm giác nặng nề / nức nở) | F (máy quay) |
+| Mưa: các vệt chéo rơi | G (hiệu ứng), `video/src/acting/particles.tsx` |
+
+### 5b. Cần ảnh nền do AI vẽ (Gemini, tốn tiền)
+Các nền chi tiết khó vẽ đẹp bằng code:
+- phòng xưởng có đinh tán, biển hiệu;
+- phố đêm có xe buýt và mặt đường ướt phản chiếu đèn;
+- cửa nhà máy ban đêm.
+
+App đã có "Tạo ảnh AI" (Gemini), giá khoảng **1.750đ/ảnh** (`docs/USER_GUIDE.md:143`).
+
+| Cách dùng | Số ảnh | Ước tính / video |
+|---|---|---|
+| 3 nền chính, dùng lại cho nhiều cảnh | 3 | ~5.250đ |
+| Mỗi cảnh một nền riêng (8 cảnh) | 8 | ~14.000đ |
+
+Nền đã vẽ được lưu vào Kho tài nguyên và dùng lại cho các tập sau của cùng chuỗi, nên tập sau gần như không tốn thêm.
+
+**Luật cho ảnh nền AI**:
+- không có người thật, không thương hiệu / logo, không ảnh sản phẩm;
+- xe buýt kiểu chung chung, không hãng xe nào;
+- không bắt chước nét vẽ của video mẫu;
+- chỉ tạo khi bạn bấm (hoặc khi Lái tự động được bật với trần chi phí, xem AUTOMATION_PLAN.md);
+- không tạo khi đang phát triển / test (dùng nền vẽ bằng code thay thế).
