@@ -1,7 +1,8 @@
 "use client";
 
 import { VoiceField } from "@/features/voices/VoicePicker";
-import { Crown, Loader2, Plus, Sparkles } from "lucide-react";
+import { BookHeart, Crown, Layers, Loader2, Plus, Sparkles } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { Button, Card } from "@/components/ui/Card";
@@ -16,6 +17,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import Link from "next/link";
 import { useApi } from "@/lib/useApi";
 import { StockModeSelect } from "@/features/auto/StockModeSelect";
+import { NewStoryForm, StoryStudio } from "@/features/story/StoryStudio";
 import { Character } from "@video/mascot/Character";
 import type { Pose } from "@video/mascot/pose";
 
@@ -368,9 +370,29 @@ function SeriesEpisodes({ id }: { id: number }) {
   );
 }
 
+const MODE_LABEL = { story: "Kể chuyện liền mạch", topic: "Theo chủ đề" } as const;
+
+function ModeChoice({ icon: Icon, title, text, onClick }: { icon: typeof Layers; title: string; text: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="flex min-h-24 items-start gap-3 rounded-2xl border border-border bg-surface p-4 text-left hover:border-primary hover:bg-primary/5">
+      <Icon size={20} aria-hidden className="mt-0.5 shrink-0 text-primary" />
+      <span>
+        <span className="block font-semibold">{title}</span>
+        <span className="block text-sm text-muted">{text}</span>
+      </span>
+    </button>
+  );
+}
+
 function SeriesPanel({ lib }: { lib: CharacterLibrary }) {
   const toast = useToast();
+  const router = useRouter();
+  const params = useSearchParams();
+  const openStory = Number(params.get("story")) || null;
   const { data, error, reload } = useApi(api.series);
+  // Chuỗi mới: chọn kiểu trước (link cũ "Truyện nhiều tập" mở thẳng bước chọn này)
+  const [creating, setCreating] = useState<null | "choose" | "story">(params.get("series") === "new" ? "choose" : null);
+  const goStory = (id: number | null) => router.replace(id ? `/characters?story=${id}` : "/characters", { scroll: false });
   const host = lib.characters.find((c) => c.is_host) ?? lib.characters[0];
   const [form, setForm] = useState<SeriesInput | null>(null);
   const [editing, setEditing] = useState<Series | null>(null);
@@ -416,15 +438,47 @@ function SeriesPanel({ lib }: { lib: CharacterLibrary }) {
   return (
     <Card
       title="Chuỗi video (series)"
-      subtitle="Cố định nhân vật, giọng từng nhân vật, phong cách hình, bối cảnh, câu mở/kết. Tập mới tự thừa hưởng và được đánh số."
+      subtitle="Cố định nhân vật, giọng từng nhân vật, phong cách hình. Tập mới tự thừa hưởng và được đánh số. Video một tập không cần chuỗi: chọn nhân vật ngay ở Tạo video."
       action={
-        !form && host ? (
-          <Button variant="primary" onClick={() => (setEditing(null), setForm(SERIES_BLANK(host.id)))}>
+        !form && !creating && host ? (
+          <Button variant="primary" onClick={() => (setEditing(null), setCreating("choose"))}>
             <Plus size={15} aria-hidden /> Chuỗi mới
           </Button>
         ) : undefined
       }
     >
+      {creating === "choose" ? (
+        <div className="mb-4 space-y-3 rounded-2xl bg-surface-2/50 p-4" role="group" aria-label="Kiểu chuỗi">
+          <p className="text-sm font-semibold">Chuỗi này kể kiểu nào?</p>
+          <div className="grid gap-3 md:grid-cols-2">
+            <ModeChoice
+              icon={BookHeart}
+              title={MODE_LABEL.story}
+              text="Một câu chuyện qua nhiều tập: dàn ý cả chuỗi, duyệt từng tập, tập sau nhớ chuyện tập trước, kết treo."
+              onClick={() => setCreating("story")}
+            />
+            <ModeChoice
+              icon={Layers}
+              title={MODE_LABEL.topic}
+              text="Mỗi tập một chủ đề riêng, cùng nhân vật, giọng, phong cách hình, câu mở/kết."
+              onClick={() => host && (setCreating(null), setForm(SERIES_BLANK(host.id)))}
+            />
+          </div>
+          <Button onClick={() => setCreating(null)}>Huỷ</Button>
+        </div>
+      ) : null}
+      {creating === "story" ? (
+        <div className="mb-4 space-y-3 rounded-2xl bg-surface-2/50 p-4">
+          <NewStoryForm
+            onSaved={async (s) => {
+              setCreating(null);
+              await reload();
+              goStory(s.id);
+            }}
+          />
+          <Button onClick={() => setCreating(null)}>Huỷ</Button>
+        </div>
+      ) : null}
       {error && !data ? (
         <LoadError error={error} onRetry={reload} />
       ) : !data ? (
@@ -553,19 +607,33 @@ function SeriesPanel({ lib }: { lib: CharacterLibrary }) {
                 <li key={s.id} className="py-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="font-semibold">{s.name}</p>
+                    <p className="font-semibold">
+                      {s.name} <span className="ml-1 rounded-full bg-surface-2 px-2 py-0.5 text-xs font-normal text-muted">{MODE_LABEL[s.mode ?? "topic"]}</span>
+                    </p>
+                    {s.mode === "story" ? (
+                      <p className="text-xs text-muted">
+                        {(s.cast_ids ?? []).map(name).join(", ")} · {s.episodes} tập đã dựng · tập tiếp theo: {s.next_episode}
+                      </p>
+                    ) : (
                     <p className="text-xs text-muted">
                       {name(s.host_id)}
                       {s.guest_rotation?.length ? ` + luân phiên ${s.guest_rotation.map(name).join(" → ")} (tập tới: ${name(s.next_guest_id ?? null)})` : s.guest_id ? ` + ${name(s.guest_id)}` : ""} · {lib.settings.find((x) => x.id === s.setting)?.label ?? s.setting} · {s.episodes} tập · tập tiếp theo: {s.next_episode}
                     </p>
+                    )}
                   </div>
                   <div className="flex gap-2">
                     <Button aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)}>
                       {open === s.id ? "Ẩn tập" : "Xem tập"}
                     </Button>
+                    {s.mode === "story" ? (
+                      <Button variant="primary" aria-pressed={openStory === s.id} onClick={() => goStory(openStory === s.id ? null : s.id)}>
+                        {openStory === s.id ? "Đóng chuỗi" : "Mở chuỗi"}
+                      </Button>
+                    ) : (
                     <Button onClick={() => (setEditing(s), setForm({ name: s.name, description: s.description, host_id: s.host_id, guest_id: s.guest_id, guest_rotation: s.guest_rotation ?? [], setting: s.setting, intro: s.intro, outro: s.outro, pillar: s.pillar, stock_mode: s.stock_mode ?? "auto", voices: s.voices ?? {}, look: s.look ?? "", aspect: s.aspect ?? "" }))}>
                       Sửa
                     </Button>
+                    )}
                     <Button
                       onClick={async () => {
                         await api.archiveSeries(s.id);
@@ -581,6 +649,11 @@ function SeriesPanel({ lib }: { lib: CharacterLibrary }) {
               ))}
             </ul>
           )}
+          {openStory ? (
+            <section aria-label="Chuỗi kể chuyện đang mở" className="border-t border-border pt-4">
+              <StoryStudio storyId={openStory} onOpen={(id) => goStory(id)} />
+            </section>
+          ) : null}
         </div>
       )}
       <ConfirmDialog

@@ -75,6 +75,8 @@ class StoryIn(BaseModel):
     narrator_voice: str = ""
     setting: str = "studio"
     cast: list[CastIn] = Field(default_factory=list)
+    # Đổi giọng khi đã có tập dựng rồi: ask = hỏi trước (409), new = chỉ tập mới, all = cả tập cũ
+    reapply: Literal["ask", "new", "all"] = "ask"
 
 
 def owned_story(session: Session, user: User, sid: int) -> Series:
@@ -100,7 +102,49 @@ def _check_body(session: Session, user: User, body: StoryIn) -> None:
         raise _bad("Bối cảnh không có trong danh sách.", 422)
 
 
-def _apply(session: Session, user: User, s: Series, body: StoryIn) -> list[str]:
+def _revoice_plan(session: Session, data: dict, new_voices: dict[str, str]) -> list[tuple]:
+    """Tập đã dựng mà giọng chốt khác giọng mới: [(số tập, video, {người nói: giọng mới})]."""
+    plan = []
+    for k, d in data.get("drafts", {}).items():
+        v = session.get(Video, d.get("video_id") or 0)
+        if v is None or v.deleted_at is not None:
+            continue
+        old = d.get("voices") or {}
+        want = {sp: x for sp, x in new_voices.items() if x and old.get(sp) and old[sp] != x}
+        if want:
+            plan.append((k, v, want))
+    return plan
+
+
+def _voiced_story(session: Session, v: Video, speakers: set[str]) -> list[Scene]:
+    scenes = session.exec(select(Scene).where(Scene.video_id == v.id)).all()
+    return [sc for sc in scenes if sc.audio_path and sc.speaker in speakers]
+
+
+def _revoice(session: Session, data: dict, plan: list[tuple]) -> dict:
+    from reelaff.api.characters import _REVOICE_OK
+    from reelaff.api.storyboard import BUSY, _back_to_draft, _reset_outputs
+
+    changed = skipped = reset = 0
+    for k, v, want in plan:
+        scenes = session.exec(select(Scene).where(Scene.video_id == v.id)).all()
+        if v.status not in _REVOICE_OK or any(sc.status in BUSY for sc in scenes):
+            skipped += 1  # đã đăng / đang dựng: giữ nguyên
+            continue
+        for sc in _voiced_story(session, v, set(want)):
+            approved = sc.approved
+            _reset_outputs(sc)
+            sc.approved = approved
+            session.add(sc)
+            reset += 1
+        data["drafts"][k]["voices"] = {**(data["drafts"][k].get("voices") or {}), **want}
+        _back_to_draft(v)
+        session.add(v)
+        changed += 1
+    return {"changed": changed, "skipped": skipped, "scenes": reset}
+
+
+def _apply(session: Session, user: User, s: Series, body: StoryIn) -> tuple[list[str], dict | None]:
     data = load(s)
     old_voices = speaker_voices(session, user.id, data)
     cast = [
@@ -125,12 +169,29 @@ def _apply(session: Session, user: User, s: Series, body: StoryIn) -> list[str]:
         "narrator": narrator,
         "cast": [{k: m[k] for k in ("character_id", "role", "gender", "voice")} for m in cast],
     }
+    revoiced = None
     if voices_locked(data):
         new_voices = speaker_voices(session, user.id, new_data)
-        if any(k in new_voices and new_voices[k] != v for k, v in old_voices.items()):
-            raise _bad("Đã dựng tập đầu: giọng mỗi nhân vật cố định cho mọi tập.")
         if set(old_voices) - set(new_voices):
             raise _bad("Đã dựng tập đầu: không bỏ nhân vật đã nói trong truyện.")
+        # Đổi giọng: hỏi trước như chuỗi theo chủ đề (tập cũ giữ giọng đã chốt nếu chọn "tập mới")
+        plan = _revoice_plan(session, data, new_voices)
+        if plan and body.reapply == "ask":
+            voiced = sum(len(_voiced_story(session, v, set(w))) for _, v, w in plan)
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                {
+                    "code": "voice_reread",
+                    "message": (
+                        f"Đổi giọng ảnh hưởng {len(plan)} tập đã dựng, {voiced} cảnh đã có tiếng. "
+                        "Chọn chỉ áp dụng cho tập mới, hoặc cả tập cũ (các cảnh đó phải đọc lại)."
+                    ),
+                    "episodes": len(plan),
+                    "scenes": voiced,
+                },
+            )
+        if plan and body.reapply == "all":
+            revoiced = _revoice(session, new_data, plan)
     if planned(new_data) != planned(data) or new_data["mode"] != data["mode"]:
         if data.get("outline"):
             new_data["outline"] = clean_outline(data["outline"], planned(new_data))
@@ -141,7 +202,7 @@ def _apply(session: Session, user: User, s: Series, body: StoryIn) -> list[str]:
     s.host_id = body.cast[0].character_id
     s.guest_id = body.cast[1].character_id if len(body.cast) > 1 else None
     save(session, s, new_data)
-    return warns
+    return warns, revoiced
 
 
 def story_out(session: Session, user: User, s: Series, llm=None) -> dict:
@@ -269,9 +330,12 @@ def update_story(
 ) -> dict:
     s = owned_story(session, user, sid)
     _check_body(session, user, body)
-    _apply(session, user, s, body)
+    _, revoiced = _apply(session, user, s, body)
     session.commit()
-    return story_out(session, user, s, ai_client(session, c, user))
+    out = story_out(session, user, s, ai_client(session, c, user))
+    if revoiced is not None:
+        out["revoiced"] = revoiced
+    return out
 
 
 @router.get("/{sid}/estimate")
@@ -572,18 +636,6 @@ def build_episode_video(
         for i, ln in enumerate(d["lines"])
         if ln["speaker"] not in keys
     ]
-    first = next(
-        (
-            x
-            for k, x in sorted(data["drafts"].items(), key=lambda kv: int(kv[0]))
-            if x.get("voices")
-        ),
-        None,
-    )
-    if first:
-        for k, v in first["voices"].items():
-            if k in voices and voices[k] != v:
-                flags.append(f"Giọng của {k} đã đổi so với tập trước ({v} → {voices[k]}).")
     if flags:
         d["flags"] = flags
         save(session, s, data)

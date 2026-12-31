@@ -445,6 +445,10 @@ def update_series(
     s = owned_series(session, user, sid)
     if s is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy chuỗi")
+    if s.kind == "story":
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Chuỗi kể chuyện liền mạch: sửa ở trang của chuỗi đó."
+        )
     _check_cast(session, user, body)
     old = series_voices(s)
     for k, v in _series_fields(body).items():

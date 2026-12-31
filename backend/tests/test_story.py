@@ -350,7 +350,7 @@ def test_episode_video_each_line_uses_its_speaker_voice(auth_client, gemini_box,
     assert props["scenes"][0]["speaker"] in voices
 
 
-def test_voices_locked_after_first_video(auth_client, gemini_box):
+def test_voice_change_after_first_video_asks_first(auth_client, gemini_box):
     sid, st = _ep1_video(auth_client, gemini_box)
     cast = [
         {"character_id": m["character_id"], "gender": m["gender"], "voice": m["voice"]}
@@ -368,7 +368,32 @@ def test_voices_locked_after_first_video(auth_client, gemini_box):
         "cast": cast,
     }
     res = auth_client.put(f"/api/stories/{sid}", json=body)
-    assert res.status_code == 409 and "cố định" in res.json()["detail"]
+    assert res.status_code == 409 and res.json()["detail"]["code"] == "voice_reread"
+    key = st["cast"][0]["key"]
+    old = st["cast"][0]["voice"]
+    # chỉ tập mới: tập 1 giữ giọng đã chốt, chuỗi lưu giọng mới cho các tập sau
+    res = auth_client.put(f"/api/stories/{sid}", json={**body, "reapply": "new"})
+    assert res.status_code == 200
+    assert res.json()["cast"][0]["voice"] == cast[0]["voice"]
+    with Session(auth_client.app.state.engine) as s:
+        from reelaff.storyboard.pipeline import story_cast
+
+        _, voices = story_cast(s, s.get(Video, st["video_id"]))
+        assert voices[key] == old
+    detail = auth_client.get(f"/api/series/{sid}").json()
+    assert detail["mode"] == "story"
+    assert {m["id"]: m["voice"] for m in detail["cast"]}[cast[0]["character_id"]] == cast[0][
+        "voice"
+    ]
+    # cả tập cũ: tập 1 chuyển sang giọng mới
+    cast[0]["voice"] = next(
+        v for v in ("Quang Sơn", "Adam bựa", "Hải Đăng") if v not in (old, cast[0]["voice"])
+    )
+    res = auth_client.put(f"/api/stories/{sid}", json={**body, "cast": cast, "reapply": "all"})
+    assert res.status_code == 200 and res.json()["revoiced"]["changed"] == 1
+    with Session(auth_client.app.state.engine) as s:
+        _, voices = story_cast(s, s.get(Video, st["video_id"]))
+        assert voices[key] == cast[0]["voice"]
 
 
 def test_scene_speaker_must_be_in_cast(auth_client, gemini_box):

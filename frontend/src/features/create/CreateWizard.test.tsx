@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -89,11 +89,17 @@ describe("CreateWizard", () => {
     expect(replace).toHaveBeenLastCalledWith("/create?source=reference&mode=auto&count=one&style=stickman&ref=4&rewrite=close&length=medium", { scroll: false });
   });
 
-  it("Truyện nhiều tập: bước 1 không có gì để chọn nên bấm là sang thẳng bước 2", async () => {
+  it("Truyện nhiều tập đã gộp vào Chuỗi video: link cũ chuyển sang Nhân vật & chuỗi", async () => {
     routeFetch({});
+    search = new URLSearchParams("source=story&step=2&story=7");
     render(<CreateWizard />);
-    await userEvent.click(screen.getByRole("radio", { name: /Truyện/ }));
-    expect(replace).toHaveBeenLastCalledWith(expect.stringMatching(/source=story.*step=2/), { scroll: false });
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/characters?story=7"));
+    expect(screen.queryByRole("radio", { name: /Truyện/ })).not.toBeInTheDocument();
+    replace.mockClear();
+    search = new URLSearchParams("source=story&step=2");
+    render(<CreateWizard />);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/characters?series=new"));
+    search = new URLSearchParams();
   });
 
   it("bước 2: đổi Tự làm / Tự động ngay tại chỗ, không quay lại bước 1", async () => {

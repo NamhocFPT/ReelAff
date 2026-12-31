@@ -791,6 +791,9 @@ export interface SeriesDetail extends Series {
 export interface Series extends SeriesInput {
   id: number;
   kind?: "chain" | "story";
+  /** Hai kiểu của một Chuỗi: story = kể chuyện liền mạch, topic = theo chủ đề. */
+  mode?: "story" | "topic";
+  cast_ids?: number[];
   revoiced?: { changed: number; skipped: number; scenes: number };
   next_guest_id?: number | null;
   next_episode: number;
@@ -1510,6 +1513,8 @@ export interface StoryInput {
   narrator_voice: string;
   setting: string;
   cast: StoryCastInput[];
+  /** Đổi giọng khi đã dựng tập: ask = hỏi trước, new = chỉ tập mới, all = cả tập cũ. */
+  reapply?: "ask" | "new" | "all";
 }
 
 export interface EpisodeOutline {
@@ -1560,6 +1565,7 @@ export interface StoryMemory {
 
 export interface Story {
   id: number;
+  revoiced?: { changed: number; skipped: number; scenes: number };
   name: string;
   setting: string;
   mode: StoryMode;

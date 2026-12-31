@@ -23,6 +23,7 @@ def init_db(engine) -> None:
     add_missing_columns(engine)
     relax_not_null(engine)
     backfill_owners(engine)
+    merge_story_voices(engine)
     reprice_ledger(engine)
 
 
@@ -156,6 +157,35 @@ def backfill_owners(engine) -> None:
                 f"WHERE product.id = {t}.product_id) "
                 "WHERE user_id IS NULL AND product_id IS NOT NULL"
             )
+
+
+def merge_story_voices(engine) -> int:
+    """Truyện cũ (Series.kind = story) gộp vào Chuỗi: giọng từng nhân vật chép sang
+    Series.voices_json (chỗ chuỗi theo chủ đề dùng). Chỉ điền khi còn trống, chạy lại không đổi gì.
+    Trả về số chuỗi đã điền."""
+    import json
+
+    from reelaff.story import cast_voice_map
+
+    done = 0
+    with engine.begin() as conn:
+        rows = conn.exec_driver_sql(
+            "SELECT id, story_json FROM series "
+            "WHERE kind = 'story' AND (voices_json IS NULL OR voices_json IN ('', '{}'))"
+        ).fetchall()
+        for sid, raw in rows:
+            try:
+                data = json.loads(raw or "{}")
+            except (TypeError, ValueError):
+                continue
+            voices = cast_voice_map(data if isinstance(data, dict) else {})
+            if voices:
+                conn.exec_driver_sql(
+                    "UPDATE series SET voices_json = ? WHERE id = ?",
+                    (json.dumps(voices, ensure_ascii=False), sid),
+                )
+                done += 1
+    return done
 
 
 def session_iter(engine) -> Iterator[Session]:

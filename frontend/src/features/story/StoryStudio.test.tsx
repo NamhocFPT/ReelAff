@@ -101,7 +101,7 @@ it("Truyện mới: cần 2–4 nhân vật trước khi tạo", async () => {
   });
   ui(<StoryStudio onOpen={vi.fn()} />);
   await userEvent.type(screen.getByPlaceholderText("Ví dụ: Chiếc chìa khoá đồng"), "Truyện thử");
-  const create = screen.getByRole("button", { name: /Tạo truyện/ });
+  const create = screen.getByRole("button", { name: /Tạo chuỗi/ });
   await userEvent.click(await screen.findByRole("button", { name: "Bin" }));
   expect(create).toBeDisabled();
   await userEvent.click(screen.getByRole("button", { name: "Na" }));

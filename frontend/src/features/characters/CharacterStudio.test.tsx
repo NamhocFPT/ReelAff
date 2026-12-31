@@ -8,7 +8,14 @@ import { routeFetch } from "@/test/fixtures";
 
 import { BLANK, CharacterStudio, characterErrors } from "./CharacterStudio";
 
-afterEach(() => vi.unstubAllGlobals());
+const nav = vi.hoisted(() => ({ query: "", replace: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: nav.replace, push: vi.fn() }), useSearchParams: () => new URLSearchParams(nav.query) }));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  nav.query = "";
+  nav.replace.mockClear();
+});
 
 const vet = { id: 1, name: "Vẹt", species: "parrot" as const, species_label: "Vẹt", color: "#FAD85D", accent: "#2BB673", accessory: "none" as const, expression: "happy" as const, personality: "", catchphrase: "", voice: "", outfit: "none" as const, outfit_color: "#3A86FF", is_host: true, archived: false };
 const LIB: CharacterLibrary = {
@@ -162,4 +169,34 @@ it("chuỗi: đặt giọng từng nhân vật + phong cách, đổi giọng th�
   await userEvent.click(screen.getByRole("button", { name: "Chỉ tập mới" }));
   await waitFor(() => expect(bodies()).toHaveLength(2));
   expect(bodies()[1]).toMatchObject({ reapply: "new" });
+});
+
+it("Chuỗi mới: chọn kể chuyện liền mạch hoặc theo chủ đề; chuỗi liền mạch mở ngay tại đây", async () => {
+  const topic = { id: 7, name: "Mẹo bếp", description: "", host_id: 1, guest_id: null, guest_rotation: [], setting: "studio", intro: "", outro: "", pillar: "", stock_mode: "auto" as const, voices: {}, look: "" as const, aspect: "" as const, next_episode: 1, episodes: 0, archived: false, kind: "chain" as const, mode: "topic" as const, cast_ids: [1] };
+  const story = { ...topic, id: 9, name: "Chiếc chìa khoá", kind: "story" as const, mode: "story" as const, cast_ids: [1, 2], episodes: 1, next_episode: 2 };
+  routeFetch({
+    "GET /api/characters": LIB,
+    "GET /api/series": [topic, story],
+    "GET /api/voices": ["Ngọc Huyền"],
+    "GET /api/stories/9": { __status: 404, body: { detail: "x" } },
+  });
+  nav.query = "series=new"; // link cũ "Truyện nhiều tập"
+  render(
+    <ToastProvider>
+      <CharacterStudio />
+    </ToastProvider>,
+  );
+  const kinds = await screen.findByRole("group", { name: "Kiểu chuỗi" });
+  expect(kinds).toHaveTextContent("Kể chuyện liền mạch");
+  expect(kinds).toHaveTextContent("Theo chủ đề");
+  // hai kiểu trong cùng một danh sách
+  expect(screen.getByText("Mẹo bếp").parentElement).toHaveTextContent("Theo chủ đề");
+  expect(screen.getByText("Chiếc chìa khoá").parentElement).toHaveTextContent("Kể chuyện liền mạch");
+  await userEvent.click(screen.getByRole("button", { name: /Kể chuyện liền mạch/ }));
+  expect(await screen.findByPlaceholderText("Ví dụ: Chiếc chìa khoá đồng")).toBeInTheDocument();
+  expect(screen.queryByRole("radio", { name: "Tập lẻ" })).not.toBeInTheDocument();
+  await userEvent.click(screen.getAllByRole("button", { name: "Huỷ" })[0]);
+  // chuỗi liền mạch: Mở chuỗi (không có Sửa kiểu chủ đề)
+  await userEvent.click(screen.getByRole("button", { name: "Mở chuỗi" }));
+  expect(nav.replace).toHaveBeenCalledWith("/characters?story=9", { scroll: false });
 });

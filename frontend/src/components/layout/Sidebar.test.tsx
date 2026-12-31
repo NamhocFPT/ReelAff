@@ -19,10 +19,10 @@ describe("Sidebar", () => {
     expect(groups).toEqual([
       ["Chung", ["Tổng quan"]],
       ["Bán hàng", ["Review sản phẩm", "Sản phẩm"]],
-      ["Kể chuyện", ["Video lẻ", "Truyện nhiều tập", "Làm lại từ video mẫu"]],
+      ["Kể chuyện", ["Video lẻ", "Làm lại từ video mẫu"]],
       ["Sáng tạo nhanh", ["Từ ý tưởng", "Bắt trend"]],
       ["Quản lý", ["Xưởng sản xuất", "Báo cáo"]],
-      ["Thư viện", ["Nhân vật", "Giọng đọc", "Nhạc nền", "Video mẫu", "Cảnh & phong cách", "Kho tài nguyên"]],
+      ["Thư viện", ["Nhân vật & chuỗi", "Giọng đọc", "Nhạc nền", "Video mẫu", "Cảnh & phong cách", "Kho tài nguyên"]],
     ]);
     // /queue nằm trong Xưởng sản xuất
     expect(screen.getByRole("link", { name: "Xưởng sản xuất" })).toHaveAttribute("aria-current", "page");
@@ -38,16 +38,17 @@ describe("Sidebar", () => {
     const href = (n: string) => screen.getByRole("link", { name: n }).getAttribute("href");
     expect(href("Review sản phẩm")).toBe("/create?source=product");
     expect(href("Video lẻ")).toBe("/create?source=topic");
-    expect(href("Truyện nhiều tập")).toBe("/create?source=story&step=2");
+    // Truyện nhiều tập đã gộp vào Chuỗi video (Nhân vật & chuỗi)
+    expect(screen.queryByRole("link", { name: "Truyện nhiều tập" })).not.toBeInTheDocument();
     expect(href("Làm lại từ video mẫu")).toBe("/create?source=reference");
     expect(href("Từ ý tưởng")).toBe("/create?source=idea");
   });
 
   it("đang ở Tạo video: lối tắt đúng nguồn sáng lên, các lối khác không", () => {
-    Object.assign(nav, { path: "/create", query: "source=story&step=2" });
+    Object.assign(nav, { path: "/create", query: "source=topic" });
     render(<Sidebar />);
-    expect(screen.getByRole("link", { name: "Truyện nhiều tập" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Video lẻ" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Video lẻ" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Làm lại từ video mẫu" })).not.toHaveAttribute("aria-current");
     expect(screen.getByRole("link", { name: "Review sản phẩm" })).not.toHaveAttribute("aria-current");
   });
 
@@ -61,7 +62,7 @@ describe("Sidebar", () => {
     expect(hub("/videos/12")).toBe("Xưởng sản xuất");
     expect(hub("/autopilot")).toBe("Xưởng sản xuất");
     expect(hub("/review")).toBe("Xưởng sản xuất");
-    expect(hub("/characters")).toBe("Nhân vật");
+    expect(hub("/characters")).toBe("Nhân vật & chuỗi");
     expect(hub("/voices")).toBe("Giọng đọc");
     expect(hub("/music")).toBe("Nhạc nền");
     expect(hub("/assets")).toBe("Kho tài nguyên");

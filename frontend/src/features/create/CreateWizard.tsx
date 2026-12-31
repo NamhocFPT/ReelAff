@@ -22,7 +22,6 @@ import { useApi } from "@/lib/useApi";
 import type { Brief, ContentLength, NextPart } from "@/lib/types";
 
 import { MusicLibraryButton } from "../music/MusicPicker";
-import { StoryStudio } from "../story/StoryStudio";
 import { VoiceField } from "../voices/VoicePicker";
 import { IdeaManual, IdeaPanel, ideaTitle, useIdeas } from "./IdeaStep";
 import { briefOf, bodyFor, castOf, flowQuery, parseFlow, SOURCE_INFO, WIZARD_STEPS, type Count, type Flow, type Mode, type Source, presetFor } from "./flow";
@@ -123,6 +122,21 @@ function MoreLikeThis({ set }: { set: (p: Partial<Flow>) => void }) {
   );
 }
 
+function StoryRedirect({ story }: { story?: number }) {
+  const router = useRouter();
+  const to = story ? `/characters?story=${story}` : "/characters?series=new";
+  useEffect(() => {
+    router.replace(to);
+  }, [router, to]);
+  return (
+    <Card title="Truyện nhiều tập đã chuyển vào Chuỗi video">
+      <p className="text-sm text-muted">
+        Đang mở <Link href={to} className="font-semibold text-primary underline">Nhân vật &amp; chuỗi</Link>…
+      </p>
+    </Card>
+  );
+}
+
 function SourceStep({ flow, set }: { flow: Flow; set: (p: Partial<Flow>) => void }) {
   const single = flow.source === "draft" || flow.source === "story";
   const [castOpen, setCastOpen] = useState(false);
@@ -143,8 +157,8 @@ function SourceStep({ flow, set }: { flow: Flow; set: (p: Partial<Flow>) => void
       <Card title="1. Nguồn nội dung" subtitle="Chọn video làm từ đâu và muốn tự làm từng bước hay để máy làm hết.">
         <div className="space-y-6">
           <div role="radiogroup" aria-label="Nguồn nội dung" className="grid gap-3 md:grid-cols-2">
-            {(Object.keys(SOURCE_INFO) as Source[]).map((s) => (
-              <Choice key={s} on={flow.source === s} onClick={() => set(s === "story" ? { source: s, step: 2 } : { source: s })} icon={SOURCE_ICON[s]} title={SOURCE_INFO[s].title} text={SOURCE_INFO[s].text} />
+            {(Object.keys(SOURCE_INFO) as Source[]).filter((s) => s !== "story").map((s) => (
+              <Choice key={s} on={flow.source === s} onClick={() => set({ source: s })} icon={SOURCE_ICON[s]} title={SOURCE_INFO[s].title} text={SOURCE_INFO[s].text} />
             ))}
           </div>
           {flow.source === "reference" && <SamplePanel flow={flow} set={set} onFind={() => setFind("trends")} />}
@@ -457,6 +471,8 @@ export function CreateWizard() {
     router.replace(flowQuery(next), { scroll: false });
   };
 
+  // Truyện đã gộp vào Chuỗi video: link cũ /create?source=story(&story=id) chuyển sang đó
+  if (current.source === "story") return <StoryRedirect story={current.story} />;
   if (current.step === 1) {
     return (
       <>
@@ -481,7 +497,7 @@ export function CreateWizard() {
         flow={current}
         onEdit={() => set({ step: 1, run: undefined })}
         // đổi cách làm ngay ở bước 2, không phải quay lại bước 1 (chưa chạy gì, chưa tốn gì)
-        onMode={current.count === "one" && !current.run && current.source !== "draft" && current.source !== "story" ? (m) => set({ mode: m }) : undefined}
+        onMode={current.count === "one" && !current.run && current.source !== "draft" ? (m) => set({ mode: m }) : undefined}
       />
       {body === "batch" && (
         <BatchView
@@ -508,7 +524,6 @@ export function CreateWizard() {
       {body === "product" && <CreateVideoForm productId={current.product} embedded preset={presetFor(current)} cast={cast} />}
       {body === "topic" && <FreeVideoForm embedded preset={presetFor(current)} cast={cast} />}
       {body === "reference" && <ReferenceStep flow={current} />}
-      {body === "story" && <StoryStudio storyId={current.story} onOpen={(id) => set({ story: id })} />}
       {body === "draft" && <DraftList />}
     </>
   );

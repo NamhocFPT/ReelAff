@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, BookHeart, BookOpen, ChevronsLeft, ChevronsRight, CircleHelp, Factory, Film, FolderOpen, LayoutDashboard, Lightbulb, Mic, Music, Package, Palette, Plus, Repeat2, Settings, ShoppingBag, TrendingUp, Users, X, type LucideIcon } from "lucide-react";
+import { BarChart3, BookOpen, ChevronsLeft, ChevronsRight, CircleHelp, Factory, Film, FolderOpen, LayoutDashboard, Lightbulb, Mic, Music, Package, Palette, Plus, Repeat2, Settings, ShoppingBag, TrendingUp, Users, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useSyncExternalStore } from "react";
@@ -24,8 +24,7 @@ export type HubTab = { href: string; label: string };
 export type Hub = NavItem & { tabs: HubTab[] };
 type Group = { label: string | null; items: Hub[] };
 
-// Truyện không có gì để chọn ở bước 1 (dàn nhân vật, số tập chọn ở bước sau) -> vào thẳng bước 2
-const preset = (source: Source) => flowQuery(source === "story" ? { source, step: 2 } : { source });
+const preset = (source: Source) => flowQuery({ source });
 
 /** Menu chia theo mục đích làm video. Mỗi lối tắt chỉ mở Tạo video với nguồn chọn sẵn;
  *  mọi đường dẫn cũ vẫn mở đúng trang và sáng đúng mục. */
@@ -42,7 +41,6 @@ export const NAV_GROUPS: Group[] = [
     label: "Kể chuyện",
     items: [
       { href: preset("topic"), source: "topic", label: "Video lẻ", icon: BookOpen, tabs: [] },
-      { href: preset("story"), source: "story", label: "Truyện nhiều tập", icon: BookHeart, tabs: [] },
       { href: preset("reference"), source: "reference", label: "Làm lại từ video mẫu", icon: Repeat2, tabs: [] },
     ],
   },
@@ -82,7 +80,8 @@ export const NAV_GROUPS: Group[] = [
   {
     label: "Thư viện",
     items: [
-      { href: "/characters", label: "Nhân vật", icon: Users, tabs: [] },
+      // Truyện nhiều tập đã gộp vào Chuỗi video (Nhân vật & chuỗi): link cũ tự chuyển về đây
+      { href: "/characters", label: "Nhân vật & chuỗi", icon: Users, tabs: [] },
       { href: "/voices", label: "Giọng đọc", icon: Mic, tabs: [] },
       { href: "/music", label: "Nhạc nền", icon: Music, tabs: [] },
       { href: "/references", label: "Video mẫu", icon: Film, tabs: [] },

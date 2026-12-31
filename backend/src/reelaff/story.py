@@ -79,7 +79,27 @@ def load(s: Series) -> dict:
 
 def save(session: Session, s: Series, data: dict) -> None:
     s.story_json = json.dumps(data, ensure_ascii=False)
+    s.voices_json = json.dumps(cast_voice_map(data), ensure_ascii=False)
     session.add(s)
+
+
+def cast_voice_map(data: dict) -> dict[str, str]:
+    """Giọng từng nhân vật của truyện theo id nhân vật: cùng chỗ lưu với chuỗi theo chủ đề
+    (Series.voices_json), để mọi nơi đọc giọng của chuỗi một cách."""
+    out: dict[str, str] = {}
+    for m in data.get("cast", []):
+        cid, voice = int(m.get("character_id") or 0), m.get("voice") or ""
+        if cid and voice:
+            out[str(cid)] = voice
+    return out
+
+
+def pinned_voices(data: dict, video_id: int | None) -> dict[str, str]:
+    """Giọng đã chốt cho tập (lúc dựng, hoặc khi người dùng chọn đổi cả tập cũ)."""
+    for d in data.get("drafts", {}).values():
+        if video_id and d.get("video_id") == video_id:
+            return dict(d.get("voices") or {})
+    return {}
 
 
 def planned(data: dict) -> int:

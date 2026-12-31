@@ -263,6 +263,9 @@ def series_out(session: Session, s: Series) -> dict:
         "stock_mode": s.stock_mode,
         "next_episode": s.next_episode,
         "kind": s.kind,
+        # Một khái niệm Chuỗi, hai kiểu: kể chuyện liền mạch (truyện) / theo chủ đề
+        "mode": "story" if s.kind == "story" else "topic",
+        "cast_ids": series_cast_ids(s),
         "voices": {str(k): v for k, v in series_voices(s).items()},
         "look": s.look,
         "aspect": s.aspect,
@@ -294,6 +297,12 @@ def series_voices(s: Series | None) -> dict[int, str]:
 def series_cast_ids(s: Series) -> list[int]:
     """Nhân vật của chuỗi: người dẫn, bạn diễn, danh sách luân phiên (không trùng)."""
     ids = [s.host_id, s.guest_id, *rotation_of(s)]
+    if s.kind == "story":  # kể chuyện liền mạch: cả dàn nhân vật của truyện (2–4 người)
+        try:
+            cast = json.loads(s.story_json or "{}").get("cast") or []
+        except (TypeError, ValueError, AttributeError):
+            cast = []
+        ids += [int(m.get("character_id") or 0) for m in cast if isinstance(m, dict)]
     return list(dict.fromkeys(i for i in ids if i))
 
 

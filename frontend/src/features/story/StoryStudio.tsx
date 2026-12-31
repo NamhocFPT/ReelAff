@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { Button, Card } from "@/components/ui/Card";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { RulesList } from "@/features/rules/RulesPanel";
 import { VoiceField } from "@/features/voices/VoicePicker";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import type { EpisodeOutline, StepEstimate, Story, StoryCastInput, StoryEmotion, StoryEpisode, StoryInput, StoryLine, StoryOutline } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
@@ -74,7 +75,6 @@ function StoryForm({ story, onSaved }: { story?: Story; onSaved: (s: Story) => v
   const lib = useApi(api.characters);
   const voices = useApi(api.voices);
   const [f, setF] = useState<StoryInput>(story ? inputOf(story) : emptyInput());
-  const { busy, act } = useAct();
   const chars = (lib.data?.characters ?? []).filter((c) => !c.archived);
   const locked = !!story?.voices_locked;
   const picked = (id: number) => f.cast.find((m) => m.character_id === id);
@@ -85,36 +85,42 @@ function StoryForm({ story, onSaved }: { story?: Story; onSaved: (s: Story) => v
     }));
   const setMember = (id: number, patch: Partial<StoryCastInput>) => setF((p) => ({ ...p, cast: p.cast.map((m) => (m.character_id === id ? { ...m, ...patch } : m)) }));
   const ok = f.name.trim() && f.cast.length >= 2 && f.cast.length <= 4;
-  const save = async () => {
-    const s = await act("save", () => (story ? api.updateStory(story.id, f) : api.createStory(f)), story ? "Đã lưu truyện" : "Đã tạo truyện");
-    if (s) onSaved(s);
+  const toast = useToast();
+  const [voiceAsk, setVoiceAsk] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const save = async (reapply: StoryInput["reapply"] = "ask") => {
+    setSaving(true);
+    try {
+      const s = story ? await api.updateStory(story.id, { ...f, reapply }) : await api.createStory(f);
+      setVoiceAsk(null);
+      const r = s.revoiced;
+      toast({
+        kind: "success",
+        title: story ? "Đã lưu chuỗi" : "Đã tạo chuỗi kể chuyện",
+        ...(r ? { description: `${r.changed} tập đổi giọng, ${r.scenes} cảnh chờ đọc lại${r.skipped ? `, ${r.skipped} tập đã đăng giữ nguyên` : ""}.` } : {}),
+      });
+      onSaved(s);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "voice_reread") setVoiceAsk(e.message);
+      else toast({ kind: "error", title: (e as Error).message });
+    } finally {
+      setSaving(false);
+    }
   };
   return (
     <div className="space-y-5">
       <div className="grid gap-4 md:grid-cols-2">
         <label className="block space-y-1 md:col-span-2">
-          <span className="text-sm font-semibold">Tên truyện</span>
+          <span className="text-sm font-semibold">Tên chuỗi</span>
           <input className={field} maxLength={80} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Ví dụ: Chiếc chìa khoá đồng" />
         </label>
         <label className="block space-y-1 md:col-span-2">
           <span className="text-sm font-semibold">Ý tưởng</span>
           <textarea className={`${field} min-h-20`} maxLength={600} value={f.premise} onChange={(e) => setF({ ...f, premise: e.target.value })} placeholder="Chuyện gì xảy ra, ở đâu, ai muốn gì…" />
         </label>
-        <fieldset>
-          <legend className="mb-2 text-sm font-semibold">Kiểu truyện</legend>
-          <div role="radiogroup" aria-label="Kiểu truyện" className="grid grid-cols-2 gap-2">
-            {(
-              [
-                ["series", "Nhiều tập"],
-                ["single", "Tập lẻ"],
-              ] as const
-            ).map(([v, label]) => (
-              <button key={v} type="button" role="radio" aria-checked={f.mode === v} onClick={() => setF({ ...f, mode: v })} className={`min-h-11 rounded-2xl border px-3 text-sm ${f.mode === v ? "border-primary bg-primary/10 font-semibold" : "border-border bg-surface-2/50"}`}>
-                {label}
-              </button>
-            ))}
-          </div>
-        </fieldset>
+        {f.mode === "single" ? (
+          <p className="text-sm text-muted md:col-span-2">Truyện tập lẻ tạo trước đây: vẫn mở và dựng được như cũ. Video một tập mới làm ở Tạo video → Video lẻ.</p>
+        ) : null}
         <div className="grid grid-cols-2 gap-3">
           <label className="block space-y-1">
             <span className="text-sm font-semibold">Số tập</span>
@@ -161,7 +167,7 @@ function StoryForm({ story, onSaved }: { story?: Story; onSaved: (s: Story) => v
                     <option value="Nữ">Nữ</option>
                   </select>
                 </label>
-                <VoiceField label={<span className="text-xs text-muted">Giọng</span>} ariaLabel={`Giọng của ${c?.name ?? "nhân vật"}`} emptyLabel="Tự chọn" voices={voices.data ?? []} value={m.voice} disabled={locked} onChange={(v) => setMember(m.character_id, { voice: v })} className={field} />
+                <VoiceField label={<span className="text-xs text-muted">Giọng</span>} ariaLabel={`Giọng của ${c?.name ?? "nhân vật"}`} emptyLabel="Tự chọn" voices={voices.data ?? []} value={m.voice} onChange={(v) => setMember(m.character_id, { voice: v })} className={field} />
               </div>
             );
           })}
@@ -171,17 +177,35 @@ function StoryForm({ story, onSaved }: { story?: Story; onSaved: (s: Story) => v
             <input type="checkbox" checked={f.narrator_on} disabled={locked} onChange={(e) => setF({ ...f, narrator_on: e.target.checked })} />
             Có người dẫn truyện (chỉ có giọng, nối cảnh)
           </label>
-          {f.narrator_on && <VoiceField ariaLabel="Giọng người dẫn truyện" emptyLabel="Tự chọn" voices={voices.data ?? []} value={f.narrator_voice} disabled={locked} onChange={(v) => setF({ ...f, narrator_voice: v })} className={field} />}
+          {f.narrator_on && <VoiceField ariaLabel="Giọng người dẫn truyện" emptyLabel="Tự chọn" voices={voices.data ?? []} value={f.narrator_voice} onChange={(v) => setF({ ...f, narrator_voice: v })} className={field} />}
         </div>
-        {locked && <p className="mt-2 text-xs text-muted">Đã dựng tập đầu: giọng và dàn nhân vật cố định cho mọi tập.</p>}
+        {locked && <p className="mt-2 text-xs text-muted">Đã dựng tập đầu: dàn nhân vật cố định. Đổi giọng thì app hỏi trước có áp cho các tập đã dựng không.</p>}
       </fieldset>
       <div className="flex justify-end">
-        <Button variant="primary" disabled={!ok || busy === "save"} onClick={save}>
-          <BookHeart size={15} aria-hidden /> {story ? "Lưu truyện" : "Tạo truyện"}
+        <Button variant="primary" disabled={!ok || saving} onClick={() => void save()}>
+          <BookHeart size={15} aria-hidden /> {story ? "Lưu chuỗi" : "Tạo chuỗi"}
         </Button>
       </div>
+      <ConfirmDialog
+        open={voiceAsk !== null}
+        title="Đổi giọng cho cả các tập đã dựng?"
+        confirmLabel="Cả tập cũ"
+        secondaryLabel="Chỉ tập mới"
+        busy={saving}
+        onCancel={() => setVoiceAsk(null)}
+        onSecondary={() => void save("new")}
+        onConfirm={() => void save("all")}
+      >
+        <p>{voiceAsk}</p>
+        <p>“Chỉ tập mới”: tập đã dựng giữ giọng cũ. “Cả tập cũ”: các cảnh đó về nháp, app không tự đọc lại. Tập đã đăng giữ nguyên.</p>
+      </ConfirmDialog>
     </div>
   );
+}
+
+/** Tạo chuỗi kể chuyện liền mạch (trong Nhân vật & chuỗi → Chuỗi video). */
+export function NewStoryForm({ onSaved }: { onSaved: (s: Story) => void }) {
+  return <StoryForm onSaved={onSaved} />;
 }
 
 // ---------- Dàn ý ----------
@@ -454,33 +478,17 @@ function CastCard({ story, onChange }: { story: Story; onChange: (s: Story) => v
   );
 }
 
-/** Bước 2 của Tạo video khi nguồn là "Truyện". */
+/** Một chuỗi kể chuyện liền mạch: dàn ý, từng tập, trí nhớ truyện (mở từ danh sách Chuỗi video). */
 export function StoryStudio({ storyId, onOpen }: { storyId?: number; onOpen: (id: number) => void }) {
-  const list = useApi(api.stories);
   const res = useApi(() => (storyId ? api.story(storyId) : Promise.resolve(null)), [storyId]);
   const story = res.data ?? null;
   const setStory = (s: Story) => res.setData(() => s);
 
   if (!storyId) {
     return (
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <Card title="Truyện mới" subtitle="Chọn dàn nhân vật và giọng; bước sau là dàn ý cả truyện.">
-          <StoryForm onSaved={(s) => onOpen(s.id)} />
-        </Card>
-        <Card title="Truyện đang làm">
-          <ul className="space-y-2">
-            {(list.data ?? []).map((s) => (
-              <li key={s.id}>
-                <button type="button" onClick={() => onOpen(s.id)} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-2xl bg-surface-2/50 px-3 text-left text-sm hover:bg-primary/10">
-                  <span className="min-w-0 truncate font-medium">{s.name}</span>
-                  <span className="shrink-0 text-xs text-muted">{s.mode === "single" ? "Tập lẻ" : `${s.approved}/${s.episodes_planned} tập`}</span>
-                </button>
-              </li>
-            ))}
-            {!list.data?.length && <li className="text-sm text-muted">Chưa có truyện nào.</li>}
-          </ul>
-        </Card>
-      </div>
+      <Card title="Chuỗi kể chuyện mới" subtitle="Chọn dàn nhân vật và giọng; bước sau là dàn ý cả chuỗi.">
+        <StoryForm onSaved={(s) => onOpen(s.id)} />
+      </Card>
     );
   }
   if (!story) return <Card>{res.error ? res.error.message : "Đang tải truyện…"}</Card>;

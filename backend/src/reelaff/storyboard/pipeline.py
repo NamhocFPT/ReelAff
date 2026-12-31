@@ -564,7 +564,7 @@ def story_cast(session: Session | None, video: Video) -> tuple[list[dict], dict[
     if session is None or not video.series_id or not video.user_id:
         return [], {}
     from reelaff.models import Series
-    from reelaff.story import NARRATOR_NAME, cast_members, load, speaker_voices
+    from reelaff.story import NARRATOR_NAME, cast_members, load, pinned_voices, speaker_voices
 
     s = session.get(Series, video.series_id)
     if s is None or s.kind != "story":
@@ -574,7 +574,8 @@ def story_cast(session: Session | None, video: Video) -> tuple[list[dict], dict[
         {**(rig_props(m["character"], True) or {}), "key": m["key"], "name": m["name"][:40]}
         for m in cast_members(session, video.user_id, data)
     ]
-    voices = speaker_voices(session, video.user_id, data)
+    # Tập đã dựng giữ giọng đã chốt (đổi giọng chuỗi chỉ áp vào tập cũ khi người dùng chọn)
+    voices = {**speaker_voices(session, video.user_id, data), **pinned_voices(data, video.id)}
     if data["narrator"].get("on"):
         cast.append({"key": "narrator", "name": NARRATOR_NAME, "show": False, "color": "#9CA3AF"})
     return cast, voices
