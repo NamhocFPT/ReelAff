@@ -142,7 +142,8 @@ export function CastDrawer({ open, onClose, flow, set }: { open: boolean; onClos
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const chars = (lib.data?.characters ?? []).filter((c) => !c.archived);
-  const series = (seriesApi.data ?? []).filter((s) => !s.archived);
+  // Chuyện nhiều tập viết và dựng tập ngay trong chuỗi; ở đây chỉ còn chuỗi cũ (theo chủ đề)
+  const series = (seriesApi.data ?? []).filter((s) => !s.archived && s.kind !== "story");
   const pickHost = (id: number, stick?: boolean) => {
     set({ host: id, series: 0, ...(stick ? { style: "stickman" as const } : {}) });
     onClose();
@@ -214,11 +215,11 @@ export function CastDrawer({ open, onClose, flow, set }: { open: boolean; onClos
             </button>
           </div>
           {error && <p className="text-sm text-danger">{error}</p>}
-          <p className="text-xs text-muted">Chỉnh màu, phụ kiện, giọng sau trong Tài nguyên → Nhân vật & chuỗi.</p>
+          <p className="text-xs text-muted">Video lẻ đọc bằng giọng của từng nhân vật đã chọn. Chỉnh màu, phụ kiện, giọng trong Nhân vật & chuỗi. Chuyện nhiều tập làm ở Nhân vật & chuỗi → Chuỗi video.</p>
         </section>
         {series.length > 0 && (
           <section>
-            <h3 className="mb-2 text-sm font-semibold">Hoặc làm tập mới của một chuỗi</h3>
+            <h3 className="mb-2 text-sm font-semibold">Hoặc làm tập mới của một chuỗi cũ (theo chủ đề)</h3>
             <ul role="radiogroup" aria-label="Chuỗi video" className="grid gap-2 sm:grid-cols-2">
               {series.map((s) => (
                 <li key={s.id}>

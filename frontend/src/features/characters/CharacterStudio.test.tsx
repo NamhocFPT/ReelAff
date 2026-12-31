@@ -172,11 +172,12 @@ it("chuỗi: đặt giọng từng nhân vật + phong cách, đổi giọng th�
   expect(bodies()[1]).toMatchObject({ reapply: "new" });
 });
 
-it("Chuỗi mới: chọn kể chuyện liền mạch hoặc theo chủ đề; chuỗi liền mạch mở ngay tại đây", async () => {
-  const topic = { id: 7, name: "Mẹo bếp", description: "", host_id: 1, guest_id: null, guest_rotation: [], setting: "studio", intro: "", outro: "", pillar: "", stock_mode: "auto" as const, voices: {}, look: "" as const, aspect: "" as const, next_episode: 1, episodes: 0, archived: false, kind: "chain" as const, mode: "topic" as const, cast_ids: [1] };
+it("Chuỗi = chuyện nhiều tập: Chuỗi mới mở thẳng form chuyện, chuỗi cũ theo chủ đề vẫn mở và giữ giọng", async () => {
+  const topic = { id: 7, name: "Mẹo bếp", description: "", host_id: 1, guest_id: null, guest_rotation: [], setting: "studio", intro: "", outro: "", pillar: "", stock_mode: "auto" as const, voices: { "1": "Ngọc Huyền" }, look: "" as const, aspect: "" as const, next_episode: 1, episodes: 0, archived: false, kind: "chain" as const, mode: "topic" as const, cast_ids: [1] };
   const story = { ...topic, id: 9, name: "Chiếc chìa khoá", kind: "story" as const, mode: "story" as const, cast_ids: [1, 2], episodes: 1, next_episode: 2 };
   routeFetch({
     "GET /api/characters": LIB,
+    "GET /api/series/7": { ...topic, cast: [], episode_list: [] },
     "GET /api/series": [topic, story],
     "GET /api/voices": ["Ngọc Huyền"],
     "GET /api/stories/9": { __status: 404, body: { detail: "x" } },
@@ -187,19 +188,75 @@ it("Chuỗi mới: chọn kể chuyện liền mạch hoặc theo chủ đề; c
       <CharacterStudio />
     </ToastProvider>,
   );
-  const kinds = await screen.findByRole("group", { name: "Kiểu chuỗi" });
-  expect(kinds).toHaveTextContent("Kể chuyện liền mạch");
-  expect(kinds).toHaveTextContent("Theo chủ đề");
-  // hai kiểu trong cùng một danh sách
-  expect((await screen.findByText("Mẹo bếp")).parentElement).toHaveTextContent("Theo chủ đề");
-  expect(screen.getByText("Chiếc chìa khoá").parentElement).toHaveTextContent("Kể chuyện liền mạch");
-  await userEvent.click(screen.getByRole("button", { name: /Kể chuyện liền mạch/ }));
+  // không còn bước chọn kiểu: form chuyện nhiều tập mở ngay, không có "Tập lẻ"
   expect(await screen.findByPlaceholderText("Ví dụ: Chiếc chìa khoá đồng")).toBeInTheDocument();
+  expect(screen.queryByRole("group", { name: "Kiểu chuỗi" })).not.toBeInTheDocument();
   expect(screen.queryByRole("radio", { name: "Tập lẻ" })).not.toBeInTheDocument();
+  expect((await screen.findByText("Chiếc chìa khoá")).parentElement).toHaveTextContent("Chuyện nhiều tập");
+  expect(screen.getByText("Mẹo bếp").parentElement).toHaveTextContent("Chuỗi cũ (theo chủ đề)");
   await userEvent.click(screen.getAllByRole("button", { name: "Huỷ" })[0]);
-  // chuỗi liền mạch: Mở chuỗi (không có Sửa kiểu chủ đề)
+  // chuỗi cũ: mở Quản lý, giọng riêng vẫn còn
+  const rows = screen.getAllByRole("button", { name: "Quản lý" });
+  await userEvent.click(rows[0]);
+  const box = await screen.findByLabelText("Quản lý chuỗi Mẹo bếp");
+  expect(within(box).getByLabelText("Giọng của Vẹt trong chuỗi")).toHaveValue("Ngọc Huyền");
   await userEvent.click(screen.getByRole("button", { name: "Mở chuỗi" }));
   expect(nav.replace).toHaveBeenCalledWith("/characters?story=9", { scroll: false });
+});
+
+it("Quản lý chuyện nhiều tập: giọng từng nhân vật (hỏi trước khi đổi tập cũ), thêm từ mẫu, danh sách tập", async () => {
+  const row = { id: 9, name: "Chiếc liềm", description: "", host_id: 1, guest_id: 2, guest_rotation: [], setting: "studio", intro: "", outro: "", pillar: "", stock_mode: "auto" as const, voices: {}, look: "" as const, aspect: "" as const, next_episode: 2, episodes: 1, archived: false, kind: "story" as const, mode: "story" as const, cast_ids: [1, 2] };
+  const story = {
+    id: 9, name: "Chiếc liềm", setting: "studio", mode: "series", premise: "", genre: "", episodes_planned: 3, seconds: 60,
+    narrator: { on: true, voice: "Ngọc Huyền" },
+    cast: [
+      { character_id: 1, key: "c1", name: "Vẹt", role: "", gender: "", voice: "Ngọc Huyền", voice_info: {} },
+      { character_id: 2, key: "c2", name: "Mây", role: "", gender: "", voice: "Hải Đăng", voice_info: {} },
+    ],
+    voice_warnings: [], voices_locked: true, outline: null, outline_by: "", outline_approved: true, memory: [], emotions: {}, narrator_name: "Người dẫn truyện", has_key: false,
+    episodes: [
+      { no: 1, outline: { title: "Liềm cùn" }, fmt: "episode", state: "approved", lines: [], caption: "", rules: null, rewritten: false, accepted: false, flags: [], by: "", can_write: null, video_id: 41, video_status: "pending_review" },
+      { no: 2, outline: { title: "Lò rèn" }, fmt: "episode", state: "empty", lines: [], caption: "", rules: null, rewritten: false, accepted: false, flags: [], by: "", can_write: null, video_id: null, video_status: null },
+    ],
+  };
+  const created = { ...vet, id: 3, name: "Tèo", species: "stickman" as const, species_label: "Người que", is_host: false };
+  const puts: Record<string, unknown>[] = [];
+  let lib = { ...LIB, voices: ["Ngọc Huyền", "Hải Đăng", "Trúc Ly"] };
+  routeFetch({
+    "GET /api/characters": () => lib,
+    "GET /api/series": [row],
+    "GET /api/stories/9": story,
+    "POST /api/characters": () => {
+      lib = { ...lib, characters: [...lib.characters, created] };
+      return created;
+    },
+    "PUT /api/stories/9": (init?: RequestInit) => {
+      const b = JSON.parse(String(init?.body));
+      puts.push(b);
+      return puts.length === 1 ? { __status: 409, body: { detail: { code: "voice_reread", message: "Đổi giọng ảnh hưởng 1 tập đã dựng, 4 cảnh đã có tiếng." } } } : story;
+    },
+  });
+  render(
+    <ToastProvider>
+      <CharacterStudio />
+    </ToastProvider>,
+  );
+  await userEvent.click(await screen.findByRole("button", { name: "Quản lý" }));
+  const box = await screen.findByLabelText("Quản lý chuỗi Chiếc liềm");
+  expect(within(box).getByLabelText("Giọng của Mây trong chuỗi")).toHaveValue("Hải Đăng");
+  expect(within(box).getByLabelText("Giọng người dẫn truyện trong chuỗi")).toHaveValue("Ngọc Huyền");
+  expect(within(box).getByRole("link", { name: "Tập 1: Liềm cùn" })).toHaveAttribute("href", "/videos/41");
+  expect(box).toHaveTextContent("Tập 2: Lò rèn");
+  await userEvent.selectOptions(within(box).getByLabelText("Giọng của Mây trong chuỗi"), "Trúc Ly");
+  expect(await screen.findByRole("alertdialog")).toHaveTextContent("4 cảnh đã có tiếng");
+  expect(puts[0]).toMatchObject({ reapply: "ask", cast: [{ character_id: 1, voice: "Ngọc Huyền" }, { character_id: 2, voice: "Trúc Ly" }] });
+  await userEvent.click(screen.getByRole("button", { name: "Chỉ tập mới" }));
+  await waitFor(() => expect(puts).toHaveLength(2));
+  expect(puts[1]).toMatchObject({ reapply: "new" });
+  await userEvent.click(within(box).getByRole("button", { name: /Thêm nhân vật vào chuỗi/ }));
+  await userEvent.click(within(screen.getByRole("group", { name: "Mẫu người que cho chuỗi" })).getByRole("button", { name: /Thêm Tèo/ }));
+  await waitFor(() => expect(puts).toHaveLength(3));
+  expect((puts[2] as { cast: { character_id: number }[] }).cast.map((m) => m.character_id)).toEqual([1, 2, 3]);
 });
 
 it("quản lý chuỗi: thêm nhân vật từ mẫu người que vào chuỗi, gán giọng riêng", async () => {

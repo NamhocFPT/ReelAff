@@ -56,7 +56,7 @@ function emptyInput(): StoryInput {
   return { name: "", mode: "series", premise: "", genre: "", episodes_planned: 3, seconds: 75, narrator_on: true, narrator_voice: "", setting: "studio", cast: [] };
 }
 
-function inputOf(s: Story): StoryInput {
+export function inputOf(s: Story): StoryInput {
   return {
     name: s.name,
     mode: s.mode,

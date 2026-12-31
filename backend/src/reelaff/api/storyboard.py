@@ -768,6 +768,12 @@ def build_video(
     series = owned_series(session, user, body.series_id)
     if body.series_id is not None and series is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy chuỗi video")
+    if series is not None and series.kind == "story":
+        # Chuyện nhiều tập: tập được viết, duyệt và dựng trong chuỗi (giữ dàn ý + trí nhớ truyện)
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Tập của chuyện nhiều tập làm trong Nhân vật & chuỗi → Chuỗi video.",
+        )
     host = owned_character(session, user, body.host_id or (series.host_id if series else None))
     if body.preset == "auto" and pick is None:
         pick = pick_style(

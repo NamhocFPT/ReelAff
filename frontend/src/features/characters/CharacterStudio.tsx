@@ -1,7 +1,7 @@
 "use client";
 
 import { VoiceField } from "@/features/voices/VoicePicker";
-import { BookHeart, Crown, Layers, Loader2, Plus, Sparkles } from "lucide-react";
+import { Crown, Loader2, Plus, Sparkles } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
@@ -11,13 +11,13 @@ import { SubmitButton, TextField } from "@/components/ui/Form";
 import { LoadError } from "@/components/ui/PageState";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
-import type { Character as Char, CharacterInput, CharacterLibrary, Series, SeriesDetail, SeriesInput } from "@/lib/types";
+import type { Character as Char, CharacterInput, CharacterLibrary, Series, SeriesDetail, SeriesInput, Story, StoryInput, VideoStatus } from "@/lib/types";
 import { ApiError } from "@/lib/api";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import Link from "next/link";
 import { useApi } from "@/lib/useApi";
 import { StockModeSelect } from "@/features/auto/StockModeSelect";
-import { NewStoryForm, StoryStudio } from "@/features/story/StoryStudio";
+import { inputOf as storyInputOf, NewStoryForm, StoryStudio } from "@/features/story/StoryStudio";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { presetInput, STICK_PRESETS } from "./stickPresets";
 import { Character } from "@video/mascot/Character";
@@ -311,7 +311,6 @@ function Editor({ lib, current, onSaved }: { lib: CharacterLibrary; current: Cha
   );
 }
 
-const SERIES_BLANK = (host: number): SeriesInput => ({ name: "", description: "", host_id: host, guest_id: null, guest_rotation: [], setting: "studio", intro: "", outro: "", pillar: "", stock_mode: "auto", voices: {}, look: "", aspect: "" });
 const SERIES_LOOKS: { id: SeriesInput["look"]; label: string }[] = [
   { id: "", label: "Theo từng video" },
   { id: "color", label: "Màu" },
@@ -325,51 +324,10 @@ const SERIES_ASPECTS: { id: SeriesInput["aspect"]; label: string }[] = [
   { id: "1:1", label: "Vuông 1:1" },
   { id: "16:9", label: "Ngang 16:9" },
 ];
-const VOICE_FROM: Record<string, string> = { series: "giọng của chuỗi", character: "giọng của nhân vật", channel: "giọng mặc định của kênh" };
 
 /** Nhân vật của chuỗi trong form: người dẫn, bạn diễn, danh sách luân phiên (không trùng). */
 function castIds(f: SeriesInput): number[] {
   return [...new Set([f.host_id, f.guest_id, ...(f.guest_rotation ?? [])].filter((x): x is number => typeof x === "number"))];
-}
-
-function SeriesEpisodes({ id }: { id: number }) {
-  const { data, error, reload } = useApi<SeriesDetail>(() => api.seriesDetail(id));
-  if (error && !data) return <LoadError error={error} onRetry={reload} />;
-  if (!data) return <Skeleton className="h-16" />;
-  return (
-    <div className="mt-3 space-y-3 rounded-2xl bg-surface-2/50 p-3 text-sm" aria-label={`Chi tiết chuỗi ${data.name}`}>
-      <div>
-        <p className="mb-1 text-xs font-semibold uppercase text-muted">Nhân vật & giọng</p>
-        <ul className="flex flex-wrap gap-2">
-          {data.cast.map((c) => (
-            <li key={c.id} className="rounded-full bg-surface px-3 py-1">
-              <b>{c.name}</b> · {c.voice || "giọng kênh"} <span className="text-xs text-muted">({VOICE_FROM[c.from]})</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div>
-        <p className="mb-1 text-xs font-semibold uppercase text-muted">Các tập</p>
-        {data.episode_list.length === 0 ? (
-          <p className="text-muted">Chưa có tập nào. Chọn chuỗi này ở bước Tạo video để làm tập 1.</p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {data.episode_list.map((e) => (
-              <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <Link href={`/videos/${e.id}`} className="font-medium hover:text-primary">
-                  {e.title}
-                </Link>
-                <span className="text-xs text-muted">
-                  {e.voice || "giọng kênh"}
-                  {e.friend_voice ? ` + ${e.friend_voice}` : ""} · {e.look} · {e.aspect}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </div>
-  );
 }
 
 /** Mẫu người que: bấm một lần là có nhân vật trong Xưởng (và vào chuỗi nếu đang quản lý chuỗi). */
@@ -569,19 +527,153 @@ function SeriesManager({ series, lib, onChanged }: { series: Series; lib: Charac
   );
 }
 
-const MODE_LABEL = { story: "Kể chuyện liền mạch", topic: "Theo chủ đề" } as const;
+/** Quản lý một chuỗi (chuyện nhiều tập): nhân vật + giọng từng người, thêm từ Xưởng / mẫu người que,
+ *  các tập và video. Dữ liệu là dàn nhân vật của truyện (2–4 người, giọng cố định). */
+function StoryManager({ id, lib, onOpen }: { id: number; lib: CharacterLibrary & { reload: () => Promise<unknown> }; onOpen: () => void }) {
+  const toast = useToast();
+  const res = useApi<Story>(() => api.story(id), [id]);
+  const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState<{ msg: string; next: StoryInput } | null>(null);
+  const [adding, setAdding] = useState(false);
+  const story = res.data;
+  if (res.error && !story) return <LoadError error={res.error} onRetry={res.reload} />;
+  if (!story) return <Skeleton className="mt-3 h-24" />;
+  const f = storyInputOf(story);
+  const byId = (cid: number) => lib.characters.find((c) => c.id === cid);
+  const inCast = new Set(f.cast.map((m) => m.character_id));
+  const others = lib.characters.filter((c) => !c.archived && !inCast.has(c.id));
 
-function ModeChoice({ icon: Icon, title, text, onClick }: { icon: typeof Layers; title: string; text: string; onClick: () => void }) {
+  async function save(next: StoryInput, reapply: StoryInput["reapply"] = "ask", ok = "Đã lưu chuỗi") {
+    setBusy(true);
+    try {
+      const s = await api.updateStory(id, { ...next, reapply });
+      res.setData(() => s);
+      setAsk(null);
+      toast({ kind: "success", title: ok, ...(s.revoiced ? { description: `${s.revoiced.changed} tập đổi giọng, ${s.revoiced.scenes} cảnh chờ đọc lại.` } : {}) });
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "voice_reread") setAsk({ msg: err.message, next });
+      else toast({ kind: "error", title: (err as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  }
+  const add = (cid: number, name?: string) =>
+    f.cast.length >= 4 ? toast({ kind: "error", title: "Một chuỗi có tối đa 4 nhân vật." }) : save({ ...f, cast: [...f.cast, { character_id: cid, role: "", gender: "", voice: "" }] }, "ask", `Đã thêm ${name ?? byId(cid)?.name ?? "nhân vật"} vào chuỗi`);
+
   return (
-    <button type="button" onClick={onClick} className="flex min-h-24 items-start gap-3 rounded-2xl border border-border bg-surface p-4 text-left hover:border-primary hover:bg-primary/5">
-      <Icon size={20} aria-hidden className="mt-0.5 shrink-0 text-primary" />
-      <span>
-        <span className="block font-semibold">{title}</span>
-        <span className="block text-sm text-muted">{text}</span>
-      </span>
-    </button>
+    <div className="mt-3 space-y-5 rounded-2xl bg-surface-2/50 p-4 text-sm" aria-label={`Quản lý chuỗi ${story.name}`}>
+      <section aria-label="Nhân vật trong chuỗi">
+        <p className="mb-2 text-xs font-semibold uppercase text-muted">Nhân vật & giọng trong chuỗi</p>
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {story.cast.map((m) => {
+            const c = byId(m.character_id);
+            return (
+              <li key={m.key} className="flex items-start gap-3 rounded-2xl bg-surface p-3">
+                <span className="grid h-20 w-14 shrink-0 place-items-end" aria-hidden>
+                  {c ? <CharacterPreview spec={c} size={56} pose="idle" animate={false} /> : null}
+                </span>
+                <div className="min-w-0 flex-1 space-y-2">
+                  <p>
+                    <b>{m.name}</b> {m.role ? <span className="text-xs text-muted">· {m.role}</span> : null}
+                  </p>
+                  <VoiceField
+                    ariaLabel={`Giọng của ${m.name} trong chuỗi`}
+                    emptyLabel="Tự chọn"
+                    voices={lib.voices}
+                    className={fieldCls}
+                    value={m.voice}
+                    disabled={busy}
+                    onChange={(v) => void save({ ...f, cast: f.cast.map((x) => (x.character_id === m.character_id ? { ...x, voice: v } : x)) }, "ask", `Đã đổi giọng của ${m.name}`)}
+                  />
+                  {f.cast.length > 2 ? (
+                    <button type="button" className="text-xs text-muted underline hover:text-text" disabled={busy} onClick={() => void save({ ...f, cast: f.cast.filter((x) => x.character_id !== m.character_id) }, "ask", `Đã bỏ ${m.name} khỏi chuỗi`)}>
+                      Bỏ khỏi chuỗi
+                    </button>
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
+          {story.narrator.on ? (
+            <li className="space-y-2 rounded-2xl bg-surface p-3">
+              <p>
+                <b>{story.narrator_name}</b> <span className="text-xs text-muted">· chỉ có giọng</span>
+              </p>
+              <VoiceField ariaLabel="Giọng người dẫn truyện trong chuỗi" emptyLabel="Tự chọn" voices={lib.voices} className={fieldCls} value={story.narrator.voice} disabled={busy} onChange={(v) => void save({ ...f, narrator_voice: v }, "ask", "Đã đổi giọng người dẫn truyện")} />
+            </li>
+          ) : null}
+        </ul>
+        {adding ? (
+          <div className="mt-3 space-y-3 rounded-2xl bg-surface p-3">
+            {others.length ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-muted">Từ Xưởng:</span>
+                {others.map((c) => (
+                  <Button key={c.id} disabled={busy} onClick={() => void add(c.id)}>
+                    {c.name}
+                  </Button>
+                ))}
+              </div>
+            ) : null}
+            <p className="text-xs text-muted">Hoặc tạo từ mẫu người que (vào Xưởng và vào chuỗi luôn):</p>
+            <StickPresetRow
+              lib={lib}
+              label="Mẫu người que cho chuỗi"
+              onCreated={async (c) => {
+                await lib.reload();
+                await add(c.id, c.name);
+              }}
+            />
+            <Button onClick={() => setAdding(false)}>Xong</Button>
+          </div>
+        ) : (
+          <Button className="mt-3" disabled={f.cast.length >= 4} onClick={() => setAdding(true)}>
+            <Plus size={15} aria-hidden /> Thêm nhân vật vào chuỗi
+          </Button>
+        )}
+      </section>
+      <section aria-label="Các tập của chuỗi">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold uppercase text-muted">Các tập · {story.episodes_planned} tập</p>
+          <button type="button" onClick={onOpen} className="text-sm font-semibold text-primary hover:underline">
+            Viết / dựng tập tiếp →
+          </button>
+        </div>
+        <ul className="divide-y divide-border">
+          {story.episodes.map((e) => (
+            <li key={e.no} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              {e.video_id ? (
+                <Link href={`/videos/${e.video_id}`} className="min-w-0 font-medium hover:text-primary">
+                  Tập {e.no}: {e.outline?.title || "chưa đặt tên"}
+                </Link>
+              ) : (
+                <span className="min-w-0 text-muted">
+                  Tập {e.no}: {e.outline?.title || "chưa có dàn ý"}
+                </span>
+              )}
+              {e.video_status ? <StatusBadge status={e.video_status as VideoStatus} /> : <span className="text-xs text-muted">{e.state === "approved" ? "Đã duyệt lời, chưa dựng" : "Chưa có video"}</span>}
+            </li>
+          ))}
+        </ul>
+      </section>
+      <ConfirmDialog
+        open={ask !== null}
+        title="Đổi giọng cho cả các tập đã dựng?"
+        confirmLabel="Cả tập cũ"
+        secondaryLabel="Chỉ tập mới"
+        busy={busy}
+        onCancel={() => setAsk(null)}
+        onSecondary={() => ask && void save(ask.next, "new")}
+        onConfirm={() => ask && void save(ask.next, "all")}
+      >
+        <p>{ask?.msg}</p>
+        <p>“Chỉ tập mới”: tập đã dựng giữ giọng cũ. “Cả tập cũ”: các cảnh đó về nháp, app không tự đọc lại. Tập đã đăng giữ nguyên.</p>
+      </ConfirmDialog>
+    </div>
   );
 }
+
+const MODE_LABEL = { story: "Chuyện nhiều tập", topic: "Chuỗi cũ (theo chủ đề)" } as const;
 
 function SeriesPanel({ lib }: { lib: CharacterLibrary & { reload: () => Promise<unknown> } }) {
   const toast = useToast();
@@ -590,7 +682,8 @@ function SeriesPanel({ lib }: { lib: CharacterLibrary & { reload: () => Promise<
   const openStory = Number(params.get("story")) || null;
   const { data, error, reload } = useApi(api.series);
   // Chuỗi mới: chọn kiểu trước (link cũ "Truyện nhiều tập" mở thẳng bước chọn này)
-  const [creating, setCreating] = useState<null | "choose" | "story">(params.get("series") === "new" ? "choose" : null);
+  // Chuỗi = chuyện nhiều tập (khác nội dung thì làm video lẻ). Link cũ "Truyện nhiều tập" mở thẳng form.
+  const [creating, setCreating] = useState<null | "story">(params.get("series") === "new" ? "story" : null);
   const goStory = (id: number | null) => router.replace(id ? `/characters?story=${id}` : "/characters", { scroll: false });
   const host = lib.characters.find((c) => c.is_host) ?? lib.characters[0];
   const [form, setForm] = useState<SeriesInput | null>(null);
@@ -637,35 +730,15 @@ function SeriesPanel({ lib }: { lib: CharacterLibrary & { reload: () => Promise<
   return (
     <Card
       title="Chuỗi video (series)"
-      subtitle="Cố định nhân vật, giọng từng nhân vật, phong cách hình. Tập mới tự thừa hưởng và được đánh số. Video một tập không cần chuỗi: chọn nhân vật ngay ở Tạo video."
+      subtitle="Chuỗi là chuyện nhiều tập: cố định nhân vật và giọng từng người cho mọi tập, có dàn ý, duyệt từng tập. Video khác nội dung thì làm video lẻ ở Tạo video và chọn nhân vật ở đó."
       action={
         !form && !creating && host ? (
-          <Button variant="primary" onClick={() => (setEditing(null), setCreating("choose"))}>
+          <Button variant="primary" onClick={() => (setEditing(null), setCreating("story"))}>
             <Plus size={15} aria-hidden /> Chuỗi mới
           </Button>
         ) : undefined
       }
     >
-      {creating === "choose" ? (
-        <div className="mb-4 space-y-3 rounded-2xl bg-surface-2/50 p-4" role="group" aria-label="Kiểu chuỗi">
-          <p className="text-sm font-semibold">Chuỗi này kể kiểu nào?</p>
-          <div className="grid gap-3 md:grid-cols-2">
-            <ModeChoice
-              icon={BookHeart}
-              title={MODE_LABEL.story}
-              text="Một câu chuyện qua nhiều tập: dàn ý cả chuỗi, duyệt từng tập, tập sau nhớ chuyện tập trước, kết treo."
-              onClick={() => setCreating("story")}
-            />
-            <ModeChoice
-              icon={Layers}
-              title={MODE_LABEL.topic}
-              text="Mỗi tập một chủ đề riêng, cùng nhân vật, giọng, phong cách hình, câu mở/kết."
-              onClick={() => host && (setCreating(null), setForm(SERIES_BLANK(host.id)))}
-            />
-          </div>
-          <Button onClick={() => setCreating(null)}>Huỷ</Button>
-        </div>
-      ) : null}
       {creating === "story" ? (
         <div className="mb-4 space-y-3 rounded-2xl bg-surface-2/50 p-4">
           <NewStoryForm
@@ -822,7 +895,7 @@ function SeriesPanel({ lib }: { lib: CharacterLibrary & { reload: () => Promise<
                   </div>
                   <div className="flex gap-2">
                     <Button aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)}>
-                      {open === s.id ? "Đóng" : s.mode === "story" ? "Xem tập" : "Quản lý"}
+                      {open === s.id ? "Đóng" : "Quản lý"}
                     </Button>
                     {s.mode === "story" ? (
                       <Button variant="primary" aria-pressed={openStory === s.id} onClick={() => goStory(openStory === s.id ? null : s.id)}>
@@ -843,7 +916,7 @@ function SeriesPanel({ lib }: { lib: CharacterLibrary & { reload: () => Promise<
                     </Button>
                   </div>
                   </div>
-                  {open === s.id ? s.mode === "story" ? <SeriesEpisodes id={s.id} /> : <SeriesManager series={s} lib={lib} onChanged={reload} /> : null}
+                  {open === s.id ? s.mode === "story" ? <StoryManager id={s.id} lib={lib} onOpen={() => goStory(s.id)} /> : <SeriesManager series={s} lib={lib} onChanged={reload} /> : null}
                 </li>
               ))}
             </ul>
