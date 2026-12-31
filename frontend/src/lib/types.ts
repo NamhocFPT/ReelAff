@@ -774,7 +774,7 @@ export interface SeriesEpisode {
   id: number;
   episode: number | null;
   title: string;
-  status: string;
+  status: VideoStatus;
   look: string;
   aspect: string;
   voice: string | null;

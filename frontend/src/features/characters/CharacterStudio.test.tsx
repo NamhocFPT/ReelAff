@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, vi } from "vitest";
 
@@ -151,11 +151,12 @@ it("chuỗi: đặt giọng từng nhân vật + phong cách, đổi giọng th�
       <CharacterStudio />
     </ToastProvider>,
   );
-  await userEvent.click(await screen.findByRole("button", { name: "Xem tập" }));
-  const detail = await screen.findByLabelText("Chi tiết chuỗi Chuyện làng");
-  expect(detail).toHaveTextContent("Ngọc Huyền");
-  expect(detail).toHaveTextContent("giọng của chuỗi");
-  expect(screen.getByRole("link", { name: /Tập 1: Gặt lúa/ })).toHaveAttribute("href", "/videos/41");
+  await userEvent.click(await screen.findByRole("button", { name: "Quản lý" }));
+  const detail = await screen.findByLabelText("Quản lý chuỗi Chuyện làng");
+  expect(within(detail).getByLabelText("Giọng của Vẹt trong chuỗi")).toHaveValue("Ngọc Huyền");
+  expect(detail).toHaveTextContent("Bạn diễn");
+  expect(await screen.findByRole("link", { name: /Tập 1: Gặt lúa/ })).toHaveAttribute("href", "/videos/41");
+  await userEvent.click(screen.getByRole("button", { name: "Đóng" }));
 
   await userEvent.click(screen.getByRole("button", { name: "Sửa" }));
   expect(screen.getByLabelText("Phong cách hình của chuỗi")).toHaveValue("whiteboard");
@@ -190,7 +191,7 @@ it("Chuỗi mới: chọn kể chuyện liền mạch hoặc theo chủ đề; c
   expect(kinds).toHaveTextContent("Kể chuyện liền mạch");
   expect(kinds).toHaveTextContent("Theo chủ đề");
   // hai kiểu trong cùng một danh sách
-  expect(screen.getByText("Mẹo bếp").parentElement).toHaveTextContent("Theo chủ đề");
+  expect((await screen.findByText("Mẹo bếp")).parentElement).toHaveTextContent("Theo chủ đề");
   expect(screen.getByText("Chiếc chìa khoá").parentElement).toHaveTextContent("Kể chuyện liền mạch");
   await userEvent.click(screen.getByRole("button", { name: /Kể chuyện liền mạch/ }));
   expect(await screen.findByPlaceholderText("Ví dụ: Chiếc chìa khoá đồng")).toBeInTheDocument();
@@ -199,4 +200,43 @@ it("Chuỗi mới: chọn kể chuyện liền mạch hoặc theo chủ đề; c
   // chuỗi liền mạch: Mở chuỗi (không có Sửa kiểu chủ đề)
   await userEvent.click(screen.getByRole("button", { name: "Mở chuỗi" }));
   expect(nav.replace).toHaveBeenCalledWith("/characters?story=9", { scroll: false });
+});
+
+it("quản lý chuỗi: thêm nhân vật từ mẫu người que vào chuỗi, gán giọng riêng", async () => {
+  const series = { id: 7, name: "Mẹo bếp", description: "", host_id: 1, guest_id: null, guest_rotation: [], setting: "studio", intro: "", outro: "", pillar: "", stock_mode: "auto" as const, voices: {}, look: "" as const, aspect: "" as const, next_episode: 2, episodes: 1, archived: false, kind: "chain" as const, mode: "topic" as const, cast_ids: [1] };
+  const created = { ...vet, id: 3, name: "Tèo", species: "stickman" as const, species_label: "Người que", is_host: false, hair: "spiky" as const };
+  const bodies: Record<string, unknown>[] = [];
+  let lib = LIB;
+  routeFetch({
+    "GET /api/characters": () => lib,
+    "GET /api/series/7": { ...series, cast: [], episode_list: [{ id: 41, episode: 1, title: "Mẹo bếp · Tập 1", status: "pending_review", look: "", aspect: "9:16", voice: "Ngọc Huyền", friend_voice: null, host_id: 1, guest_id: null }] },
+    "GET /api/series": [series],
+    "POST /api/characters": (init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      lib = { ...LIB, characters: [...LIB.characters, created] };
+      return created;
+    },
+    "PUT /api/series/7": (init?: RequestInit) => {
+      const b = JSON.parse(String(init?.body));
+      bodies.push(b);
+      return { ...series, ...b };
+    },
+  });
+  render(
+    <ToastProvider>
+      <CharacterStudio />
+    </ToastProvider>,
+  );
+  expect(await screen.findByRole("group", { name: "Mẫu người que" })).toBeInTheDocument();
+  await userEvent.click(await screen.findByRole("button", { name: "Quản lý" }));
+  const box = await screen.findByLabelText("Quản lý chuỗi Mẹo bếp");
+  expect(box).toHaveTextContent("Người dẫn");
+  expect(screen.getByRole("link", { name: "Mẹo bếp · Tập 1" })).toHaveAttribute("href", "/videos/41");
+  expect(screen.getByRole("link", { name: /Tạo tập 2/ })).toHaveAttribute("href", "/create?source=topic&series=7");
+  await userEvent.click(screen.getByRole("button", { name: /Thêm nhân vật vào chuỗi/ }));
+  const presets = screen.getByRole("group", { name: "Mẫu người que cho chuỗi" });
+  await userEvent.click(within(presets).getByRole("button", { name: /Thêm Tèo/ }));
+  await waitFor(() => expect(bodies).toHaveLength(2));
+  expect(bodies[0]).toMatchObject({ name: "Tèo", species: "stickman", hair: "spiky", voice: "" });
+  expect(bodies[1]).toMatchObject({ host_id: 1, guest_id: 3, reapply: "ask" });
 });

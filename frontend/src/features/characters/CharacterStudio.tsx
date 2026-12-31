@@ -18,6 +18,8 @@ import Link from "next/link";
 import { useApi } from "@/lib/useApi";
 import { StockModeSelect } from "@/features/auto/StockModeSelect";
 import { NewStoryForm, StoryStudio } from "@/features/story/StoryStudio";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { presetInput, STICK_PRESETS } from "./stickPresets";
 import { Character } from "@video/mascot/Character";
 import type { Pose } from "@video/mascot/pose";
 
@@ -370,6 +372,203 @@ function SeriesEpisodes({ id }: { id: number }) {
   );
 }
 
+/** Mẫu người que: bấm một lần là có nhân vật trong Xưởng (và vào chuỗi nếu đang quản lý chuỗi). */
+function StickPresetRow({ lib, onCreated, label }: { lib: CharacterLibrary; onCreated: (c: Char) => void | Promise<void>; label: string }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState<string | null>(null);
+  return (
+    <div role="group" aria-label={label} className="flex gap-2 overflow-x-auto pb-1">
+      {STICK_PRESETS.map((p) => (
+        <button
+          key={p.key}
+          type="button"
+          disabled={busy !== null}
+          aria-label={`Thêm ${p.name} (${p.role})`}
+          onClick={async () => {
+            setBusy(p.key);
+            try {
+              const c = await api.createCharacter(presetInput(p, lib.characters.map((x) => x.name)));
+              await onCreated(c);
+            } catch (err) {
+              toast({ kind: "error", title: (err as Error).message });
+            } finally {
+              setBusy(null);
+            }
+          }}
+          className="flex w-24 shrink-0 flex-col items-center gap-1 rounded-2xl bg-surface p-2 text-xs ring-1 ring-border hover:ring-primary disabled:opacity-60"
+        >
+          <span className="grid h-20 place-items-end" aria-hidden>
+            <CharacterPreview spec={p} size={60} pose="idle" animate={false} />
+          </span>
+          <span className="font-semibold">{busy === p.key ? "Đang thêm…" : p.name}</span>
+          <span className="line-clamp-1 text-muted">{p.role}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function seriesInputOf(s: Series): SeriesInput {
+  return { name: s.name, description: s.description, host_id: s.host_id, guest_id: s.guest_id, guest_rotation: s.guest_rotation ?? [], setting: s.setting, intro: s.intro, outro: s.outro, pillar: s.pillar, stock_mode: s.stock_mode ?? "auto", voices: s.voices ?? {}, look: s.look ?? "", aspect: s.aspect ?? "" };
+}
+
+/** Thêm nhân vật vào chuỗi theo chủ đề: chưa có bạn diễn thì làm bạn diễn, có rồi thì luân phiên. */
+export function withMember(f: SeriesInput, id: number): SeriesInput {
+  if (castIds(f).includes(id)) return f;
+  if (!f.guest_id) return { ...f, guest_id: id };
+  const rot = f.guest_rotation?.length ? f.guest_rotation : [f.guest_id];
+  return { ...f, guest_rotation: [...rot, id].slice(0, 6) };
+}
+
+/** Bỏ nhân vật khỏi chuỗi (người dẫn thì không bỏ được) và quên giọng riêng của họ. */
+export function withoutMember(f: SeriesInput, id: number): SeriesInput {
+  if (id === f.host_id) return f;
+  const rot = (f.guest_rotation ?? []).filter((x) => x !== id);
+  const voices = Object.fromEntries(Object.entries(f.voices ?? {}).filter(([k]) => Number(k) !== id));
+  const guest = f.guest_id === id ? (rot[0] ?? null) : f.guest_id;
+  return { ...f, guest_id: guest, guest_rotation: rot.length > 1 ? rot : [], voices };
+}
+
+const ROLE_LABEL = (f: SeriesInput, id: number) => (id === f.host_id ? "Người dẫn" : f.guest_rotation?.includes(id) ? `Luân phiên ${f.guest_rotation.indexOf(id) + 1}` : "Bạn diễn");
+
+/** Quản lý riêng một chuỗi theo chủ đề: nhân vật + giọng từng người, video của chuỗi. */
+function SeriesManager({ series, lib, onChanged }: { series: Series; lib: CharacterLibrary & { reload: () => Promise<unknown> }; onChanged: () => Promise<unknown> }) {
+  const toast = useToast();
+  const detail = useApi<SeriesDetail>(() => api.seriesDetail(series.id), [series.id]);
+  const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState<{ msg: string; next: SeriesInput } | null>(null);
+  const [adding, setAdding] = useState(false);
+  const f = seriesInputOf(series);
+  const byId = (id: number) => lib.characters.find((c) => c.id === id);
+
+  async function save(next: SeriesInput, reapply: SeriesInput["reapply"] = "ask", ok = "Đã lưu chuỗi") {
+    setBusy(true);
+    try {
+      const r = await api.updateSeries(series.id, { ...next, reapply });
+      setAsk(null);
+      await onChanged();
+      await detail.reload();
+      toast({ kind: "success", title: ok, ...(r.revoiced ? { description: `${r.revoiced.changed} tập đổi giọng, ${r.revoiced.scenes} cảnh chờ đọc lại.` } : {}) });
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "voice_reread") setAsk({ msg: err.message, next });
+      else toast({ kind: "error", title: (err as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  }
+  const add = (id: number) => save(withMember(f, id), "ask", `Đã thêm ${byId(id)?.name ?? "nhân vật"} vào chuỗi`);
+  const others = lib.characters.filter((c) => !c.archived && !castIds(f).includes(c.id));
+
+  return (
+    <div className="mt-3 space-y-5 rounded-2xl bg-surface-2/50 p-4 text-sm" aria-label={`Quản lý chuỗi ${series.name}`}>
+      <section aria-label="Nhân vật trong chuỗi">
+        <p className="mb-2 text-xs font-semibold uppercase text-muted">Nhân vật & giọng trong chuỗi</p>
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {castIds(f).map((id) => {
+            const c = byId(id);
+            if (!c) return null;
+            return (
+              <li key={id} className="flex items-start gap-3 rounded-2xl bg-surface p-3">
+                <span className="grid h-20 w-14 shrink-0 place-items-end" aria-hidden>
+                  <CharacterPreview spec={c} size={56} pose="idle" animate={false} />
+                </span>
+                <div className="min-w-0 flex-1 space-y-2">
+                  <p>
+                    <b>{c.name}</b> <span className="text-xs text-muted">· {ROLE_LABEL(f, id)}</span>
+                  </p>
+                  <VoiceField
+                    ariaLabel={`Giọng của ${c.name} trong chuỗi`}
+                    emptyLabel={`Giọng của nhân vật${c.voice ? ` (${c.voice})` : ""}`}
+                    voices={lib.voices}
+                    className={fieldCls}
+                    value={f.voices?.[String(id)] ?? ""}
+                    disabled={busy}
+                    onChange={(v) => void save({ ...f, voices: { ...(f.voices ?? {}), [String(id)]: v } }, "ask", `Đã đổi giọng của ${c.name}`)}
+                  />
+                  {id !== f.host_id ? (
+                    <button type="button" className="text-xs text-muted underline hover:text-text" disabled={busy} onClick={() => void save(withoutMember(f, id), "ask", `Đã bỏ ${c.name} khỏi chuỗi`)}>
+                      Bỏ khỏi chuỗi
+                    </button>
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        {adding ? (
+          <div className="mt-3 space-y-3 rounded-2xl bg-surface p-3">
+            {others.length ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-muted">Từ Xưởng:</span>
+                {others.map((c) => (
+                  <Button key={c.id} disabled={busy} onClick={() => void add(c.id)}>
+                    {c.name}
+                  </Button>
+                ))}
+              </div>
+            ) : null}
+            <p className="text-xs text-muted">Hoặc tạo từ mẫu người que (vào Xưởng và vào chuỗi luôn):</p>
+            <StickPresetRow
+              lib={lib}
+              label="Mẫu người que cho chuỗi"
+              onCreated={async (c) => {
+                await lib.reload();
+                await add(c.id);
+              }}
+            />
+            <Button onClick={() => setAdding(false)}>Xong</Button>
+          </div>
+        ) : (
+          <Button className="mt-3" onClick={() => setAdding(true)}>
+            <Plus size={15} aria-hidden /> Thêm nhân vật vào chuỗi
+          </Button>
+        )}
+      </section>
+      <section aria-label="Video của chuỗi">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold uppercase text-muted">Video của chuỗi</p>
+          <Link href={`/create?source=topic&series=${series.id}`} className="text-sm font-semibold text-primary hover:underline">
+            + Tạo tập {series.next_episode}
+          </Link>
+        </div>
+        {!detail.data ? (
+          <Skeleton className="h-12" />
+        ) : detail.data.episode_list.length === 0 ? (
+          <p className="text-muted">Chưa có tập nào.</p>
+        ) : (
+          <ul className="divide-y divide-border">
+            {detail.data.episode_list.map((e) => (
+              <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <Link href={`/videos/${e.id}`} className="min-w-0 font-medium hover:text-primary">
+                  {e.title}
+                </Link>
+                <span className="flex items-center gap-2 text-xs text-muted">
+                  {e.voice || "giọng kênh"}
+                  {e.friend_voice ? ` + ${e.friend_voice}` : ""}
+                  <StatusBadge status={e.status} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <ConfirmDialog
+        open={ask !== null}
+        title="Đổi giọng cho cả các tập đã có?"
+        confirmLabel="Cả tập cũ"
+        secondaryLabel="Chỉ tập mới"
+        busy={busy}
+        onCancel={() => setAsk(null)}
+        onSecondary={() => ask && void save(ask.next, "new")}
+        onConfirm={() => ask && void save(ask.next, "all")}
+      >
+        <p>{ask?.msg}</p>
+        <p>“Cả tập cũ”: các cảnh đó về nháp, app không tự đọc lại. Tập đã đăng giữ nguyên.</p>
+      </ConfirmDialog>
+    </div>
+  );
+}
+
 const MODE_LABEL = { story: "Kể chuyện liền mạch", topic: "Theo chủ đề" } as const;
 
 function ModeChoice({ icon: Icon, title, text, onClick }: { icon: typeof Layers; title: string; text: string; onClick: () => void }) {
@@ -384,7 +583,7 @@ function ModeChoice({ icon: Icon, title, text, onClick }: { icon: typeof Layers;
   );
 }
 
-function SeriesPanel({ lib }: { lib: CharacterLibrary }) {
+function SeriesPanel({ lib }: { lib: CharacterLibrary & { reload: () => Promise<unknown> } }) {
   const toast = useToast();
   const router = useRouter();
   const params = useSearchParams();
@@ -623,7 +822,7 @@ function SeriesPanel({ lib }: { lib: CharacterLibrary }) {
                   </div>
                   <div className="flex gap-2">
                     <Button aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)}>
-                      {open === s.id ? "Ẩn tập" : "Xem tập"}
+                      {open === s.id ? "Đóng" : s.mode === "story" ? "Xem tập" : "Quản lý"}
                     </Button>
                     {s.mode === "story" ? (
                       <Button variant="primary" aria-pressed={openStory === s.id} onClick={() => goStory(openStory === s.id ? null : s.id)}>
@@ -644,7 +843,7 @@ function SeriesPanel({ lib }: { lib: CharacterLibrary }) {
                     </Button>
                   </div>
                   </div>
-                  {open === s.id ? <SeriesEpisodes id={s.id} /> : null}
+                  {open === s.id ? s.mode === "story" ? <SeriesEpisodes id={s.id} /> : <SeriesManager series={s} lib={lib} onChanged={reload} /> : null}
                 </li>
               ))}
             </ul>
@@ -724,7 +923,18 @@ export function CharacterStudio() {
           toast({ kind: "success", title: msg });
         }}
       />
-      <SeriesPanel lib={data} />
+      <Card title="Mẫu người que" subtitle="Bấm một mẫu để thêm nhân vật vào Xưởng (sửa lại tên, tóc, màu tuỳ ý). Giọng đọc gán riêng trong từng chuỗi.">
+        <StickPresetRow
+          lib={data}
+          label="Mẫu người que"
+          onCreated={async (c) => {
+            await reload();
+            setSelected(c.id);
+            toast({ kind: "success", title: `Đã thêm ${c.name}` });
+          }}
+        />
+      </Card>
+      <SeriesPanel lib={{ ...data, reload }} />
     </div>
   );
 }
