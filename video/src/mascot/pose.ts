@@ -9,6 +9,16 @@ export const POSES = [
   "wing_up",
   "surprised",
   "thinking",
+  "two_hands_up",
+  "thumbs_up",
+  "hands_hips",
+  "crossed_arms",
+  "bow",
+  "shrug",
+  "present",
+  "lean_forward",
+  "cheer",
+  "walk",
 ] as const;
 export type Pose = (typeof POSES)[number];
 

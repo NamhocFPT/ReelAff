@@ -12,7 +12,12 @@ export interface BoardSchedule {
   textFrom: number; // chữ không hiện trước lúc này
 }
 
-export function boardSchedule(nProps: number, duration: number): BoardSchedule {
+export function boardSchedule(nProps: number, duration: number, continuous = false): BoardSchedule {
+  if (continuous) {
+    const gap = Math.min(0.2, (duration * 0.35) / Math.max(1, nProps));
+    const props = Array.from({ length: nProps }, (_, i) => 0.04 + i * gap);
+    return { figure: { start: 0, end: 0 }, props, textFrom: 0 };
+  }
   // Cảnh ngắn: rút gọn để mọi thứ kịp hiện trước nửa cảnh
   const k = Math.min(1, (duration * 0.5) / (FIGURE_START + FIGURE_DRAW + nProps * PROP_GAP || 1));
   const fEnd = (FIGURE_START + FIGURE_DRAW) * k;
@@ -22,6 +27,7 @@ export function boardSchedule(nProps: number, duration: number): BoardSchedule {
 
 /** Tiến độ vẽ người que lúc `t` (0..1). */
 export function figureReveal(s: BoardSchedule, t: number): number {
+  if (s.figure.end <= s.figure.start) return 1;
   return Math.max(0, Math.min(1, (t - s.figure.start) / Math.max(0.01, s.figure.end - s.figure.start)));
 }
 

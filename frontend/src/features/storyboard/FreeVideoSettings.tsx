@@ -143,6 +143,23 @@ export function FreeVideoSettings({
           <input type="checkbox" checked={!!video.sfx} disabled={locked} onChange={(e) => void run(() => api.updateVideo(video.id, { sfx: e.target.checked }), e.target.checked ? "Đã bật hiệu ứng âm thanh" : "Đã tắt hiệu ứng âm thanh")} />
           Hiệu ứng âm thanh (whoosh, pop, ding, bút vẽ)
         </label>
+        <label className="block space-y-1">
+          <span className="text-xs text-muted">Tốc độ đọc</span>
+          <select
+            aria-label="Tốc độ đọc"
+            className={field}
+            disabled={locked}
+            value={String(video.speech_rate ?? 1)}
+            onChange={(e) => void run(() => api.updateVideo(video.id, { speech_rate: Number(e.target.value) }), "Đã đổi tốc độ đọc (sẽ đọc lại ở lần tạo cảnh tới)")}
+          >
+            <option value="0.95">0.95x · Chậm nhẹ</option>
+            <option value="1">1.0x · Chuẩn mặc định</option>
+            <option value="1.15">1.15x · Nhanh nhẹ</option>
+            <option value="1.2">1.2x · Nhịp Reels</option>
+            <option value="1.25">1.25x · Nhanh gọn</option>
+            <option value="1.35">1.35x · Rất nhanh</option>
+          </select>
+        </label>
         {!video.affiliate && (
           <label className="flex items-center gap-2 self-end pb-2 text-sm">
             <input

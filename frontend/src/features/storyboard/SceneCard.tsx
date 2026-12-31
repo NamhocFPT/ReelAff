@@ -21,7 +21,7 @@ import { ActingPicker } from "@/features/acting/ActingPicker";
 
 import { BackgroundPicker } from "./BackgroundPicker";
 import { HostAvatar } from "./HostAvatar";
-import { BULLET_SLOTS, DEFAULT_POSE, hostDisplayName, isBusy, POSE_LABEL, poseLabel, SCENE_STATUS, templateInfo } from "./labels";
+import { BULLET_SLOTS, DEFAULT_POSE, hostDisplayName, isBusy, poseLabel, posesFor, SCENE_STATUS, templateInfo } from "./labels";
 import { TemplatePicker } from "./TemplatePicker";
 
 export interface SceneActions {
@@ -291,7 +291,7 @@ export function SceneCard({
               onChange={(e) => actions.edit(scene.id, { pose: (e.target.value || null) as MascotPose | null })}
             >
               <option value="">Theo mẫu ({poseLabel(DEFAULT_POSE[scene.template], hostSpecies).toLowerCase()})</option>
-              {(Object.keys(POSE_LABEL) as MascotPose[]).map((p) => (
+              {posesFor(hostSpecies).map((p) => (
                 <option key={p} value={p}>
                   {poseLabel(p, hostSpecies)}
                 </option>
@@ -420,11 +420,13 @@ export function SceneCard({
               value={String(scene.duration)}
               onChange={(e) => actions.edit(scene.id, { duration: Number(e.target.value) })}
             >
-              {[3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8].map((d) => (
-                <option key={d} value={String(d)}>
-                  {d}s
-                </option>
-              ))}
+              {Array.from(new Set([1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 10, 12, scene.duration]))
+                .sort((a, b) => a - b)
+                .map((d) => (
+                  <option key={d} value={String(d)}>
+                    {d}s
+                  </option>
+                ))}
             </select>
           </label>
         </div>

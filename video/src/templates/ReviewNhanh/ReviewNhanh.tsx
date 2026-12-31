@@ -5,6 +5,7 @@ import { ActingScene } from "../../acting/ActingScene";
 import { duckGain, musicFade, sfxCues, voiceSpans } from "../../acting/sfx";
 import { fadeOut, OVERLAP, TRANSITION_FRAMES } from "./transitions";
 import { rigFor } from "../../acting/rigFor";
+import type { Pose } from "../../mascot/pose";
 import { Background, type Brand, hasOwnTitle, LAYOUTS, resolveSrc, shortLine, Stickers } from "./scenes";
 import {
   activeIndex,
@@ -47,6 +48,7 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
   musicVolume = 0.15,
   look = "color",
   sfx,
+  continuous = false,
 }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
@@ -116,8 +118,10 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
   // Cảnh có nhân vật: chữ nằm trọn vùng trống trên đầu / dưới chân, dài quá thì thu nhỏ
   const fit = acted ? fitSubtitle(lineWords.map((w) => w.text).join(" "), subPos, subSize, { width, height }, 70 * u, 18 * u) : null;
 
+  const bgBase = boardLook ? (look === "whiteboard" ? "#FEFEFC" : "#FFFFFF") : "#111827";
+
   return (
-    <AbsoluteFill style={{ backgroundColor: "#111827", fontFamily: "Inter, 'Segoe UI', sans-serif" }}>
+    <AbsoluteFill style={{ backgroundColor: bgBase, fontFamily: "Inter, 'Segoe UI', sans-serif" }}>
       {voiceAudio && !scenes?.length ? <Audio src={resolveSrc(voiceAudio)} /> : null}
       {music ? (
         <Loop durationInFrames={Math.max(1, Math.round(total * fps))}>
@@ -132,6 +136,8 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
         const from = Math.round(s.start * fps);
         const len = Math.max(1, Math.round(s.duration * fps));
         const next = timeline[i + 1]?.transition;
+        const prev = timeline[i - 1];
+        const prevActed = Boolean(prev && !prev.background?.footage && (prev.acting || boardLook) && prev.template !== "cast");
         // Lướt / zoom / quét: cảnh trước nằm dưới thêm vài khung để cảnh sau đè lên (không lộ nền đen).
         // Tiếng vẫn dừng đúng lúc cảnh hết (Sequence tiếng riêng), nên không cắt hay chồng lời.
         const tail = next && OVERLAP.has(next) ? TRANSITION_FRAMES : 0;
@@ -155,6 +161,9 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
                 words={s.words}
                 imageSrc={resolveSrc}
                 look={look}
+                continuous={Boolean(continuous && prevActed)}
+                pose={(s.pose as Pose | null | undefined) ?? undefined}
+                customPose={Boolean(s.poseCustom)}
               />
             ) : (
               <div style={{ position: "absolute", inset: 0, filter: light ? "grayscale(1) contrast(1.08)" : look === "paint" ? "sepia(0.35) saturate(0.85)" : undefined }}>

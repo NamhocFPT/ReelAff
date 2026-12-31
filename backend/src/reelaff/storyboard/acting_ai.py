@@ -45,7 +45,7 @@ def ai_acting(llm, lines: list[str]) -> list[dict] | None:
         out = llm.parse(SYSTEM, prompt, ActingPlan, "low")
     except Exception:  # noqa: BLE001 — dùng luật
         return None
-    if len(out.scenes) != len(lines):
+    if not isinstance(out, ActingPlan) or len(out.scenes) != len(lines):
         return None
     return [s.model_dump(mode="json", exclude_none=True) for s in out.scenes]
 

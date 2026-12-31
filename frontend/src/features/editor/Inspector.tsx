@@ -1,14 +1,20 @@
 "use client";
 
 import { ArrowLeft, ArrowRight, Combine, Copy, ImagePlus, Plus, Scissors, Trash2, X } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/Card";
 import { ActingPicker } from "@/features/acting/ActingPicker";
-import { POSE_LABEL, TEMPLATES } from "@/features/storyboard/labels";
-import type { MascotPose, Scene, SceneEdit, SceneTemplate, Sticker } from "@/lib/types";
+import { HostAvatar } from "@/features/storyboard/HostAvatar";
+import { hostDisplayName, isStickman, poseLabel, posesFor, templateInfo, TEMPLATES } from "@/features/storyboard/labels";
+import type { HostRig, Look, MascotPose, Scene, SceneEdit, SceneTemplate, Sticker } from "@/lib/types";
 
 import type { SceneDraft } from "./props";
+
+export interface EditorObject {
+  kind: "caption" | "subtitle" | "character" | "sticker";
+  stickerIndex?: number;
+}
 
 export const STICKER_PRESETS = ["🔥 Hot", "✅ Đáng thử", "💡 Mẹo", "😱", "👉 Xem ngay", "⭐"];
 const input = "w-full rounded-2xl bg-surface-2 px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60";
@@ -24,6 +30,11 @@ export function Inspector({
   onSave,
   onAction,
   onPickBackground,
+  hostName,
+  hostSpecies,
+  hostRig,
+  look,
+  activeObj,
   extra,
 }: {
   scene: Scene;
@@ -36,14 +47,45 @@ export function Inspector({
   onSave: (edit: SceneEdit) => void;
   onAction: (a: "duplicate" | "split" | "merge" | "delete" | "left" | "right" | "clear-bg") => void;
   onPickBackground: () => void;
+  hostName?: string;
+  hostSpecies?: string;
+  hostRig?: HostRig | null;
+  look?: Look | null;
+  activeObj?: EditorObject | null;
   extra?: ReactNode;
 }) {
   const [custom, setCustom] = useState("");
+  const captionRef = useRef<HTMLInputElement>(null);
+  const poseRef = useRef<HTMLSelectElement>(null);
+  const extraRef = useRef<HTMLDivElement>(null);
+  const stickerRefs = useRef<(HTMLInputElement | null)[]>([]);
+
+  useEffect(() => {
+    if (!activeObj) return;
+    if (activeObj.kind === "caption") {
+      captionRef.current?.focus();
+      captionRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    } else if (activeObj.kind === "character") {
+      poseRef.current?.focus();
+      poseRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    } else if (activeObj.kind === "subtitle") {
+      extraRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    } else if (activeObj.kind === "sticker" && activeObj.stickerIndex != null) {
+      const el = stickerRefs.current[activeObj.stickerIndex];
+      el?.focus();
+      el?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    }
+  }, [activeObj]);
+
   const caption = draft.caption ?? scene.caption;
   const narration = draft.narration ?? scene.narration;
   const duration = draft.duration ?? scene.duration;
   const stickers = draft.stickers ?? scene.stickers;
   const minDur = Math.max(1, Math.min(scene.audio_duration ?? 1, 20));
+  const stick = isStickman(hostSpecies);
+  const availPoses = posesFor(hostSpecies);
+  const poseSelectVal = availPoses.includes(scene.pose) ? scene.pose : availPoses[0];
+  const ring = (match: boolean) => (match ? "rounded-2xl p-2 ring-2 ring-primary bg-primary/5 transition" : "");
 
   const setStickers = (next: Sticker[], save = false) => {
     onDraft({ ...draft, stickers: next });
@@ -58,16 +100,31 @@ export function Inspector({
 
   return (
     <section aria-label={`Chỉnh cảnh ${index + 1}`} className="space-y-4 rounded-3xl bg-surface p-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">
           Cảnh {index + 1}/{count}
         </h2>
+        {(hostSpecies || hostName) && (
+          <span className="inline-flex items-center gap-2 rounded-full bg-surface-2 py-1 pr-3 pl-1 text-xs font-medium">
+            <HostAvatar
+              hostRig={hostRig}
+              hostSpecies={hostSpecies}
+              look={look}
+              pose={scene.pose}
+              action={scene.pose_is_default ? scene.acting?.action : null}
+              size={24}
+              frameClass="size-6 rounded-full"
+            />
+            {hostDisplayName(hostName, hostSpecies)} · {stick ? "Người que" : "Linh vật"}
+          </span>
+        )}
         <span className="text-xs text-muted">{scene.audio_url ? "Đã có giọng đọc" : "Chưa có giọng đọc"}</span>
       </div>
 
-      <label className="block space-y-1">
+      <label className={`block space-y-1 ${ring(activeObj?.kind === "caption")}`}>
         <span className="text-xs text-muted">Chữ trên màn hình · tự lưu sau 1,5 giây</span>
         <input
+          ref={captionRef}
           aria-label="Chữ trên màn hình"
           className={input}
           maxLength={80}
@@ -90,32 +147,56 @@ export function Inspector({
         />
       </label>
 
-      <div className="grid grid-cols-2 gap-3">
-        <label className="block space-y-1">
-          <span className="text-xs text-muted">Mẫu cảnh (bố cục khung hình)</span>
-          <select aria-label="Mẫu cảnh" className={input} disabled={disabled} value={scene.template} onChange={(e) => onSave({ template: e.target.value as SceneTemplate })}>
-            {TEMPLATES.filter((t) => templates.includes(t.id)).map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block space-y-1">
-          <span className="text-xs text-muted">Tư thế nhân vật</span>
-          <select aria-label="Tư thế nhân vật" className={input} disabled={disabled} value={scene.pose} onChange={(e) => onSave({ pose: e.target.value as MascotPose })}>
-            {(Object.keys(POSE_LABEL) as MascotPose[]).map((p) => (
-              <option key={p} value={p}>
-                {POSE_LABEL[p]}
-              </option>
-            ))}
-          </select>
-        </label>
+      <div className={`space-y-3 ${ring(activeObj?.kind === "character")}`}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="block space-y-1">
+            <span className="text-xs text-muted">Mẫu cảnh (bố cục khung hình)</span>
+            <select aria-label="Mẫu cảnh" className={input} disabled={disabled} value={scene.template} onChange={(e) => onSave({ template: e.target.value as SceneTemplate })}>
+              {TEMPLATES.filter((t) => templates.includes(t.id)).map((t) => (
+                <option key={t.id} value={t.id}>
+                  {templateInfo(t.id, hostName, hostSpecies).label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block space-y-1">
+            <span className="text-xs text-muted">
+              {stick ? `Tư thế Người que (${hostDisplayName(hostName, hostSpecies)})` : hostSpecies ? `Tư thế ${hostDisplayName(hostName, hostSpecies)}` : "Tư thế nhân vật"}
+            </span>
+            <select ref={poseRef} aria-label="Tư thế nhân vật" className={input} disabled={disabled} value={poseSelectVal} onChange={(e) => onSave({ pose: e.target.value as MascotPose })}>
+              {availPoses.map((p) => (
+                <option key={p} value={p}>
+                  {poseLabel(p, hostSpecies)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {stick && (
+          <div className="space-y-1.5">
+            <span className="block text-[11px] text-muted">Chọn nhanh tư thế Người que ({availPoses.length} dáng):</span>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Chọn nhanh tư thế Người que">
+              {availPoses.map((p) => {
+                const active = poseSelectVal === p && !scene.pose_is_default;
+                return (
+                  <button
+                    key={p}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => onSave({ pose: p })}
+                    className={`rounded-full px-2.5 py-1 text-xs transition disabled:opacity-50 ${active ? "bg-primary font-semibold text-on-accent" : "bg-surface-2 hover:text-primary"}`}
+                  >
+                    {poseLabel(p, hostSpecies)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        {!["so_sanh", "diem_noi_bat", "cta", "dialogue", "list_tips", "fact_card", "qanda"].includes(scene.template) && (
+          <ActingPicker sceneId={scene.id} acting={scene.acting} disabled={disabled} productScene={scene.asset === "product"} onChange={(a) => onSave({ acting: a })} />
+        )}
       </div>
-
-      {!["so_sanh", "diem_noi_bat", "cta", "dialogue", "list_tips", "fact_card", "qanda"].includes(scene.template) && (
-        <ActingPicker sceneId={scene.id} acting={scene.acting} disabled={disabled} productScene={scene.asset === "product"} onChange={(a) => onSave({ acting: a })} />
-      )}
 
       <label className="block space-y-1">
         <span className="text-xs text-muted">
@@ -136,14 +217,19 @@ export function Inspector({
         />
       </label>
 
-      {extra}
+      <div ref={extraRef} className={ring(activeObj?.kind === "subtitle")}>
+        {extra}
+      </div>
 
       <div className="space-y-2">
         <p className="text-xs text-muted">Nhãn dán ({stickers.length}/4)</p>
         {stickers.map((s, i) => (
-          <div key={i} className="space-y-2 rounded-2xl bg-surface-2 p-3">
+          <div key={i} className={`space-y-2 rounded-2xl bg-surface-2 p-3 ${activeObj?.kind === "sticker" && activeObj.stickerIndex === i ? "ring-2 ring-primary" : ""}`}>
             <div className="flex gap-2">
               <input
+                ref={(el) => {
+                  stickerRefs.current[i] = el;
+                }}
                 aria-label={`Chữ nhãn ${i + 1}`}
                 className={input}
                 maxLength={40}

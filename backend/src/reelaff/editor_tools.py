@@ -58,7 +58,8 @@ PACING_PRESETS: dict[str, dict] = {
         "label": "Nhịp nhanh",
         "hint": "Cảnh ngắn sát giọng đọc, chuyển cảnh cắt/zoom, chữ to.",
         "transitions": ("cut", "zoom"),
-        "tail": 0.0,
+        "tail": 0.05,
+        "min": 1.0,
         "text": "noi_bat",
     },
     "review_chi_tiet": {
@@ -134,20 +135,24 @@ def cut_audio(src: Path, dst: Path, start: float, end: float, ffmpeg: str) -> No
         raise RuntimeError(res.stderr.decode("utf-8", "ignore")[:300] or "ffmpeg lỗi")
 
 
-def pacing_changes(preset: str, scenes: list[Scene]) -> list[dict]:
+def pacing_changes(preset: str, scenes: list[Scene], *, cut_only: bool = False) -> list[dict]:
     """Thay đổi cho từng cảnh khi áp dụng một mẫu nhịp (không đụng lời đọc)."""
     p = PACING_PRESETS[preset]
     style = TEXT_PRESETS[p["text"]]["style"]
+    min_dur = float(p.get("min", 3.0))
+    gap = 0.05 if preset == "nhip_nhanh" else 0.2
+    cap = 12.0 if preset == "nhip_nhanh" else 8.0
     out = []
     for i, s in enumerate(scenes):
+        tr = "cut" if (i == 0 or cut_only) else p["transitions"][(i - 1) % len(p["transitions"])]
         ch: dict = {
-            "transition": "cut" if i == 0 else p["transitions"][(i - 1) % len(p["transitions"])],
+            "transition": tr,
             "text_style": style,
         }
         if s.audio_duration:
-            # không bao giờ ngắn hơn giọng đọc (trần 8 giây chỉ áp dụng cho phần thừa)
-            want = min(8.0, max(3.0, s.audio_duration + p["tail"]))
-            ch["duration"] = round(max(want, s.audio_duration + 0.2), 2)
+            # không bao giờ ngắn hơn giọng đọc (trần áp dụng cho phần thừa)
+            want = min(cap, max(min_dur, s.audio_duration + p["tail"]))
+            ch["duration"] = round(max(want, s.audio_duration + gap), 2)
         out.append({"scene_id": s.id, "changes": ch})
     return out
 

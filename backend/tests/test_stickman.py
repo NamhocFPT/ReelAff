@@ -96,6 +96,15 @@ def test_choosing_stickman_host_forces_whiteboard_and_rig(auth_client):
         and switched["look"] == "whiteboard"
         and switched["sfx"] is True
     )
+    # Tư thế riêng của người que + poseCustom + tốc độ đọc kiểu CapCut (0.5..2.0)
+    sb_scenes = auth_client.get(f"/api/videos/{plain['id']}/storyboard").json()["scenes"]
+    sc_id = sb_scenes[0]["id"]
+    p_res = auth_client.patch(f"/api/scenes/{sc_id}", json={"pose": "hands_hips"})
+    assert p_res.status_code == 200 and p_res.json()["scenes"][0]["pose"] == "hands_hips"
+    ep = auth_client.get(f"/api/videos/{plain['id']}/editor-props").json()
+    assert ep["scenes"][0]["pose"] == "hands_hips" and ep["scenes"][0]["poseCustom"] is True
+    sp = auth_client.patch(f"/api/videos/{plain['id']}", json={"speech_rate": 1.75})
+    assert sp.status_code == 200 and sp.json()["video"]["speech_rate"] == 1.75
 
 
 def test_publishing_kit_and_cover(auth_client, tmp_path):

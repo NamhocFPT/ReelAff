@@ -118,6 +118,7 @@ def ref_out(r: Reference) -> dict:
         "duration_s": r.duration_s,
         "cuts": r.cuts,
         "pacing": pacing(r.transcript, r.duration_s, r.cuts),
+        "segments": a.get("segments") or [],
         "analysis": a,
         "provider": r.provider,
         "note": r.note,
@@ -125,6 +126,19 @@ def ref_out(r: Reference) -> dict:
         "own_footage": r.own_footage and r.footage_asset_id is not None,
         "created_at": r.created_at.isoformat(),
     }
+
+
+def _full_transcript(pasted: str, a: AnalysisOut) -> str:
+    if pasted.strip():
+        return pasted.strip()
+    raw = (a.transcript or "").strip()
+    segs = [s.text.strip() for s in (a.segments or []) if s.text.strip()]
+    if not segs:
+        return raw
+    joined = "\n".join(segs)
+    if not raw or len(joined.split()) >= len(raw.split()) * 0.85:
+        return joined
+    return raw
 
 
 def _save(
@@ -142,7 +156,7 @@ def _save(
     note: str = "",
     video_id: int | None = None,
 ) -> Reference:
-    text = (transcript or a.transcript or "").strip()
+    text = _full_transcript(transcript, a)
     data = a.model_dump()
     data.pop("transcript", None)
     r = Reference(

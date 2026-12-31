@@ -163,6 +163,8 @@ export const sceneSchema = z.object({
   acting: actingSchema.nullish(),
   template: z.enum(SCENE_TEMPLATES).default("classic"),
   pose: z.enum(POSES).nullish(),
+  /** True nếu người dùng chủ động đổi tư thế cho cảnh này (ưu tiên vẽ đúng tư thế đó). */
+  poseCustom: z.boolean().nullish(),
   /** Gạch đầu dòng (Điểm nổi bật) hoặc 2 vế so sánh (Trước / Sau). */
   bullets: z.array(z.string().max(80)).max(3).nullish(),
   /** Ai đang nói: vẹt, bạn diễn, hoặc (truyện) khoá nhân vật trong `cast` / "narrator". */
@@ -222,6 +224,8 @@ export const reviewNhanhSchema = z
     look: z.enum(LOOKS).default("color"),
     /** Âm thanh hiệu ứng tự tạo (data URL theo loại); trống = không có hiệu ứng. */
     sfx: z.record(z.string()).nullish(),
+    /** Chuyển cảnh nối tiếp không xoá nhân vật vẽ lại ở mỗi nhịp. */
+    continuous: z.boolean().optional(),
   })
   .superRefine((p, ctx) => {
     if (!p.scenes?.length && !p.lines?.length) {

@@ -242,6 +242,9 @@ export const api = {
     preset?: Preset;
     host_id?: number | null;
     series_id?: number | null;
+    reference_id?: number;
+    preserve_beats?: boolean;
+    speech_rate?: number;
   }) =>
     request<Storyboard>("POST", "/api/videos", b),
   getBrief: () => request<Brief>("GET", "/api/brief"),
@@ -266,6 +269,7 @@ export const api = {
       host_id?: number;
       look?: Look;
       sfx?: boolean;
+      speech_rate?: number;
       use_friend?: boolean;
       friend_voice?: string;
       product_id?: number;

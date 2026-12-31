@@ -176,7 +176,8 @@ def transcribe_local(path: Path) -> str | None:
     try:
         model = WhisperModel("small", device="cpu", compute_type="int8")
         segments, _ = model.transcribe(str(path), language="vi")
-        return " ".join(s.text.strip() for s in segments).strip() or None
+        lines = [s.text.strip() for s in segments if s.text.strip()]
+        return "\n".join(lines).strip() or None
     except Exception:  # noqa: BLE001
         return None
 
@@ -190,10 +191,27 @@ class BeatOut(BaseModel):
     seconds: float | None = Field(default=None, description="Khoảng thời lượng (giây) nếu biết")
 
 
+class SegmentOut(BaseModel):
+    text: str = Field(description="Nguyên văn câu / nhịp thoại (đầy đủ từ, không tóm tắt)")
+    start: float | None = Field(default=None, description="Giây bắt đầu trong video gốc")
+    end: float | None = Field(default=None, description="Giây kết thúc trong video gốc")
+    duration: float | None = Field(default=None, description="Thời lượng đoạn này (giây)")
+
+
 class AnalysisOut(BaseModel):
     title: str = Field(description="Tóm tắt chủ đề video mẫu, tối đa 12 từ")
     topic: str = Field(description="Chủ đề chung (không nhắc tên kênh gốc), tối đa 8 từ")
-    transcript: str = Field(default="", description="Lời thoại nghe / đọc được (nếu xem video)")
+    transcript: str = Field(
+        default="",
+        description=(
+            "Nguyên văn ĐẦY ĐỦ 100% lời thoại nghe / đọc được từ giây đầu tới giây cuối, "
+            "không tóm tắt hay bỏ sót đoạn nào"
+        ),
+    )
+    segments: list[SegmentOut] = Field(
+        default_factory=list,
+        description="Tách lời thoại thành từng câu/nhịp đúng theo nhịp cắt của video gốc",
+    )
     hook_type: str = Field(
         description="Kiểu mở đầu: câu hỏi / con số gây tò mò / nỗi đau / kết quả trước..."
     )
@@ -338,9 +356,13 @@ def ai_analysis_media(
         f"\nLời thoại người dùng cung cấp thêm:\n{transcript[:6000]}" if transcript.strip() else ""
     )
     prompt = (
-        "Xem video này. Ghi lại lời thoại (transcript) nghe được, đếm ước lượng số lần chuyển "
-        "cảnh và thời lượng, rồi phân tích cấu trúc: mở đầu 3 giây, các nhịp, nhịp độ, chữ trên "
-        f"màn hình, kêu gọi hành động, kỹ thuật thuyết phục, vì sao hiệu quả, điểm yếu.{extra}"
+        "Xem toàn bộ video từ giây đầu tiên tới giây cuối cùng. "
+        "1) Chép NGUYÊN VĂN ĐẦY ĐỦ 100% lời thoại (transcript) nghe được (hoặc chữ nói/sub trên "
+        "video), tuyệt đối KHÔNG tóm tắt, KHÔNG rút gọn hay bỏ sót phần đầu/giữa/cuối. "
+        "2) Tách vào `segments` theo đúng từng câu / nhịp cắt cảnh của video gốc kèm start/end/"
+        "duration (giây). "
+        "3) Đếm ước lượng số lần chuyển cảnh và thời lượng tổng, rồi phân tích cấu trúc: mở đầu "
+        f"3 giây, các nhịp, nhịp độ, chữ trên màn hình, kêu gọi hành động, kỹ thuật.{extra}"
     )
     return llm.parse_media(
         ANALYZE_SYSTEM, prompt, AnalysisOut, youtube_url=youtube, file_path=file_path

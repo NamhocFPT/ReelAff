@@ -4,12 +4,25 @@ import { describe, expect, it } from "vitest";
 import { ACTION_IDS } from "../acting/catalog";
 import { boardSchedule, figureReveal, wordsShown } from "../acting/board";
 import { SFX_KINDS, sfxCues } from "../acting/sfx";
+import { POSES } from "./pose";
 import { RIG, STROKES, stickJoints, stickPose, strokeProgress } from "./stickRig";
 import { Stickman } from "./Stickman";
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
 describe("khung xương người que", () => {
+  it("mọi tư thế người que cho khớp hợp lệ, giữ nguyên độ dài xương", () => {
+    for (const p of POSES) {
+      const j = stickJoints(stickPose(null, p, 0.5));
+      expect(dist(j.shoulder, j.elbowL)).toBeCloseTo(RIG.upperArm, 3);
+      expect(dist(j.elbowL, j.handL)).toBeCloseTo(RIG.foreArm, 3);
+      expect(dist(j.shoulder, j.elbowR)).toBeCloseTo(RIG.upperArm, 3);
+      expect(dist(j.elbowR, j.handR)).toBeCloseTo(RIG.foreArm, 3);
+      expect(dist(j.hip, j.kneeL)).toBeCloseTo(RIG.thigh, 3);
+      expect(dist(j.kneeL, j.footL)).toBeCloseTo(RIG.shin, 3);
+    }
+  });
+
   it("mọi hoạt cảnh cho tư thế hợp lệ, giữ nguyên độ dài xương ở mọi thời điểm", () => {
     for (const a of ACTION_IDS) {
       for (const t of [0, 0.37, 1.2, 2.9]) {

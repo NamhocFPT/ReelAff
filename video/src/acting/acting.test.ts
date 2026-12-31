@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { sceneSchema } from "../templates/ReviewNhanh/schema";
+import { boardSchedule, figureReveal } from "./board";
 import { ACTION_IDS, ACTIONS, actionSpec, PROPS, STAGES } from "./catalog";
 import { cameraAt, motionAt } from "./motion";
 
@@ -37,5 +38,11 @@ describe("chuyển động", () => {
     expect(cameraAt("zoom_in", 0, 4).scale).toBe(1);
     expect(cameraAt("zoom_in", 4, 4).scale).toBeCloseTo(1.08);
     expect(cameraAt("static", 2, 4)).toEqual({ scale: 1, x: 0 });
+  });
+
+  it("chế độ nối tiếp không xoá nhân vật về 0 ở mỗi cảnh", () => {
+    const sched = boardSchedule(2, 2.0, true);
+    expect(figureReveal(sched, 0)).toBe(1);
+    expect(sched.textFrom).toBe(0);
   });
 });

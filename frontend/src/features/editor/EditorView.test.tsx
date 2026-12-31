@@ -131,6 +131,57 @@ describe("EditorView", () => {
     await userEvent.click(screen.getByRole("button", { name: "Xoá cảnh" }));
     await waitFor(() => expect(f.mock.calls.some(([u, i]) => String(u) === "/api/scenes/1" && i?.method === "DELETE")).toBe(true));
   });
+
+  it("click chọn chữ trên hình, chỉnh tốc độ CapCut và hiện đủ tư thế Người que", async () => {
+    const stick = storyboard(
+      [
+        scene(1, {
+          template: "talk",
+          asset: "mascot",
+          pose: "wave",
+          stickers: [{ text: "🔥 Hot", x: 50, y: 40, size: 1 }],
+        }),
+      ],
+      {},
+      {
+        kind: "free",
+        affiliate: false,
+        look: "whiteboard",
+        speech_rate: 1,
+        host_id: 11,
+        host_name: "Que",
+        host_species: "stickman",
+        host_rig: { name: "Que", color: "#1F2937", accent: "#E63946", species: "stickman", hair: "short", show: true },
+      },
+    );
+    const f = routeFetch({
+      "GET /api/videos/7/storyboard": stick,
+      "GET /api/videos/7/editor-props": props(1),
+      "PATCH /api/scenes/1": stick,
+      "PATCH /api/videos/7": { ...stick, video: { ...stick.video, speech_rate: 1.5 } },
+    });
+    view();
+    // Click trực tiếp chữ trên khung hình -> focus vào ô sửa chữ trên màn hình
+    await userEvent.click(await screen.findByRole("button", { name: "Chọn chữ trên màn hình" }));
+    expect(screen.getByLabelText("Chữ trên màn hình")).toHaveFocus();
+    expect(screen.getByText(/Đang chọn:/)).toHaveTextContent("Chữ trên màn hình");
+
+    // Click nhãn dán trên khung hình -> focus vào ô sửa nhãn dán đó
+    await userEvent.click(screen.getByRole("button", { name: /Chọn nhãn dán 1/ }));
+    expect(screen.getByLabelText("Chữ nhãn 1")).toHaveFocus();
+
+    // Chỉ hiện nhãn & tư thế Người que (không còn "Vẹt nói" hay "Vẫy cánh chào")
+    expect(screen.queryByRole("option", { name: "Vẹt nói" })).toBeNull();
+    expect(screen.getByRole("option", { name: "Người que nói" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Vẫy cánh chào" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Chống nạnh tự tin" }));
+    await waitFor(() => expect(bodyOf(f, "PATCH", "/api/scenes/1")).toContainEqual({ pose: "hands_hips" }));
+
+    // Tốc độ video kiểu CapCut -> bấm 1.5x rồi Áp dụng
+    await userEvent.click(screen.getByRole("button", { name: "1.5x" }));
+    await userEvent.click(screen.getByRole("button", { name: "Áp dụng 1.5x" }));
+    await waitFor(() => expect(bodyOf(f, "PATCH", "/api/videos/7")).toEqual([{ speech_rate: 1.5 }]));
+  });
 });
 
 describe("props xem trước", () => {

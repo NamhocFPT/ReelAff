@@ -21,8 +21,10 @@ MIN_SCENES, MAX_SCENES = 4, 8
 STORY_MAX_SCENES = 24  # truyện: mỗi câu thoại một cảnh (một người nói, một giọng)
 
 
-def scene_cap(scenes) -> int:
-    """Số cảnh tối đa: truyện (mẫu Cả dàn nhân vật) được nhiều cảnh hơn video thường."""
+def scene_cap(scenes, video=None) -> int:
+    """Số cảnh tối đa: truyện (mẫu Cả dàn nhân vật) hoặc video theo nhịp mẫu được tới 24 cảnh."""
+    if getattr(video, "preserve_beats", False) or len(scenes) > MAX_SCENES:
+        return STORY_MAX_SCENES
     return (
         STORY_MAX_SCENES
         if any(str(getattr(x, "template", "")) == "cast" for x in scenes)
@@ -299,6 +301,105 @@ def split_by_rules(script: str) -> list[SceneDraft]:
         caption = CTA_CAPTION if role == SceneRole.CTA else short_caption(text)
         drafts.append(SceneDraft(role, text, caption, visual, asset, icon, estimate_duration(text)))
     return enforce_rules(drafts)
+
+
+def _split_phrase(text: str, max_words: int = 16) -> list[str]:
+    """Ngắt câu quá dài tại dấu phẩy / dấu nối để giữ nhịp cắt nhanh, gọn."""
+    items = [text]
+    while any(word_count(x) > max_words and re.search(r"[,;—–]", x) for x in items):
+        next_items: list[str] = []
+        changed = False
+        for x in items:
+            if word_count(x) > max_words and (m := re.search(r"[,;—–]\s+", x)):
+                left, right = x[: m.start()].strip(), x[m.end() :].strip()
+                if word_count(left) >= 3 and word_count(right) >= 3:
+                    next_items.extend([left, right])
+                    changed = True
+                    continue
+            next_items.append(x)
+        items = next_items
+        if not changed:
+            break
+    return items
+
+
+def _beat_duration(text: str, wps: float = 3.3, seg: dict | None = None) -> float:
+    seg_dur = None
+    if isinstance(seg, dict):
+        d = seg.get("duration")
+        if isinstance(d, int | float) and d > 0.6:
+            seg_dur = float(d)
+        elif (
+            isinstance(seg.get("start"), int | float)
+            and isinstance(seg.get("end"), int | float)
+            and float(seg["end"]) > float(seg["start"]) + 0.6
+        ):
+            seg_dur = float(seg["end"]) - float(seg["start"])
+    if seg_dur is not None:
+        return round(min(12.0, max(1.0, seg_dur)), 2)
+    raw = word_count(text) / max(2.8, wps) + 0.12
+    return round(min(12.0, max(1.0, raw)), 2)
+
+
+def split_by_beats(
+    script: str,
+    affiliate: bool = False,
+    segments: list[dict] | None = None,
+    target_wps: float | None = None,
+) -> list[SceneDraft]:
+    """Tách đúng từng nhịp video mẫu (giữ nguyên các dòng, tối đa 24 cảnh, không gộp 8 cảnh)."""
+    raw_lines = [ln.strip(" -•\t") for ln in script.replace("\r", "").splitlines() if ln.strip()]
+    if len(raw_lines) >= 2:
+        units = raw_lines
+    else:
+        units = []
+        for s in sentences(script):
+            units.extend(_split_phrase(s))
+    parts = [strip_links(u) for u in units if strip_links(u)]
+    wps = max(2.8, min(4.8, float(target_wps or 3.3)))
+    segs = segments or []
+    drafts: list[SceneDraft] = []
+    n = len(parts)
+    for i, text in enumerate(parts):
+        seg = segs[i] if i < len(segs) else None
+        dur = _beat_duration(text, wps, seg)
+        if affiliate:
+            role = (
+                SceneRole.HOOK
+                if i == 0
+                else SceneRole.CTA
+                if i == n - 1
+                else SceneRole.PRODUCT
+                if i % 2 == 1
+                else SceneRole.PROOF
+            )
+            tpl = (
+                SceneTemplate.HOOK
+                if i == 0
+                else SceneTemplate.CTA
+                if i == n - 1
+                else SceneTemplate.SAN_PHAM
+            )
+            asset = SceneAsset.PRODUCT
+        else:
+            role = SceneRole.HOOK if i == 0 else SceneRole.CTA if i == n - 1 else SceneRole.PROOF
+            tpl = SceneTemplate.TALK if i in (0, n - 1) else SceneTemplate.STORY
+            asset = SceneAsset.MASCOT
+        drafts.append(
+            SceneDraft(
+                role=role,
+                narration=text,
+                caption=short_caption(text),
+                visual="",
+                asset=asset,
+                duration=dur,
+                template=tpl,
+                pose=DEFAULT_POSE[tpl],
+            )
+        )
+    if len(drafts) > STORY_MAX_SCENES:
+        drafts = merge_to_max(drafts, STORY_MAX_SCENES)
+    return drafts
 
 
 # ---------- Chia bằng Claude ----------

@@ -82,8 +82,8 @@ def duplicate_scene(
 ) -> dict:
     scene, video = owned_scene(session, user, scene_id)
     scenes = ensure_editable(session, video)
-    if len(scenes) >= scene_cap(scenes):
-        raise _conflict(f"Tối đa {scene_cap(scenes)} cảnh")
+    if len(scenes) >= scene_cap(scenes, video):
+        raise _conflict(f"Tối đa {scene_cap(scenes, video)} cảnh")
     copy = Scene(
         video_id=video.id,
         role=scene.role,

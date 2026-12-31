@@ -349,6 +349,7 @@ export function ApplyPanel({ r, initialMode = "structure", cast: given }: { r: R
   const [directTitle, setDirectTitle] = useState(() => (r.title || r.analysis.topic || "").trim());
   const [directScript, setDirectScript] = useState(() => origTranscript);
   const [directCaption, setDirectCaption] = useState(() => (r.title || "").trim());
+  const [preserveBeats, setPreserveBeats] = useState(true);
   const applyBg = useBgTask<ReferenceApply>(
     `refs:apply:${r.id}`,
     (next) => {
@@ -465,6 +466,8 @@ export function ApplyPanel({ r, initialMode = "structure", cast: given }: { r: R
         preset: cast.preset,
         host_id: cast.host_id,
         series_id: cast.series_id,
+        reference_id: r.id,
+        preserve_beats: preserveBeats,
       });
       router.push(`/videos/${sb.video.id}`);
     } catch (e) {
@@ -628,6 +631,20 @@ export function ApplyPanel({ r, initialMode = "structure", cast: given }: { r: R
                 </div>
               )}
             </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={preserveBeats}
+                onChange={(e) => setPreserveBeats(e.target.checked)}
+                className="size-4 accent-[var(--color-primary)]"
+              />
+              <span>
+                Tách đúng từng dòng theo nhịp video mẫu &amp; đọc nhanh rõ
+                {r.pacing?.words_per_sec ? (
+                  <span className="text-muted"> ({r.pacing.words_per_sec} từ/s · cắt liền mạch)</span>
+                ) : null}
+              </span>
+            </label>
             <label className="block space-y-1.5">
               <span className="text-sm font-medium">Caption &amp; hashtag bài đăng</span>
               <textarea

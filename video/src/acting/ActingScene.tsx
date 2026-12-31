@@ -176,7 +176,10 @@ export const ActingScene: React.FC<{
   words?: { text: string; start: number; end: number }[] | null;
   imageSrc?: (src: string) => string;
   look?: Look | null;
-}> = ({ acting, rig, caption, duration, productImage, words, imageSrc = (s) => s, look: lookIn }) => {
+  continuous?: boolean;
+  pose?: Pose | null;
+  customPose?: boolean;
+}> = ({ acting, rig, caption, duration, productImage, words, imageSrc = (s) => s, look: lookIn, continuous = false, pose: poseOverride, customPose = false }) => {
   const look: Look = lookIn ?? "color";
   const board = look === "mono" || look === "whiteboard";
   const frame = useCurrentFrame();
@@ -185,6 +188,8 @@ export const ActingScene: React.FC<{
   const u = Math.min(width, height) / 1080;
   const enter = spring({ frame, fps, config: { damping: 14 } });
   const spec = actionSpec(acting.action);
+  const activePose = ((customPose && poseOverride ? poseOverride : (poseOverride ?? spec.pose)) as Pose);
+  const activeAction = customPose && poseOverride ? null : spec.id;
   const stage = acting.setting || spec.stage;
   // Danh sách rỗng = cố ý không đạo cụ (lời cảnh không nhắc tới); thiếu hẳn = theo hành động
   const props = Array.isArray(acting.props) ? acting.props : spec.props;
@@ -203,12 +208,12 @@ export const ActingScene: React.FC<{
   const expression = EXPRESSION[acting.emotion || spec.emotion] ?? (rig.expression as Expression) ?? "happy";
   const charSpec = { color: rig.color, accent: rig.accent, species: rig.species ?? "parrot", accessory: acting.costume ?? spec.costume ?? rig.accessory ?? "none", outfit: rig.outfit ?? "none", outfitColor: rig.outfitColor ?? null, expression, hair: rig.hair ?? null } as Parameters<typeof Character>[0]["spec"];
   const stick = charSpec.species === "stickman";
-  const sched = board ? boardSchedule(props.length, duration) : null;
+  const sched = board ? boardSchedule(props.length, duration, continuous) : null;
   const reveal = sched ? figureReveal(sched, t) : null;
   const mascot = (
     <foreignObject x={-s / 2} y={lying ? -s * 0.6 : -s * 1.2} width={s} height={s * 1.25} style={{ overflow: "visible" }}>
       <div style={{ width: s, filter: board && !stick ? "grayscale(1) contrast(1.15)" : undefined, opacity: board && !stick ? Math.min(1, (reveal ?? 1) * 1.5) : 1 }}>
-        <Character spec={charSpec} t={t} pose={spec.pose as Pose} size={s} words={words ?? undefined} action={spec.id} look={look} reveal={stick ? reveal : null} />
+        <Character spec={charSpec} t={t} pose={activePose} size={s} words={words ?? undefined} action={activeAction} look={look} reveal={stick ? reveal : null} />
       </div>
     </foreignObject>
   );
@@ -219,9 +224,9 @@ export const ActingScene: React.FC<{
     return Math.max(0, Math.min(1, (t - at) / 0.18));
   };
   // Người que: đạo cụ cầm tay đi theo đúng bàn tay của khung xương
-  const hands = stick ? stickHands(spec.id, spec.pose as Pose, t) : null;
+  const hands = stick ? stickHands(activeAction, activePose, t) : null;
   const toGroup = (p: { x: number; y: number }) => ({ x: ((p.x - 100) * s) / 200, y: ((p.y - 240) * s) / 200 });
-  const stickHead = stick ? toGroup(stickJoints(stickPose(spec.id, spec.pose as Pose, t)).head) : null;
+  const stickHead = stick ? toGroup(stickJoints(stickPose(activeAction, activePose, t)).head) : null;
   const placed = props.map((id, i) => ({ id, i, ...placeProp(id, x0 + m.dx, s, lift) }));
   const inkFilter = board ? "url(#board-ink)" : look === "paint" ? "url(#paint-paper)" : undefined;
   const shownWords = sched ? wordsShown(caption, words, t, sched.textFrom, duration) : null;
@@ -286,7 +291,7 @@ export const ActingScene: React.FC<{
             </g>
           ) : null}
           {rig.show ? (
-            <g data-testid="acting-mascot" transform={lying ? `translate(540 ${lieY}) rotate(${m.rot}) scale(${m.scale})` : `translate(${x0 + m.dx} ${FLOOR + 20 + m.dy}) rotate(${m.rot}) scale(${(0.75 + enter * 0.25) * m.scale})`}>
+            <g data-testid="acting-mascot" transform={lying ? `translate(540 ${lieY}) rotate(${m.rot}) scale(${m.scale})` : `translate(${x0 + m.dx} ${FLOOR + 20 + m.dy}) rotate(${m.rot}) scale(${(continuous ? 1 : 0.75 + enter * 0.25) * m.scale})`}>
               {mascot}
               {props.includes("sunglasses") ? (
                 <g filter={inkFilter} opacity={appear(props.indexOf("sunglasses"))}>

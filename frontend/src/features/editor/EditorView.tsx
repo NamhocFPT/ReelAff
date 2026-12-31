@@ -3,7 +3,7 @@
 import { Player, type PlayerRef } from "@remotion/player";
 import { ReviewNhanh } from "@video/templates/ReviewNhanh/ReviewNhanh";
 import { dimensions, durationInFrames, FPS, sceneTimeline } from "@video/templates/ReviewNhanh/schema";
-import { ArrowLeft, CircleHelp, Download, Film, Keyboard, Pause, Play } from "lucide-react";
+import { ArrowLeft, CircleHelp, Download, Film, Gauge, Keyboard, MousePointerClick, Pause, Play } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -21,7 +21,7 @@ import { useApi } from "@/lib/useApi";
 
 import { AdvancedPanel, AiCommandBar, HistoryControls, PresetPanel, SceneStyle, SubtitleFine, WordEditor } from "./EditorPro";
 import { EditorTour, useTourSeen } from "./EditorTour";
-import { Inspector } from "./Inspector";
+import { Inspector, type EditorObject } from "./Inspector";
 import { applyDrafts, type SceneDraft, withOrigin } from "./props";
 import { type Clip, Timeline } from "./Timeline";
 import { MusicLibraryButton } from "../music/MusicPicker";
@@ -42,6 +42,9 @@ export function EditorView({ videoId, pollMs = 3000 }: { videoId: number; pollMs
   const tourSeen = useTourSeen();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [activeObj, setActiveObj] = useState<EditorObject | null>(null);
+  const [selectOnStage, setSelectOnStage] = useState(true);
+  const [speedDraft, setSpeedDraft] = useState<number | null>(null);
   const playerRef = useRef<PlayerRef>(null);
   const presets = useApi(api.editorPresets);
   // Lịch sử phiên bản: ids từ cũ -> mới, index = phiên bản đang dùng (Hoàn tác / Làm lại)
@@ -296,6 +299,20 @@ export function EditorView({ videoId, pollMs = 3000 }: { videoId: number; pollMs
   const { width, height } = dimensions(video.aspect);
   const changed = !(video.status === "pending_review" && video.render_url);
   const done = scenes.filter((s) => s.status === "done").length;
+  const savedSpeed = video.speech_rate ?? 1;
+  const speed = speedDraft ?? savedSpeed;
+  const totalSec = clips.reduce((sum, c) => sum + c.duration, 0);
+  const selStickers = sel ? (drafts[sel.id]?.stickers ?? sel.stickers) : [];
+  const objLabel =
+    activeObj?.kind === "caption"
+      ? "Chữ trên màn hình"
+      : activeObj?.kind === "character"
+        ? "Nhân vật & tư thế"
+        : activeObj?.kind === "subtitle"
+          ? "Phụ đề karaoke"
+          : activeObj?.kind === "sticker" && activeObj.stickerIndex != null
+            ? `Nhãn dán #${activeObj.stickerIndex + 1}`
+            : null;
 
   return (
     <div className="space-y-4">
@@ -348,34 +365,152 @@ export function EditorView({ videoId, pollMs = 3000 }: { videoId: number; pollMs
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(260px,380px)_1fr]">
         <div className="space-y-2 lg:sticky lg:top-4 lg:self-start">
-          <div className="mx-auto w-full max-w-[380px] overflow-hidden rounded-3xl bg-black" data-testid="editor-player" data-tour="player">
+          <div className="relative mx-auto w-full max-w-[380px] overflow-hidden rounded-3xl bg-black" data-testid="editor-player" data-tour="player">
             {live ? (
-              <Player
-                ref={playerRef}
-                component={ReviewNhanh}
-                inputProps={live}
-                durationInFrames={Math.max(1, durationInFrames(live))}
-                fps={FPS}
-                compositionWidth={width}
-                compositionHeight={height}
-                style={{ width: "100%", aspectRatio: `${width} / ${height}` }}
-                controls
-                acknowledgeRemotionLicense
-              />
+              <>
+                <Player
+                  ref={playerRef}
+                  component={ReviewNhanh}
+                  inputProps={live}
+                  durationInFrames={Math.max(1, durationInFrames(live))}
+                  fps={FPS}
+                  playbackRate={speed}
+                  compositionWidth={width}
+                  compositionHeight={height}
+                  style={{ width: "100%", aspectRatio: `${width} / ${height}` }}
+                  controls
+                  acknowledgeRemotionLicense
+                />
+                {selectOnStage && sel && (
+                  <div className="pointer-events-none absolute inset-x-0 top-0 bottom-12 z-10" aria-label="Chọn đối tượng trên khung hình">
+                    <button
+                      type="button"
+                      aria-label="Chọn chữ trên màn hình"
+                      title="Bấm để sửa chữ trên màn hình"
+                      onClick={() => setActiveObj({ kind: "caption" })}
+                      className={`pointer-events-auto absolute top-[4%] right-[6%] left-[6%] h-[18%] rounded-xl border transition ${
+                        activeObj?.kind === "caption" ? "border-primary bg-primary/10 ring-2 ring-primary/60" : "border-transparent hover:border-primary/60 hover:bg-primary/5"
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      aria-label="Chọn nhân vật và tư thế"
+                      title="Bấm để sửa tư thế & hoạt cảnh nhân vật"
+                      onClick={() => setActiveObj({ kind: "character" })}
+                      className={`pointer-events-auto absolute top-[24%] right-[18%] left-[18%] h-[44%] rounded-2xl border transition ${
+                        activeObj?.kind === "character" ? "border-primary bg-primary/10 ring-2 ring-primary/60" : "border-transparent hover:border-primary/60 hover:bg-primary/5"
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      aria-label="Chọn phụ đề"
+                      title="Bấm để chỉnh kiểu phụ đề"
+                      onClick={() => setActiveObj({ kind: "subtitle" })}
+                      className={`pointer-events-auto absolute right-[6%] bottom-[2%] left-[6%] h-[16%] rounded-xl border transition ${
+                        activeObj?.kind === "subtitle" ? "border-primary bg-primary/10 ring-2 ring-primary/60" : "border-transparent hover:border-primary/60 hover:bg-primary/5"
+                      }`}
+                    />
+                    {selStickers.map((st, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        aria-label={`Chọn nhãn dán ${idx + 1}: ${st.text}`}
+                        title={`Bấm để sửa nhãn dán “${st.text}”`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setActiveObj({ kind: "sticker", stickerIndex: idx });
+                        }}
+                        style={{ left: `${st.x}%`, top: `${st.y}%`, transform: "translate(-50%, -50%)" }}
+                        className={`pointer-events-auto absolute rounded-xl border px-3 py-1.5 text-[10px] font-semibold transition ${
+                          activeObj?.kind === "sticker" && activeObj.stickerIndex === idx
+                            ? "border-primary bg-primary/20 text-white ring-2 ring-primary"
+                            : "border-primary/40 bg-black/20 text-transparent hover:border-primary hover:bg-black/40 hover:text-white"
+                        }`}
+                      >
+                        {st.text}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
             ) : (
               <div className="flex items-center justify-center text-sm text-muted" style={{ aspectRatio: `${width} / ${height}` }}>
                 Đang tải xem trước…
               </div>
             )}
           </div>
-          <div className="flex items-center justify-center gap-3 text-xs text-muted">
+          <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-muted">
             <button type="button" onClick={() => playerRef.current?.toggle()} className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-3 py-1 text-text">
               {playing ? <Pause size={12} /> : <Play size={12} />} {playing ? "Dừng" : "Phát"}
             </button>
-            <span className="inline-flex items-center gap-1">
-              <Keyboard size={12} /> Space phát/dừng · ←/→ chọn cảnh · Ctrl+Z hoàn tác · Ctrl+D nhân bản · Delete xoá
-            </span>
+            <button
+              type="button"
+              onClick={() => setSelectOnStage((v) => !v)}
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 ${selectOnStage ? "bg-primary/15 font-medium text-primary" : "bg-surface-2 text-text"}`}
+              title="Bấm trực tiếp chữ, nhân vật, phụ đề hoặc nhãn dán trên video để chọn sửa"
+            >
+              <MousePointerClick size={12} /> {selectOnStage ? "Đang bật chọn trên hình" : "Bật chọn trên hình"}
+            </button>
           </div>
+          {objLabel && (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs">
+              <span>
+                Đang chọn: <strong>{objLabel}</strong>
+              </span>
+              <button type="button" onClick={() => setActiveObj(null)} className="text-primary hover:underline">
+                Bỏ chọn
+              </button>
+            </div>
+          )}
+          <div className="space-y-2 rounded-2xl border border-border bg-surface p-3 text-xs" aria-label="Tốc độ video">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-text">
+                <Gauge size={14} className="text-primary" /> Tốc độ video (CapCut)
+              </span>
+              <span className="tabular-nums text-muted">
+                {speed.toFixed(2).replace(/\.?0+$/, "")}x · ~{(totalSec / Math.max(0.5, speed)).toFixed(1)}s
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[0.75, 1, 1.25, 1.5, 1.75, 2].map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => setSpeedDraft(r)}
+                  className={`rounded-full px-2.5 py-1 text-xs tabular-nums transition ${Math.abs(speed - r) < 0.01 ? "bg-primary font-semibold text-on-accent" : "bg-surface-2 hover:text-primary"}`}
+                >
+                  {r}x
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                aria-label="Thanh tốc độ video"
+                type="range"
+                min={0.5}
+                max={2}
+                step={0.05}
+                value={speed}
+                onChange={(e) => setSpeedDraft(Number(e.target.value))}
+                className="min-w-0 flex-1"
+              />
+              {Math.abs(speed - savedSpeed) > 0.01 && (
+                <Button
+                  disabled={locked}
+                  onClick={() =>
+                    void runLogged(() => api.updateVideo(video.id, { speech_rate: speed }), `Tốc độ ${speed}x`).then((ok) => {
+                      if (ok) setSpeedDraft(null);
+                    })
+                  }
+                >
+                  Áp dụng {speed}x
+                </Button>
+              )}
+            </div>
+          </div>
+          <p className="flex items-center justify-center gap-1 text-center text-[11px] text-muted">
+            <Keyboard size={12} className="shrink-0" /> Space phát/dừng · ←/→ chọn cảnh · Ctrl+Z hoàn tác · Ctrl+D nhân bản · Delete xoá
+          </p>
         </div>
 
         {sel && (
@@ -388,6 +523,11 @@ export function EditorView({ videoId, pollMs = 3000 }: { videoId: number; pollMs
             draft={drafts[sel.id] ?? {}}
             templates={data.templates}
             disabled={locked}
+            hostName={video.host_name}
+            hostSpecies={video.host_species}
+            hostRig={video.host_rig}
+            look={video.look}
+            activeObj={activeObj}
             onDraft={(d) => setDrafts((all) => ({ ...all, [sel.id]: d }))}
             onSave={(edit) => void save(sel.id, edit)}
             onAction={(a) => void action(a)}

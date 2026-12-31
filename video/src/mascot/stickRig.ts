@@ -195,6 +195,33 @@ export function stickPose(action: string | null | undefined, pose: Pose, t: numb
       return { ...STAND, armL: L(-140, -25), armR: L(140, 25) };
     case "thinking":
       return { ...STAND, head: -10, armL: L(-20, 80), armR: L(25, -155) };
+    case "two_hands_up":
+      return { ...STAND, armL: L(-160, 12), armR: L(160, -12), dy: Math.sin(t * 3) * 1.5 };
+    case "thumbs_up":
+      return { ...STAND, head: -4, armL: L(-18, 15), armR: L(110, -85) };
+    case "hands_hips":
+      return { ...STAND, armL: L(-42, 72), armR: L(42, -72), legL: L(-10, 2), legR: L(10, -2) };
+    case "crossed_arms":
+      return { ...STAND, head: 4, armL: L(-32, 108), armR: L(32, -108) };
+    case "bow":
+      return { ...STAND, lean: 22, head: 14, armL: L(-18, 10), armR: L(18, -10), dy: 3 };
+    case "shrug":
+      return { ...STAND, head: -6, armL: L(-68, -45), armR: L(68, 45), dy: -1.5 };
+    case "present":
+      return { ...STAND, head: -3, armL: L(-95, -18), armR: L(95, 18) };
+    case "lean_forward":
+      return { ...STAND, lean: 12, head: -4, armL: L(-28, 35), armR: L(82 + w * 4, -20) };
+    case "cheer":
+      return {
+        ...STAND,
+        armL: L(-145 + w * 10, -15),
+        armR: L(145 - w * 10, 15),
+        legL: L(-14 - Math.abs(w) * 6, 8),
+        legR: L(14 + Math.abs(w) * 6, -8),
+        dy: -Math.abs(w) * 4,
+      };
+    case "walk":
+      return gait(t, 6, 26, 4);
     default:
       return { ...STAND, armL: L(-14 + w * 2, 10), armR: L(14 - w * 2, -10), dy: Math.sin(t * 2.4) * 1.5 };
   }

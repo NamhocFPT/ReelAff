@@ -211,6 +211,8 @@ describe("ReferencesView", () => {
       title: "Ngủ trưa 20 phút",
       topic: "Ngủ trưa 20 phút",
       script: "Ngủ trưa 20 phút là đủ tỉnh táo cho cả buổi chiều.",
+      reference_id: 7,
+      preserve_beats: true,
     });
   });
 

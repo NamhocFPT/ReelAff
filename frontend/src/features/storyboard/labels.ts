@@ -50,7 +50,38 @@ export const POSE_LABEL: Record<MascotPose, string> = {
   wing_up: "Giơ cánh",
   surprised: "Ngạc nhiên",
   thinking: "Suy nghĩ",
+  two_hands_up: "Giơ cả hai tay",
+  thumbs_up: "Giơ ngón cái / đồng ý",
+  hands_hips: "Chống nạnh tự tin",
+  crossed_arms: "Khoanh tay",
+  bow: "Cúi chào / cảm ơn",
+  shrug: "Nhún vai thắc mắc",
+  present: "Mở tay giới thiệu",
+  lean_forward: "Nghiêng người nhấn mạnh",
+  cheer: "Nhảy ăn mừng",
+  walk: "Đang bước đi",
 };
+export const PARROT_POSES: MascotPose[] = ["idle", "wave", "point_left", "point_right", "point_down", "wing_up", "surprised", "thinking"];
+export const STICKMAN_POSES: MascotPose[] = [
+  "idle",
+  "wave",
+  "point_left",
+  "point_right",
+  "point_down",
+  "wing_up",
+  "two_hands_up",
+  "thumbs_up",
+  "hands_hips",
+  "crossed_arms",
+  "bow",
+  "shrug",
+  "present",
+  "lean_forward",
+  "cheer",
+  "walk",
+  "surprised",
+  "thinking",
+];
 export const DEFAULT_POSE: Record<SceneTemplate, MascotPose> = {
   classic: "idle",
   hook: "surprised",
@@ -92,8 +123,13 @@ export const hostDisplayName = (hostName?: string, hostSpecies?: string) =>
 
 const STICK_POSES: Partial<Record<MascotPose, string>> = {
   wave: "Vẫy tay chào",
-  wing_up: "Giơ tay",
+  wing_up: "Giơ một tay",
+  thinking: "Gãi đầu suy nghĩ",
 };
+
+export function posesFor(hostSpecies?: string): MascotPose[] {
+  return isStickman(hostSpecies) ? STICKMAN_POSES : PARROT_POSES;
+}
 
 export function poseLabel(pose: MascotPose, hostSpecies?: string): string {
   return (isStickman(hostSpecies) ? STICK_POSES[pose] : undefined) ?? POSE_LABEL[pose];

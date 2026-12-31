@@ -67,8 +67,10 @@ class FakeGemini:
     provider = "gemini"
     model = "fake"
 
-    def __init__(self, main: MainOut = MAIN, error: Exception | None = None):
-        self.main, self.error = main, error
+    def __init__(
+        self, main: MainOut = MAIN, error: Exception | None = None, analysis: AnalysisOut = ANALYSIS
+    ):
+        self.main, self.error, self.analysis = main, error, analysis
         self.media_calls: list[dict] = []
         self.prompts: list[str] = []
 
@@ -78,6 +80,7 @@ class FakeGemini:
             raise self.error
         from reelaff.references.engage import DNA, Engage
         from reelaff.references.fidelity import Core, Judge
+        from reelaff.storyboard.acting_ai import ActingPlan
 
         if schema is DNA:
             return DNA(hook_mechanism="câu hỏi")
@@ -87,13 +90,15 @@ class FakeGemini:
             return Core(topic="Ngủ trưa đúng cách", hook="Ngủ trưa sai làm bạn mệt hơn")
         if schema is Judge:
             return Judge(score=9, same_topic=True)
-        return ANALYSIS if schema is AnalysisOut else self.main
+        if schema is ActingPlan:
+            return ActingPlan(scenes=[{"action": "tell"}] * str(prompt).count("Cảnh "))
+        return self.analysis if schema is AnalysisOut else self.main
 
     def parse_media(self, system, prompt, schema, youtube_url=None, file_path=None):
         self.media_calls.append({"youtube": youtube_url, "file": file_path})
         if self.error:
             raise self.error
-        return ANALYSIS
+        return self.analysis
 
 
 def _connect_gemini(client):
@@ -368,3 +373,48 @@ def test_apply_structure_and_remix_with_originality_guard(auth_client, gemini_bo
     gemini_box["llm"] = FakeGemini(error=AIError("hết hạn mức"))
     d3 = auth_client.post(f"/api/references/{ref['id']}/apply", json={"mode": "remix"}).json()
     assert d3["source"] == "rules" and "hết hạn mức" in d3["ai_error"]
+
+
+def test_preserve_beats_keeps_all_lines_and_reference_pace(auth_client, gemini_box, upstream):
+    import httpx
+
+    from reelaff.references.analysis import SegmentOut
+
+    segs = [
+        SegmentOut(text=f"Nhịp thứ {i + 1} rất ngắn và nhanh.", duration=1.8) for i in range(12)
+    ]
+    full = ANALYSIS.model_copy(
+        update={
+            "transcript": " ".join(s.text for s in segs),
+            "segments": segs,
+            "duration_estimate": 21.6,
+        }
+    )
+    upstream.hosts["www.youtube.com"] = lambda r: httpx.Response(
+        200, json={"title": "12 nhịp nhanh", "author_name": "Kênh A"}
+    )
+    gemini_box["llm"] = FakeGemini(analysis=full)
+    _connect_gemini(auth_client)
+    ref = auth_client.post(
+        "/api/references/link", json={"url": "https://youtube.com/shorts/abcdefghijk"}
+    ).json()
+    assert len(ref["transcript"].splitlines()) == 12
+    assert len(ref["segments"]) == 12
+    sb = auth_client.post(
+        "/api/videos",
+        json={
+            "topic": "Theo mẫu 12 nhịp",
+            "script": ref["transcript"],
+            "reference_id": ref["id"],
+            "preserve_beats": True,
+        },
+    ).json()
+    # không bị gộp ép xuống 8 cảnh, mọi cảnh nối tiếp bằng cut, tốc độ đọc nhanh
+    assert len(sb["scenes"]) == 12
+    assert all(sc["transition"] == "cut" for sc in sb["scenes"])
+    assert sb["video"]["preserve_beats"] is True
+    assert sb["video"]["speech_rate"] >= 1.15
+    assert any(sc["duration"] < 3.0 for sc in sb["scenes"])
+    # đổi tốc độ đọc trên trang Phân cảnh
+    upd = auth_client.patch(f"/api/videos/{sb['video']['id']}", json={"speech_rate": 1.25}).json()
+    assert upd["video"]["speech_rate"] == 1.25

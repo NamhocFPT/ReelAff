@@ -44,6 +44,7 @@ from reelaff.models import (
     Idea,
     MascotPose,
     Product,
+    Reference,
     Scene,
     SceneAsset,
     SceneRole,
@@ -62,6 +63,8 @@ from reelaff.storyboard.pipeline import (
     ASSEMBLE_JOB,
     BUSY,
     SAFE_NAME,
+    SCENE_TAIL_SECONDS,
+    _tight_tail,
     effective_duration,
     ordered_scenes,
     queue_scene,
@@ -80,6 +83,7 @@ from reelaff.storyboard.split import (
     clean_bullets,
     estimate_duration,
     scene_cap,
+    split_by_beats,
     split_script,
     strip_links,
 )
@@ -131,6 +135,10 @@ class CreateVideoIn(BaseModel):
     hook_type: str = Field(default="", max_length=20)
     rules: dict | None = None
     next_part: dict | None = None  # {title, outline}
+    # Theo video mẫu: tách đúng nhịp câu/cảnh gốc (tối đa 24 cảnh) và đọc nhanh rõ
+    reference_id: int | None = None
+    preserve_beats: bool = False
+    speech_rate: float | None = Field(default=None, ge=0.5, le=2.0)
 
     @field_validator("script")
     @classmethod
@@ -175,7 +183,7 @@ class SceneIn(BaseModel):
     asset: SceneAsset | None = None
     icon: str | None = Field(default=None, max_length=8)
     image: str | None = Field(default=None, max_length=40)  # "" = dùng ảnh chính
-    duration: float | None = Field(default=None, ge=MIN_SCENE_SECONDS, le=MAX_SCENE_SECONDS)
+    duration: float | None = Field(default=None, ge=1.0, le=12.0)
     template: SceneTemplate | None = None
     pose: MascotPose | None = None
     bullets: list[str] | None = Field(default=None, max_length=3)
@@ -223,6 +231,7 @@ class VideoSettingsIn(BaseModel):
     detach_product: bool = False  # bỏ sản phẩm -> thành video nội dung tự do
     look: str | None = None  # color | mono | whiteboard | paint
     sfx: bool | None = None
+    speech_rate: float | None = Field(default=None, ge=0.5, le=2.0)
 
 
 # ---------- Truy cập ----------
@@ -402,7 +411,7 @@ def background_out(session: Session | None, s: Scene) -> dict | None:
     }
 
 
-def scene_out(s: Scene, session: Session | None = None) -> dict:
+def scene_out(s: Scene, session: Session | None = None, tail: float = SCENE_TAIL_SECONDS) -> dict:
     elapsed = None
     if s.started_at:
         end = s.finished_at or utcnow()
@@ -431,7 +440,7 @@ def scene_out(s: Scene, session: Session | None = None) -> dict:
         "words": json.loads(s.timing_json) if s.timing_json else [],
         "speaker": s.speaker,
         "background": background_out(session, s),
-        "effective_duration": effective_duration(s),
+        "effective_duration": effective_duration(s, tail),
         "approved": s.approved,
         "status": s.status,
         "error": s.error,
@@ -456,11 +465,14 @@ def _with_flags(rows: list[dict], vis: dict) -> list[dict]:
     return rows
 
 
-def summarize(scenes: list[Scene]) -> dict:
-    total = round(sum(effective_duration(s) for s in scenes), 1)
+def summarize(
+    scenes: list[Scene], video: Video | None = None, tail: float = SCENE_TAIL_SECONDS
+) -> dict:
+    total = round(sum(effective_duration(s, tail) for s in scenes), 1)
+    cap = scene_cap(scenes, video)
     warnings = []
-    if not MIN_SCENES <= len(scenes) <= scene_cap(scenes):
-        warnings.append(f"Nên có {MIN_SCENES}–{scene_cap(scenes)} cảnh (hiện có {len(scenes)}).")
+    if not MIN_SCENES <= len(scenes) <= cap:
+        warnings.append(f"Nên có {MIN_SCENES}–{cap} cảnh (hiện có {len(scenes)}).")
     if total < ALLOWED_RANGE[0]:
         warnings.append(f"Video hơi ngắn ({total:g} giây), nên từ {ALLOWED_RANGE[0]} giây.")
     elif total > ALLOWED_RANGE[1]:
@@ -644,6 +656,9 @@ def storyboard_out(session: Session, video: Video, product: Product | None) -> d
             "template": video.template,
             "look": video.look,
             "sfx": video.sfx,
+            "pacing": video.pacing,
+            "speech_rate": getattr(video, "speech_rate", 1.0),
+            "preserve_beats": getattr(video, "preserve_beats", False),
             "style_reason": video.style_reason,
             **_host_out(session, video),
             "status": video.status,
@@ -660,8 +675,11 @@ def storyboard_out(session: Session, video: Video, product: Product | None) -> d
             "music_credit": video.music_credit,
             "rebuild_pending": video.rebuild_pending,
         },
-        "scenes": _with_flags([scene_out(s, session) for s in scenes], visual_check(video, scenes)),
-        "summary": summarize(scenes),
+        "scenes": _with_flags(
+            [scene_out(s, session, _tight_tail(video)) for s in scenes],
+            visual_check(video, scenes),
+        ),
+        "summary": summarize(scenes, video, _tight_tail(video)),
         "name_hints": name_hints(session, video, scenes),
         "voices": list(PRESET_VOICES),
         "settings": [{"id": k, "label": v} for k, v in SETTINGS.items()],
@@ -806,8 +824,42 @@ def build_video(
         body.friend_voice = guest.voice
     if voice not in PRESET_VOICES or (body.friend_voice and body.friend_voice not in PRESET_VOICES):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Chỉ dùng giọng preset VieNeu")
+    ref = session.get(Reference, body.reference_id) if body.reference_id else None
+    if body.reference_id is not None and (ref is None or ref.user_id != user.id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy video mẫu")
+    ref_segs = None
+    ref_wps = None
+    if ref is not None:
+        ref_segs = json.loads(ref.analysis_json or "{}").get("segments") or None
+        if ref.duration_s and ref.duration_s > 0 and ref.transcript.strip():
+            ref_wps = len(ref.transcript.split()) / ref.duration_s
+    speed = body.speech_rate
+    if speed is None and body.preserve_beats:
+        speed = round(min(1.35, max(1.15, (ref_wps or 3.3) / 2.8)), 2)
+
     friend_name = (kit.friend_name if kit else "") or "Mây"
-    if product is not None:
+    if body.preserve_beats:
+        from reelaff.storyboard.acting_ai import ai_acting
+
+        drafts = split_by_beats(
+            body.script,
+            affiliate=product is not None,
+            segments=ref_segs,
+            target_wps=ref_wps or (2.8 * (speed or 1.18)),
+        )
+        source = "beats"
+        if product is None and (llm := ai_client(session, c, user)) is not None:
+            if acts := ai_acting(llm, [d.narration for d in drafts]):
+                drafts = [
+                    dataclasses.replace(d, acting=a) for d, a in zip(drafts, acts, strict=True)
+                ]
+                source = f"beats+{getattr(llm, 'provider', 'ai')}"
+        title = (
+            body.title
+            or (f"Review {product.name}" if product is not None else body.topic.strip())
+            or "Video theo mẫu"
+        )
+    elif product is not None:
         drafts, source = split_script(body.script, product.name, _splitter(c, session, user))
         title = body.title or f"Review {product.name}"
     else:
@@ -849,6 +901,8 @@ def build_video(
         title=title[:120],
         voice=voice,
         aspect=body.aspect,
+        speech_rate=float(speed or 1.0),
+        preserve_beats=bool(body.preserve_beats),
         script_text=body.script,
         split_source=source,
         idea_id=idea.id if idea else None,
@@ -903,7 +957,10 @@ def build_video(
     for i, (d, (a, tr)) in enumerate(
         zip(drafts, plan_drafts(drafts, product is not None, topic, recent), strict=True)
     ):
-        session.add(_scene_from_draft(video.id, i, d, a, tr))
+        session.add(_scene_from_draft(video.id, i, d, a, "cut" if body.preserve_beats else tr))
+    if body.preserve_beats and not video.pacing:
+        session.flush()
+        apply_pacing(session, video, "nhip_nhanh", cut_only=True)
     if body.preset == "auto" and pick is not None:
         session.flush()
         chosen = bool(body.host_id or (series and series.host_id))
@@ -933,13 +990,13 @@ def build_video(
     return video, product
 
 
-def apply_pacing(session: Session, video: Video, preset: str) -> None:
+def apply_pacing(session: Session, video: Video, preset: str, *, cut_only: bool = False) -> None:
     """Chuyển cảnh + kiểu chữ theo mẫu nhịp. Không đụng thời lượng: cảnh luôn dài ít nhất bằng
     giọng đọc (effective_duration), phần thừa theo mẫu được áp khi bấm lại mẫu nhịp sau khi đọc."""
     scenes = session.exec(
         select(Scene).where(Scene.video_id == video.id).order_by(Scene.position)
     ).all()
-    for ch in pacing_changes(preset, list(scenes)):
+    for ch in pacing_changes(preset, list(scenes), cut_only=cut_only):
         s = next(x for x in scenes if x.id == ch["scene_id"])
         s.transition = ch["changes"]["transition"]
         s.text_style_json = json.dumps(ch["changes"]["text_style"], ensure_ascii=False)
@@ -1018,13 +1075,20 @@ def resplit(
     video, product = owned_video(session, user, video_id)
     for s in ensure_editable(session, video):
         session.delete(s)
-    drafts, source = _split_for(session, c, user, video, product, body.script)
+    keep_beats = bool(getattr(video, "preserve_beats", False))
+    if keep_beats:
+        drafts, source = split_by_beats(body.script, affiliate=product is not None), "beats"
+    else:
+        drafts, source = _split_for(session, c, user, video, product, body.script)
     topic = f"{video.topic} {video.title}"
     recent = recent_actions(session, video.user_id, video.id)
     for i, (d, (a, tr)) in enumerate(
         zip(drafts, plan_drafts(drafts, product is not None, topic, recent), strict=True)
     ):
-        session.add(_scene_from_draft(video.id, i, d, a, tr))
+        session.add(_scene_from_draft(video.id, i, d, a, "cut" if keep_beats else tr))
+    if keep_beats and not video.pacing:
+        session.flush()
+        apply_pacing(session, video, "nhip_nhanh", cut_only=True)
     video.script_text, video.split_source = body.script, source
     _back_to_draft(video)
     session.add(video)
@@ -1117,6 +1181,13 @@ def update_video(
         video.look = body.look
     if body.sfx is not None:
         video.sfx = body.sfx
+    if body.speech_rate is not None and abs(body.speech_rate - video.speech_rate) > 1e-3:
+        video.speech_rate = round(body.speech_rate, 2)
+        for s in scenes:  # đổi tốc độ -> cần đọc lại ở lần tạo cảnh tới
+            was_approved = s.approved
+            _reset_outputs(s)
+            s.approved = was_approved
+            session.add(s)
     if body.aspect is not None:
         if body.aspect not in ASPECTS:
             raise HTTPException(
@@ -1193,6 +1264,16 @@ def update_scene(
     ensure_editable(session, video)
     changes = body.model_dump(exclude_unset=True)
     product = owned_video(session, user, video.id)[1]
+    if (
+        "duration" in changes
+        and changes["duration"] is not None
+        and not getattr(video, "preserve_beats", False)
+        and not (MIN_SCENE_SECONDS <= changes["duration"] <= MAX_SCENE_SECONDS)
+    ):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"Thời lượng cảnh từ {MIN_SCENE_SECONDS:g} đến {MAX_SCENE_SECONDS:g} giây",
+        )
     if changes.get("template") in PRODUCT_ONLY and product is None:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -1273,8 +1354,8 @@ def add_scene(
 ) -> dict:
     video, product = owned_video(session, user, video_id)
     scenes = ensure_editable(session, video)
-    if len(scenes) >= scene_cap(scenes):
-        raise _conflict(f"Tối đa {scene_cap(scenes)} cảnh")
+    if len(scenes) >= scene_cap(scenes, video):
+        raise _conflict(f"Tối đa {scene_cap(scenes, video)} cảnh")
     index = next((i + 1 for i, s in enumerate(scenes) if s.id == body.after_id), len(scenes))
     new = Scene(
         video_id=video.id,
@@ -1349,8 +1430,8 @@ def split_scene(
 ) -> dict:
     scene, video = owned_scene(session, user, scene_id)
     scenes = ensure_editable(session, video)
-    if len(scenes) >= scene_cap(scenes):
-        raise _conflict(f"Tối đa {scene_cap(scenes)} cảnh")
+    if len(scenes) >= scene_cap(scenes, video):
+        raise _conflict(f"Tối đa {scene_cap(scenes, video)} cảnh")
     try:
         first, second = split_text(scene.narration)
     except ValueError as e:

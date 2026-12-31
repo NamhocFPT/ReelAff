@@ -45,6 +45,8 @@ from reelaff.subtitles.whisper import Transcriber, Word
 from reelaff.tts.engine import TTSEngine
 
 SCENE_TAIL_SECONDS = 0.35  # khoảng nghỉ sau lời đọc mỗi cảnh
+TIGHT_TAIL_SECONDS = 0.06  # khoảng nghỉ sát khi giữ nhịp nhanh / theo mẫu
+TIGHT_PACINGS = {"nhip_nhanh"}
 BUSY = {
     SceneStatus.QUEUED,
     SceneStatus.GENERATING_VOICE,
@@ -423,10 +425,44 @@ def default_transcriber_factory() -> Transcriber | None:
 # ---------- Props cho Remotion ----------
 
 
-def effective_duration(scene: Scene) -> float:
+def effective_duration(scene: Scene, tail: float = SCENE_TAIL_SECONDS) -> float:
     if scene.audio_duration:
-        return round(max(scene.duration, scene.audio_duration + SCENE_TAIL_SECONDS), 2)
+        return round(max(scene.duration, scene.audio_duration + tail), 2)
     return scene.duration
+
+
+def _tight_tail(video: Video | None) -> float:
+    if video is not None and (video.preserve_beats or video.pacing in TIGHT_PACINGS):
+        return TIGHT_TAIL_SECONDS
+    return SCENE_TAIL_SECONDS
+
+
+def tighten_voice(path: Path, speed: float = 1.0, trim_silence: bool = True) -> None:
+    """Cắt khoảng lặng dư đầu/cuối câu và tăng tốc nhẹ bằng ffmpeg (giữ cao độ)."""
+    exe = _ffmpeg()
+    if not exe or not path.is_file():
+        return
+    filters: list[str] = []
+    if trim_silence:
+        filters.append(
+            "silenceremove=start_periods=1:start_threshold=-40dB"
+            ":stop_periods=-1:stop_duration=0.06:stop_threshold=-40dB"
+        )
+    if 0.5 <= speed <= 2.0 and abs(speed - 1.0) > 0.01:
+        filters.append(f"atempo={speed:.2f}")
+    if not filters:
+        return
+    tmp = path.with_suffix(".tight.wav")
+    cmd = [exe, "-y", "-v", "error", "-i", str(path), "-af", ",".join(filters), str(tmp)]
+    try:
+        res = subprocess.run(cmd, capture_output=True, timeout=60, check=False)  # noqa: S603
+        if res.returncode == 0 and tmp.is_file() and tmp.stat().st_size > 0:
+            if audio_seconds(tmp) >= 0.15:
+                tmp.replace(path)
+                return
+    except Exception:  # noqa: BLE001 — lỗi ffmpeg thì giữ file gốc
+        pass
+    tmp.unlink(missing_ok=True)
 
 
 def _image_src(media_root: Path | None, product: Product | None, ref: str | None) -> str | None:
@@ -532,11 +568,13 @@ def scene_props(
     media_root: Path | None = None,
     session: Session | None = None,
     affiliate: bool = True,
+    tail: float = SCENE_TAIL_SECONDS,
 ) -> dict:
     template = scene.template if affiliate else free_template(scene.template)
     return {
         "template": template.value,
         "pose": (scene.pose or DEFAULT_POSE[template]).value,
+        "poseCustom": scene.pose is not None,
         "bullets": scene_bullets(scene) or None,
         "speaker": scene.speaker or "mascot",
         "emotion": scene.emotion or None,
@@ -549,7 +587,7 @@ def scene_props(
         "image": _image_src(media_root, product, scene.image)
         if scene.asset == SceneAsset.PRODUCT
         else None,
-        "duration": effective_duration(scene),
+        "duration": effective_duration(scene, tail),
         "audio": scene.audio_path,
         "words": json.loads(scene.timing_json) if scene.timing_json else None,
         "stickers": scene_stickers(scene) or None,
@@ -622,6 +660,7 @@ def video_props(
         "species": "cloud",
     }
     cast, _ = story_cast(session, video)
+    tail = _tight_tail(video)
     return {
         **({"cast": cast} if cast else {}),
         "productName": (product.name if product else video.title)[:80],
@@ -634,12 +673,13 @@ def video_props(
         # Không có sản phẩm -> không công khai tiếp thị, không mời xem link ở bình luận
         "disclosure": DISCLOSURE if affiliate else "",
         "ctaText": CTA_CAPTION if affiliate else "",
-        "scenes": [scene_props(s, product, media_root, session, affiliate) for s in scenes],
+        "scenes": [scene_props(s, product, media_root, session, affiliate, tail) for s in scenes],
         # Nhạc nền: tên file trong thư mục video (public dir khi dựng) — file của chính người dùng
         "music": video.music_path,
         "musicVolume": video.music_volume,
         "look": video.look if video.look in LOOKS else "color",
         "sfx": sfx_props(media_root) if video.sfx else None,
+        "continuous": bool(video.preserve_beats or video.pacing in TIGHT_PACINGS),
     }
 
 
@@ -697,9 +737,15 @@ def run_scene(session: Session, scene: Scene, deps: PipelineDeps) -> Scene:
             audio_name = f"scene{scene.id}-v{scene.attempts}.wav"
             voice = scene_voice(session, video, scene)
             deps.synthesize(scene.narration, voice, folder / audio_name)
+            rate = float(getattr(video, "speech_rate", 1.0) or 1.0)
+            tight = bool(getattr(video, "preserve_beats", False) or video.pacing in TIGHT_PACINGS)
+            if abs(rate - 1.0) > 0.01 or tight:
+                tighten_voice(folder / audio_name, speed=rate, trim_silence=tight)
             scene.audio_path = audio_name
             scene.voice_used = voice
             scene.audio_duration = round(audio_seconds(folder / audio_name), 3)
+            if tight:
+                scene.duration = round(max(1.0, scene.audio_duration + TIGHT_TAIL_SECONDS), 2)
 
             enter(SceneStatus.GENERATING_SUBTITLES)
             transcriber = deps.transcriber()
@@ -713,7 +759,7 @@ def run_scene(session: Session, scene: Scene, deps: PipelineDeps) -> Scene:
         enter(SceneStatus.RENDERING)
         preview_name = f"scene{scene.id}-v{scene.attempts}.png"
         props = video_props(video, _product, [scene], deps.media_root, session)
-        middle = int(effective_duration(scene) * 30 / 2)
+        middle = int(effective_duration(scene, _tight_tail(video)) * 30 / 2)
         deps.renderer.still(props, folder / preview_name, folder, middle)
         scene.preview_path = preview_name
 

@@ -77,6 +77,16 @@ class MascotPose(StrEnum):
     WING_UP = "wing_up"
     SURPRISED = "surprised"
     THINKING = "thinking"
+    TWO_HANDS_UP = "two_hands_up"
+    THUMBS_UP = "thumbs_up"
+    HANDS_HIPS = "hands_hips"
+    CROSSED_ARMS = "crossed_arms"
+    BOW = "bow"
+    SHRUG = "shrug"
+    PRESENT = "present"
+    LEAN_FORWARD = "lean_forward"
+    CHEER = "cheer"
+    WALK = "walk"
 
 
 class JobStatus(StrEnum):
@@ -180,6 +190,8 @@ class Video(SQLModel, table=True):
     hook_type: str = ""  # kiểu câu mở đầu (quy chế kịch bản) — để video sau đổi kiểu
     rules_json: str = ""  # kết quả kiểm quy chế kịch bản khi tạo (script_rules.Verdict.out)
     pacing: str = ""  # mẫu nhịp đã áp dụng khi tạo (editor_tools.PACING_PRESETS), "" = chưa
+    speech_rate: float = 1.0  # tốc độ đọc (>1.0 tăng tốc qua ffmpeg giữ cao độ)
+    preserve_beats: bool = False  # tách cảnh giữ nguyên từng nhịp video mẫu (tối đa 24 cảnh)
     aspect: str = "9:16"  # 9:16 | 1:1 | 16:9
     script_text: str | None = None
     split_source: str | None = None  # "claude" | "rules"

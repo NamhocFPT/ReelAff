@@ -539,7 +539,17 @@ export type MascotPose =
   | "point_down"
   | "wing_up"
   | "surprised"
-  | "thinking";
+  | "thinking"
+  | "two_hands_up"
+  | "thumbs_up"
+  | "hands_hips"
+  | "crossed_arms"
+  | "bow"
+  | "shrug"
+  | "present"
+  | "lean_forward"
+  | "cheer"
+  | "walk";
 
 export interface SceneBackground {
   id: number;
@@ -610,6 +620,9 @@ export interface Storyboard {
     /** Phong cách hình + hiệu ứng âm thanh */
     look?: Look;
     sfx?: boolean;
+    pacing?: string;
+    speech_rate?: number;
+    preserve_beats?: boolean;
     /** "Tự chọn: … – vì …" khi máy chọn phong cách theo nội dung */
     style_reason?: string;
     host_id?: number | null;
@@ -1124,6 +1137,7 @@ export interface Reference {
   duration_s: number | null;
   cuts: number | null;
   pacing: { words: number; duration_s: number | null; words_per_sec?: number | null; cuts?: number; cuts_per_10s?: number };
+  segments?: { text: string; start?: number | null; end?: number | null; duration?: number | null }[];
   analysis: ReferenceAnalysis;
   provider: "gemini" | "claude" | "rules";
   note: string;
