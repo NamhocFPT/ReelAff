@@ -22,7 +22,7 @@
    - Màn hình duyệt hàng loạt cho mọi nguồn.
    - Tự bật 3 máy chủ khi đăng nhập Windows.
 4. Luật cứng giữ nguyên: **không bao giờ tự đăng khi chưa có người duyệt** (CLAUDE.md, luật 4).
-5. Làm theo 7 pha nhỏ, mỗi pha khoảng một ngày. Rẻ và có ích nhất làm trước:
+5. Làm theo 7 pha nhỏ (+ pha 8 nhiều Page, mục 4b), mỗi pha khoảng một ngày. Rẻ và có ích nhất làm trước:
    - pha 1: tự chạy lại sau khi gián đoạn;
    - pha 2: trần chi phí ngày;
    - pha 3: khởi động cùng Windows.
@@ -183,6 +183,48 @@ Ca làm theo đúng thứ tự, mỗi bước ghi trạng thái vào DB để ch
 
 ---
 
+## 4b. Phạm vi đa tài khoản
+
+Mục tiêu bạn đặt ra: app tự quản lý nhiều tài khoản, làm nhiều video, thay phần lớn việc của người.
+Phần này nói rõ làm được gì và không làm gì.
+
+### 4b.1 Hiện trạng
+- Mỗi bản cài chỉ đăng lên **một Fanpage**: `fb_page_id`, `fb_page_token` trong `backend/src/reelaff/config.py:36-37`.
+- Giới hạn 2–3 Reel/ngày tính chung (`publishing/rules.py:15`).
+
+### 4b.2 Được phép (sẽ đưa vào kế hoạch)
+- **Nhiều Fanpage hoặc thương hiệu mà bạn sở hữu / quản trị.** Mỗi Page kết nối qua Graph API chính thức,
+  với token riêng, lưu ngoài git (luật 1 và 8).
+- **Giới hạn theo từng Page**: 2–3 Reel/ngày cho mỗi Page, khoảng cách giờ đăng riêng (luật 3).
+- **Nội dung riêng cho từng Page**: mỗi Page có chủ đề, nhân vật, giọng, chuỗi riêng. Video làm cho Page nào thì
+  chỉ đăng lên Page đó.
+- **Lịch riêng cho từng Page**: kế hoạch tuần, giờ đăng, hàng chờ duyệt lọc theo Page.
+- **Shopee**: chỉ Shopee Affiliate Open API (luật 5), mỗi tài khoản affiliate bạn đứng tên có app / khoá riêng.
+  Sub ID theo Page để báo cáo tách được.
+- Pha mới (sau pha 7): **Pha 8, nhiều Page**: bảng `Page` (tên, id, token được mã hoá, giới hạn/ngày),
+  `Video.page_id`, `AutopilotConfig` theo Page, bộ lọc Page ở Hàng đợi / Kho video / Báo cáo.
+
+### 4b.3 Không làm (ngoài phạm vi, không có cách lách)
+| Việc | Lý do |
+|---|---|
+| Chạy nhiều **tài khoản cá nhân**, tài khoản ảo / giả | Luật 1: chỉ Fanpage qua Graph API, không tự động hoá trang cá nhân hay nhóm, không trình duyệt giả lập. Chính sách Facebook cấm tài khoản giả |
+| Đăng **cùng một video hoặc video gần giống** lên nhiều Page / tài khoản | Bị coi là nội dung trùng lặp / spam; sai luật 9 (nội dung trung thực, có giá trị riêng) |
+| Bỏ bước **người duyệt** trước khi đăng | Luật 4: "Không có đường tắt" |
+| **Scrape** Shopee, Facebook, TikTok… | Luật 5; không tải / cào video của nền tảng |
+| Đăng từ tài khoản / Page **không phải của bạn** hoặc bạn không được quyền quản trị | Chỉ dùng token Page do chính bạn cấp qua Graph API |
+| Bất kỳ cách nào để **giấu việc các tài khoản liên quan nhau** (đổi IP, giả thiết bị, proxy xoay vòng…) | Là hành vi né kiểm duyệt của nền tảng; dễ bị khoá cả cụm tài khoản |
+
+### 4b.4 "Thay việc của người" làm được tới đâu
+- **App làm được**: tìm ý tưởng, viết lời, chia cảnh, chọn nhân vật / giọng / nhạc, dựng video, xếp lịch đăng,
+  đăng đúng giờ sau khi đã duyệt, báo cáo hoa hồng và chi phí.
+- **Vẫn cần người**:
+  - duyệt bài trước khi đăng (mỗi sáng, duyệt cả lô);
+  - kiểm tra chính sách / sự thật khi nội dung nhạy cảm;
+  - cấp và gia hạn khoá, token, giấy phép (nhạc, font).
+- Ước tính thời gian của người khi chạy đủ: khoảng 10–15 phút mỗi sáng cho mỗi Page.
+
+---
+
 ## 5. Các pha
 
 Mỗi pha khoảng một ngày, có test và tiêu chí "xong". Không gọi AI trả phí khi test (dùng giả lập).
@@ -240,9 +282,11 @@ Mỗi pha khoảng một ngày, có test và tiêu chí "xong". Không gọi AI 
 - Máy nóng / chậm khi dựng nhiều video liền: giới hạn số video mỗi ca.
 - Facebook từ chối bài: đã có thử lại và lý do tiếng Việt; không đăng bằng cách khác.
 
-**Câu hỏi cần bạn quyết**
-1. **Trần chi phí**: mỗi ngày bao nhiêu, mỗi tháng bao nhiêu (VNĐ)? Chạm trần thì dừng hẳn hay chuyển sang luật không AI?
-2. **Khung giờ chạy**: ví dụ 01:00–06:00? Mỗi đêm làm tối đa bao nhiêu video?
-3. **Máy có để bật cả đêm không?** Hay cho máy ngủ và hẹn giờ đánh thức?
-4. **Chính sách đăng**: giữ duyệt tay cho mọi video (khuyến nghị), hay sau này muốn cân nhắc tự duyệt có giới hạn?
-5. **Chuỗi chuyện**: tập mới bao lâu một lần (mỗi ngày / 2 ngày / tuần)? Duyệt lời tập riêng, hay gộp vào lúc duyệt video?
+**Câu hỏi cần bạn quyết: mặc định đề xuất (chỉ cần gật đầu, hoặc sửa con số)**
+1. **Trần chi phí AI**: 50.000đ/ngày, 500.000đ/tháng. Chạm trần thì **dừng gọi AI, chờ sang ngày / tháng sau**.
+   Không chuyển sang làm bằng luật rồi đưa thẳng lên hàng đăng.
+2. **Khung giờ chạy**: 01:00–06:00, tối đa **5 video mỗi đêm cho mỗi Page** bạn sở hữu.
+3. **Máy**: để bật trong khung giờ; tắt Sleep khi cắm sạc, có hẹn giờ đánh thức (Task Scheduler "Wake the computer").
+4. **Đăng**: giữ duyệt tay trước khi đăng; duyệt cả lô **một lần mỗi sáng**.
+5. **Chuỗi chuyện**: tối đa **1 tập/ngày** mỗi chuỗi; duyệt dàn ý **một lần** cho mỗi chuỗi; duyệt lời tập cùng lúc
+   duyệt lô buổi sáng.
