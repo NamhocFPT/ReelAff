@@ -153,7 +153,7 @@ export const ReviewNhanh: React.FC<ReviewNhanhProps> = ({
               <Background scene={s} accent={brand.accent} color={brand.color} setting={null} />
             ) : (s.acting || boardLook) && s.template !== "cast" ? (
               <ActingScene
-                acting={s.acting ?? BOARD_FALLBACK}
+                acting={s.acting ? (s.acting.emotion || !s.emotion ? s.acting : { ...s.acting, emotion: s.emotion }) : BOARD_FALLBACK}
                 rig={rigFor(s.speaker, brand, friendProps)}
                 caption={(s.acting ? "" : s.bullets?.[0] ? `${s.bullets[0]} · ` : "") + (shortLine(s) || productName)}
                 duration={s.duration}

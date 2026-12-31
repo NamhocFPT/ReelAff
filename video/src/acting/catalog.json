@@ -83,6 +83,6 @@
     { "id": "market", "label": "Chợ" }
   ],
   "props": ["sun", "lounger", "sunglasses", "bed", "dumbbell", "food", "water", "pot", "book", "phone", "bag", "cart", "gift", "umbrella", "broom", "towel", "desk", "laptop", "coins", "clock", "map", "vehicle", "gate", "flag", "throne", "gavel", "scales", "toilet", "can", "scroll", "sickle", "rice", "hoe", "pole", "anvil", "vase", "buffalo", "stone_tool", "stethoscope", "pill", "thermometer", "mat", "flask", "microscope", "cash", "wallet", "jars", "chart", "piggy", "calculator"],
-  "emotions": ["happy", "neutral", "surprised", "sad", "excited", "sleepy"],
+  "emotions": ["happy", "neutral", "surprised", "sad", "excited", "sleepy", "angry", "scared", "embarrassed", "crying", "confident", "confused"],
   "cameras": ["static", "zoom_in", "zoom_out", "pan_left", "pan_right"]
 }

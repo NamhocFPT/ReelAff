@@ -466,7 +466,20 @@ const Story: React.FC<LayoutProps> = ({ scene, brand, words, friend }) => {
   );
 };
 
-const EMOTION_POSE: Record<string, Pose> = { surprised: "surprised", happy: "wave", excited: "wave", sad: "thinking", sleepy: "idle", neutral: "idle" };
+const EMOTION_POSE: Record<string, Pose> = {
+  surprised: "surprised",
+  happy: "wave",
+  excited: "cheer",
+  sad: "thinking",
+  sleepy: "idle",
+  neutral: "idle",
+  angry: "hands_hips",
+  scared: "two_hands_up",
+  embarrassed: "shrug",
+  crying: "bow",
+  confident: "crossed_arms",
+  confused: "shrug",
+};
 
 /** Truyện: cả dàn nhân vật đứng trên sân khấu; chỉ người đang nói cử động miệng, có bảng tên. */
 const Cast: React.FC<LayoutProps> = ({ scene, words, cast }) => {
@@ -488,7 +501,7 @@ const Cast: React.FC<LayoutProps> = ({ scene, words, cast }) => {
         const talking = m.key === speaker;
         const left = slot * i + slot / 2 - size / 2;
         const flip = slot * i + slot / 2 > width / 2;
-        const spec = { species: m.species ?? "parrot", color: m.color ?? "#FAD85D", accent: m.accent ?? "#FFFFFF", accessory: m.accessory, expression: m.expression, outfit: m.outfit, outfitColor: m.outfitColor, hair: m.hair };
+        const spec = { species: m.species ?? "parrot", color: m.color ?? "#FAD85D", accent: m.accent ?? "#FFFFFF", accessory: m.accessory, expression: m.expression, emotion: talking ? scene.emotion ?? null : null, outfit: m.outfit, outfitColor: m.outfitColor, hair: m.hair };
         return (
           <div
             key={m.key}

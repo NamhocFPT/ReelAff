@@ -57,7 +57,21 @@ const LightStage: React.FC<{ look: Look; t: number }> = ({ look, t }) => {
   );
 };
 
-const EXPRESSION: Record<string, Expression> = { happy: "happy", excited: "excited", neutral: "calm", sad: "calm", sleepy: "calm", surprised: "excited" };
+// Loài khác người que chỉ có 4 nét mặt: gộp 12 cảm xúc về gần nhất. Người que vẽ đủ 12 (face.ts).
+const EXPRESSION: Record<string, Expression> = {
+  happy: "happy",
+  excited: "excited",
+  neutral: "calm",
+  sad: "calm",
+  sleepy: "calm",
+  surprised: "excited",
+  angry: "calm",
+  scared: "excited",
+  embarrassed: "cheeky",
+  crying: "calm",
+  confident: "cheeky",
+  confused: "calm",
+};
 /** Đạo cụ cầm trên tay: vẽ ở đầu cánh phải, đi theo chuyển động. */
 const HELD = new Set(["dumbbell", "water", "phone", "bag", "umbrella", "broom", "clock", "book", "sickle", "hoe", "stone_tool", "pill", "cash", "wallet", "calculator"]);
 
@@ -205,8 +219,9 @@ export const ActingScene: React.FC<{
   // Khung nhìn theo tỉ lệ video: dọc thấy cả khung; ngang / vuông giữ vùng quanh nhân vật.
   const vbH = Math.min(1920, (1080 * height) / width);
   const vbY = Math.max(0, Math.min(1920 - vbH, FLOOR + 160 - vbH));
-  const expression = EXPRESSION[acting.emotion || spec.emotion] ?? (rig.expression as Expression) ?? "happy";
-  const charSpec = { color: rig.color, accent: rig.accent, species: rig.species ?? "parrot", accessory: acting.costume ?? spec.costume ?? rig.accessory ?? "none", outfit: rig.outfit ?? "none", outfitColor: rig.outfitColor ?? null, expression, hair: rig.hair ?? null } as Parameters<typeof Character>[0]["spec"];
+  const emotion = acting.emotion || spec.emotion || null;
+  const expression = (emotion ? EXPRESSION[emotion] : null) ?? (rig.expression as Expression) ?? "happy";
+  const charSpec = { color: rig.color, accent: rig.accent, species: rig.species ?? "parrot", accessory: acting.costume ?? spec.costume ?? rig.accessory ?? "none", outfit: rig.outfit ?? "none", outfitColor: rig.outfitColor ?? null, expression: rig.species === "stickman" ? ((rig.expression as Expression) ?? "happy") : expression, emotion, hair: rig.hair ?? null } as Parameters<typeof Character>[0]["spec"];
   const stick = charSpec.species === "stickman";
   const sched = board ? boardSchedule(props.length, duration, continuous) : null;
   const reveal = sched ? figureReveal(sched, t) : null;

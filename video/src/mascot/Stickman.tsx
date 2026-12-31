@@ -5,6 +5,7 @@
  */
 import { Extras, type Accessory, type Expression } from "./Character";
 import type { Outfit } from "./Outfit";
+import { emotionFor, type FaceSpec, faceOf } from "./face";
 import { blink, darken, mouthOpen, type Pose, type TimedWord } from "./pose";
 import { type Pt, RIG, STROKES, stickJoints, stickPose, strokeProgress } from "./stickRig";
 
@@ -27,6 +28,8 @@ export interface StickmanProps {
   action?: string | null;
   accessory?: Accessory | null;
   expression?: Expression | null;
+  /** Cảm xúc của cảnh (12 loại, xem face.ts). Trống = theo tính cách nhân vật (expression). */
+  emotion?: string | null;
   outfit?: Outfit | null;
   outfitColor?: string | null;
   hair?: Hair | string | null;
@@ -103,7 +106,7 @@ function outfitArt(outfit: string, j: ReturnType<typeof stickJoints>, fill: stri
   );
 }
 
-export const Stickman: React.FC<StickmanProps> = ({ color, accent, t, size, pose = "idle", action, accessory, expression, outfit, outfitColor, hair, words, flip, look = "color", reveal }) => {
+export const Stickman: React.FC<StickmanProps> = ({ color, accent, t, size, pose = "idle", action, accessory, expression, emotion, outfit, outfitColor, hair, words, flip, look = "color", reveal }) => {
   const sketch = look === "mono" || look === "whiteboard";
   const ink = sketch ? INK : look === "paint" ? darken(color, 0.35) : color;
   const skin = look === "paint" ? "#FFF6E8" : "#FFFFFF";
@@ -125,7 +128,10 @@ export const Stickman: React.FC<StickmanProps> = ({ color, accent, t, size, pose
   const faceF = prog("face");
   const mouth = mouthOpen(words ?? undefined, t, pose);
   const closed = blink(t) > 0.5 || action === "sleep";
-  const expr = (expression ?? "happy") as Expression;
+  const surprisedPose = pose === "surprised" || action === "surprised";
+  // Cảnh "ngạc nhiên" / "buồn" (hành động) mà chưa có cảm xúc riêng: dùng nét mặt tương ứng
+  const feel = emotionFor(emotion ?? (surprisedPose ? "surprised" : action === "sad" ? "sad" : action === "sleep" ? "sleepy" : null), expression);
+  const face = faceOf(feel);
   const facing = p.facing;
   // Đầu bút: đang vẽ nét nào thì đi theo đầu nét đó
   let pen: Pt | null = null;
@@ -154,33 +160,7 @@ export const Stickman: React.FC<StickmanProps> = ({ color, accent, t, size, pose
           <g data-part="head" transform={`rotate(${p.head} ${j.head.x} ${j.head.y})`}>
             {hair && hair !== "none" && headF >= 1 && hairArt(String(hair), j.head, ink, sketch ? "#374151" : darken(accent, 0.45))}
             <circle cx={j.head.x} cy={j.head.y} r={RIG.headR} fill={headF >= 1 ? skin : "none"} stroke={ink} strokeWidth={sw - 1} {...dash(headF)} transform={`rotate(-90 ${j.head.x} ${j.head.y})`} />
-            {faceF > 0.5 && (
-              <g data-part="face" stroke={INK} fill={INK} strokeLinecap="round">
-                {[-1, 1].map((k) =>
-                  closed ? (
-                    <path key={k} d={`M ${eyeX(k) - 4} ${eyeY} Q ${eyeX(k)} ${eyeY + 3} ${eyeX(k) + 4} ${eyeY}`} strokeWidth={2.5} fill="none" />
-                  ) : (
-                    <circle key={k} cx={eyeX(k)} cy={eyeY} r={pose === "surprised" || action === "surprised" ? 4 : 3} stroke="none" />
-                  ),
-                )}
-                {expr !== "happy" && (
-                  <g data-part="brows" strokeWidth={2.5} fill="none">
-                    {[-1, 1].map((k) => (
-                      <path key={k} d={expr === "calm" ? `M ${eyeX(k) - 4} ${eyeY - 8} L ${eyeX(k) + 4} ${eyeY - 8}` : expr === "cheeky" && k > 0 ? `M ${eyeX(k) - 4} ${eyeY - 10} Q ${eyeX(k)} ${eyeY - 14} ${eyeX(k) + 4} ${eyeY - 10}` : `M ${eyeX(k) - 4} ${eyeY - 8} Q ${eyeX(k)} ${eyeY - 12} ${eyeX(k) + 4} ${eyeY - 8}`} />
-                    ))}
-                  </g>
-                )}
-                <g data-part="mouth">
-                  {mouth > 0.05 ? (
-                    <ellipse cx={j.head.x + facing * 4} cy={j.head.y + 10} rx={5} ry={1.5 + mouth * 5} stroke="none" />
-                  ) : action === "sad" ? (
-                    <path d={`M ${j.head.x - 7} ${j.head.y + 13} Q ${j.head.x} ${j.head.y + 7} ${j.head.x + 7} ${j.head.y + 13}`} strokeWidth={2.5} fill="none" />
-                  ) : (
-                    <path d={`M ${j.head.x - 8 + facing * 4} ${j.head.y + 8} Q ${j.head.x + facing * 4} ${j.head.y + 15} ${j.head.x + 8 + facing * 4} ${j.head.y + 8}`} strokeWidth={2.5} fill="none" />
-                  )}
-                </g>
-              </g>
-            )}
+            {faceF > 0.5 && <StickFace face={face} feel={feel} hx={j.head.x} hy={j.head.y} eyeX={eyeX} eyeY={eyeY} facing={facing} closed={closed} mouth={mouth} t={t} detail={faceF >= 1} />}
             {accessory && accessory !== "none" && faceF >= 1 && (
               <g transform={`translate(${j.head.x} ${j.head.y}) scale(${K}) translate(${-CRITTER.cx} ${-CRITTER.cy})`}>
                 <Extras a={CRITTER} accessory={accessory} expression="happy" accent={accentC} pose={pose} />
@@ -204,3 +184,162 @@ export function stickHands(action: string | null | undefined, pose: Pose, t: num
   const j = stickJoints(stickPose(action, pose, t));
   return { left: j.handL, right: j.handR };
 }
+
+const TEAR = "#5AB8F0";
+
+/** Mặt người que: mắt / lông mày / miệng theo cảm xúc + nước mắt, mồ hôi, má đỏ, gân giận. */
+const StickFace: React.FC<{
+  face: FaceSpec;
+  feel: string;
+  hx: number;
+  hy: number;
+  eyeX: (k: number) => number;
+  eyeY: number;
+  facing: number;
+  closed: boolean;
+  mouth: number;
+  t: number;
+  detail: boolean;
+}> = ({ face, feel, hx, hy, eyeX, eyeY, facing, closed, mouth, t, detail }) => {
+  const r = face.eyeR;
+  const mx = hx + facing * 4;
+  const my = hy + 11;
+  const eye = (k: number) => {
+    const x = eyeX(k);
+    const shut = closed && face.eyes !== "arc" && face.eyes !== "shut";
+    if (shut || face.eyes === "half") {
+      return (
+        <g key={k} data-part="eye-half">
+          <path d={`M ${x - r} ${eyeY} Q ${x} ${eyeY + 3} ${x + r} ${eyeY}`} strokeWidth={2.5} fill="none" />
+          {face.eyes === "half" && !shut && <path d={`M ${x - r + 1} ${eyeY + 1} Q ${x} ${eyeY + 5} ${x + r - 1} ${eyeY + 1} Z`} stroke="none" />}
+        </g>
+      );
+    }
+    switch (face.eyes) {
+      case "arc":
+        return <path key={k} data-part="eye-arc" d={`M ${x - r} ${eyeY + 2} Q ${x} ${eyeY - r - 1} ${x + r} ${eyeY + 2}`} strokeWidth={3} fill="none" />;
+      case "shut":
+        // nhắm chặt: mắt trái ">", mắt phải "<"
+        return <path key={k} data-part="eye-shut" d={`M ${x - k * r} ${eyeY - 4} L ${x + k * r * 0.7} ${eyeY} L ${x - k * r} ${eyeY + 4}`} strokeWidth={3} fill="none" strokeLinejoin="round" />;
+      case "wide":
+        return (
+          <g key={k} data-part="eye-wide">
+            <circle cx={x} cy={eyeY} r={r} fill="#FFFFFF" strokeWidth={2.2} />
+            <circle cx={x + facing * 1.2} cy={eyeY + 0.5} r={r * 0.38} stroke="none" />
+          </g>
+        );
+      default: {
+        const lid = face.eyes === "squint" ? -1 : face.eyes === "droop" ? 1 : 0;
+        return (
+          <g key={k} data-part={`eye-${face.eyes}`}>
+            <circle cx={x} cy={eyeY} r={r} stroke="none" />
+            {detail && <circle data-part="eye-shine" cx={x + 1.6 + facing * 0.6} cy={eyeY - 1.7} r={Math.max(1.2, r * 0.32)} fill="#FFFFFF" stroke="none" />}
+            {lid !== 0 && (
+              // mí trên: giận thì xếch xuống phía giữa mặt, buồn thì xệ xuống phía ngoài
+              <path
+                data-part="eyelid"
+                d={(() => {
+                  const hi = lid < 0 ? x + k * (r + 1) : x - k * (r + 1);
+                  const lo = lid < 0 ? x - k * (r + 1) : x + k * (r + 1);
+                  return `M ${hi} ${eyeY - r - 2} L ${hi} ${eyeY - r + 1} L ${lo} ${eyeY - r * 0.05} L ${lo} ${eyeY - r - 2} Z`;
+                })()}
+                fill="#FFFFFF"
+                stroke="none"
+              />
+            )}
+          </g>
+        );
+      }
+    }
+  };
+  const brow = (k: number) => {
+    const x = eyeX(k);
+    const y = eyeY - r - 5;
+    const inner = -k; // phía giữa mặt
+    switch (face.brows) {
+      case "flat":
+        return <path key={k} d={`M ${x - 5} ${y} L ${x + 5} ${y}`} />;
+      case "up":
+        return <path key={k} d={`M ${x - 5} ${y - 1} Q ${x} ${y - 7} ${x + 5} ${y - 1}`} />;
+      case "angry":
+        return <path key={k} d={`M ${x + inner * 6} ${y + 4} L ${x - inner * 5} ${y - 3}`} strokeWidth={3.4} />;
+      case "worried":
+        return <path key={k} d={`M ${x + inner * 6} ${y - 4} L ${x - inner * 5} ${y + 2}`} />;
+      case "one":
+        return k > 0 ? <path key={k} d={`M ${x - 5} ${y - 3} Q ${x} ${y - 10} ${x + 5} ${y - 3}`} /> : <path key={k} d={`M ${x - 5} ${y + 1} L ${x + 5} ${y + 1}`} />;
+      default:
+        return null;
+    }
+  };
+  const talking = mouth > 0.05;
+  const mouthArt = () => {
+    if (talking) {
+      const sad = face.mouth === "frown" || face.mouth === "wail";
+      return sad ? (
+        <path d={`M ${mx - 7} ${my + 4} Q ${mx} ${my - 4 - mouth * 4} ${mx + 7} ${my + 4} Z`} stroke="none" />
+      ) : (
+        <ellipse cx={mx} cy={my} rx={face.mouth === "grin" ? 7 : 5} ry={1.5 + mouth * 5} stroke="none" />
+      );
+    }
+    switch (face.mouth) {
+      case "grin":
+        return <path d={`M ${mx - 8} ${my - 2} Q ${mx} ${my - 2} ${mx + 8} ${my - 2} Q ${mx + 6} ${my + 8} ${mx} ${my + 8} Q ${mx - 6} ${my + 8} ${mx - 8} ${my - 2} Z`} stroke="none" />;
+      case "flat":
+        return <path d={`M ${mx - 6} ${my + 1} L ${mx + 6} ${my + 1}`} strokeWidth={2.5} fill="none" />;
+      case "frown":
+        return <path d={`M ${mx - 7} ${my + 4} Q ${mx} ${my - 3} ${mx + 7} ${my + 4}`} strokeWidth={2.5} fill="none" />;
+      case "o":
+        return <ellipse cx={mx} cy={my + 1} rx={4} ry={5.5} stroke="none" />;
+      case "wobble":
+        return <path d={`M ${mx - 7} ${my + 2} q 2.3 -3 4.6 0 t 4.6 0 t 4.6 0`} strokeWidth={2.2} fill="none" />;
+      case "teeth":
+        return (
+          <g>
+            <rect x={mx - 8} y={my - 2} width={16} height={7} rx={2} fill="#FFFFFF" strokeWidth={2.2} />
+            <path d={`M ${mx - 8} ${my + 1.5} L ${mx + 8} ${my + 1.5} M ${mx - 3} ${my - 2} L ${mx - 3} ${my + 5} M ${mx + 3} ${my - 2} L ${mx + 3} ${my + 5}`} strokeWidth={1.4} fill="none" />
+          </g>
+        );
+      case "smirk":
+        return <path d={`M ${mx - 6} ${my + 2} Q ${mx + 2} ${my + 5} ${mx + 8} ${my - 2}`} strokeWidth={2.5} fill="none" />;
+      case "wail": {
+        const w = 1 + Math.abs(Math.sin(t * 9)) * 0.25;
+        return <path d={`M ${mx - 8} ${my + 6} Q ${mx} ${my - 6 * w} ${mx + 8} ${my + 6} Z`} stroke="none" />;
+      }
+      default:
+        return <path d={`M ${mx - 8} ${my - 3} Q ${mx} ${my + 4} ${mx + 8} ${my - 3}`} strokeWidth={2.5} fill="none" />;
+    }
+  };
+  return (
+    <g data-part="face" data-emotion={feel} stroke={INK} fill={INK} strokeLinecap="round">
+      {face.blush && (
+        <g data-part="blush" fill="#F472B6" stroke="none" opacity={0.55}>
+          {[-1, 1].map((k) => (
+            <ellipse key={k} cx={eyeX(k) + k * 3} cy={eyeY + 8} rx={5} ry={2.6} />
+          ))}
+        </g>
+      )}
+      {[-1, 1].map(eye)}
+      {face.brows !== "none" && (
+        <g data-part="brows" strokeWidth={2.6} fill="none">
+          {[-1, 1].map(brow)}
+        </g>
+      )}
+      <g data-part="mouth">{mouthArt()}</g>
+      {face.tears > 0 && (
+        <g data-part="tears" fill={TEAR} stroke="none">
+          {[-1, 1].map((k) =>
+            face.tears === 2 ? (
+              <path key={k} d={`M ${eyeX(k) - 2} ${eyeY + 3} L ${eyeX(k) + 2} ${eyeY + 3} L ${eyeX(k) + 3 + k * 2} ${eyeY + 24} Q ${eyeX(k) + k * 2} ${eyeY + 29} ${eyeX(k) - 3 + k * 2} ${eyeY + 24} Z`} opacity={0.85} />
+            ) : k > 0 ? (
+              <path key={k} d={`M ${eyeX(k)} ${eyeY + 6 + ((t * 9) % 10)} q 3 5 0 7 q -3 -2 0 -7 Z`} />
+            ) : null,
+          )}
+        </g>
+      )}
+      {face.sweat && <path data-part="sweat" d={`M ${hx + 22} ${hy - 20} q 5 8 0 11 q -5 -3 0 -11 Z`} fill={TEAR} stroke={INK} strokeWidth={1.2} />}
+      {face.vein && (
+        <path data-part="vein" d={`M ${hx + 12} ${hy - 22} q 3 3 0 6 M ${hx + 9} ${hy - 19} q 3 -3 6 0 M ${hx + 18} ${hy - 22} q -3 3 0 6 M ${hx + 15} ${hy - 13} q 3 -3 6 0`} stroke="#DC2626" strokeWidth={2} fill="none" />
+      )}
+    </g>
+  );
+};

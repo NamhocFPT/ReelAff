@@ -22,6 +22,8 @@ export interface CharacterSpec {
   accent: string;
   accessory?: Accessory | null;
   expression?: Expression | null;
+  /** Cảm xúc của cảnh (người que vẽ nét mặt riêng, xem face.ts). */
+  emotion?: string | null;
   outfit?: Outfit | null;
   outfitColor?: string | null;
   /** Kiểu tóc (người que). */
@@ -460,7 +462,7 @@ export const Character: React.FC<CharacterProps> = ({ spec, t, pose = "idle", si
   const species = speciesOf(spec);
   if (species === "stickman") {
     return (
-      <Stickman color={spec.color} accent={spec.accent} t={t} size={size} pose={pose} action={action} accessory={spec.accessory} expression={spec.expression} outfit={spec.outfit} outfitColor={spec.outfitColor} hair={spec.hair} words={words} flip={flip} look={look} reveal={reveal} />
+      <Stickman color={spec.color} accent={spec.accent} t={t} size={size} pose={pose} action={action} accessory={spec.accessory} expression={spec.expression} emotion={spec.emotion} outfit={spec.outfit} outfitColor={spec.outfitColor} hair={spec.hair} words={words} flip={flip} look={look} reveal={reveal} />
     );
   }
   const accessory = (spec.accessory ?? "none") as Accessory;
