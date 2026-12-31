@@ -42,6 +42,10 @@ Mỗi pha khoảng 1 ngày. Mỗi pha có test (vitest cho video, pytest cho bac
 kịch bản giả lập, xem ảnh chụp trước khi coi là xong.
 
 ### Pha A: Bộ cảm xúc đầy đủ (mắt, lông mày, miệng)
+- **Nâng nét "chi tiết"** (bạn đã chọn): mắt to hơn có chấm sáng, nước mắt chảy thành dòng; lông mày rõ cảm xúc;
+  má đỏ / giọt mồ hôi khi cảm xúc cần; **bàn tay vẽ thành hình** (nắm, xoè, chỉ) thay vì đầu nét; tư thế thân rõ ràng hơn
+  (gục, ưỡn, co rúm). Thân vẫn là người que, nhưng có cá tính và trang phục hơn: thẻ đeo, túi, áo khoác, cà vạt
+  (dùng trang phục / đạo cụ đã có: `video/src/mascot/Outfit.tsx`, `video/src/acting/props.tsx`).
 - **Làm gì**: mở rộng lên khoảng 12 cảm xúc: vui, bình thường, ngạc nhiên, buồn, phấn khích, buồn ngủ, **giận, sợ, xấu hổ, khóc, tự tin, bối rối**.
   Mỗi cảm xúc có bộ riêng: mắt (chấm / to / cong / nhắm / xoáy), lông mày (góc, độ cao), miệng (cười, mếu, há, nghiến, méo),
   phụ (nước mắt, mồ hôi, má đỏ, gân giận). Bỏ việc gộp neutral / sad / sleepy chung một mặt.
@@ -56,7 +60,7 @@ kịch bản giả lập, xem ảnh chụp trước khi coi là xong.
 - **Test**: ở k=0 ra đúng tư thế A, ở k=1 ra đúng tư thế B, không có khớp nhảy quá X độ giữa hai khung liền nhau.
 - **Xong khi**: dựng thử 2 cảnh liền nhau, ảnh từng khung cho thấy tay chân đi dần.
 
-### Pha C: Chuỗi tư thế và nét mặt trong một câu
+### Pha C: Chuỗi tư thế và nét mặt trong một câu + luật đa dạng cảnh
 - **Làm gì**: một cảnh có thể có **nhịp diễn** (beats): danh sách (thời điểm, tư thế / hành động, cảm xúc),
   bám theo thời gian từng chữ của giọng đọc (đã có `TimedWord` cho mấp máy miệng). Ví dụ: chữ "bỗng" → giật mình + ngạc nhiên.
   Mỗi lần đổi nhịp dùng chuyển mượt của pha B.
@@ -64,6 +68,9 @@ kịch bản giả lập, xem ảnh chụp trước khi coi là xong.
   `backend/src/reelaff/storyboard/acting.py` (sinh nhịp diễn từ lời bằng luật: từ khoá, dấu câu "!" "?", tối đa 3 nhịp mỗi câu).
 - **Test**: hàm thuần chọn nhịp tại thời điểm t; backend sinh đúng số nhịp, không quá 3 nhịp / câu; cảnh cũ không có nhịp vẫn chạy như trước.
 - **Xong khi**: một câu "Đang ăn thì bỗng mất điện!" ra 2–3 tư thế + 2 nét mặt trong cùng cảnh.
+- **Luật đa dạng cảnh** (làm cùng pha này): xem mục 6. File thêm: `backend/src/reelaff/storyboard/visual_match.py`
+  (`stage_allowed` dòng 369, `action_home` dòng 387, `topic_stage` dòng 403), `backend/src/reelaff/storyboard/acting.py`
+  (`fit_all` dòng 370), `video/src/acting/motion.ts` (khung hình mới).
 
 ### Pha D: Diễn bằng cả người
 - **Làm gì**: ngả người theo nhịp nói (theo âm lượng / chữ), nảy nhẹ khi nhấn chữ, co giãn (squash & stretch) khi nhảy / ngã,
@@ -157,3 +164,39 @@ Nền đã vẽ được lưu vào Kho tài nguyên và dùng lại cho các t�
 - không bắt chước nét vẽ của video mẫu;
 - chỉ tạo khi bạn bấm (hoặc khi Lái tự động được bật với trần chi phí, xem AUTOMATION_PLAN.md);
 - không tạo khi đang phát triển / test (dùng nền vẽ bằng code thay thế).
+
+---
+
+## 6. Phong cách mục tiêu và độ đa dạng cảnh
+
+### 6.1 Phong cách: "chi tiết", giọng kể **kịch tính / cảm xúc** (mặc định, chờ bạn xác nhận)
+- Nét: như pha A ở trên (mắt to có chấm sáng, nước mắt, bàn tay có hình, má đỏ / mồ hôi, trang phục có cá tính).
+- Giọng kể mặc định theo video mẫu: **kịch tính, cảm xúc** (buồn, nặng nề, có cao trào). Đây là mặc định;
+  bạn chưa trả lời câu "hài hay nhẹ nhàng", nên khi bạn chọn khác thì đổi bộ mặc định.
+
+### 6.2 Luật đa dạng cảnh cho mỗi video
+- Ít nhất **5 nơi chốn khác nhau** và **6 kiểu khung hình khác nhau**:
+  1. toàn cảnh (wide)
+  2. trung cảnh (medium)
+  3. cận mặt (close-up)
+  4. góc thấp (low angle)
+  5. qua vai (over-the-shoulder)
+  6. chia khung (split)
+- **Không quá 2 cảnh liền nhau** cùng nơi chốn hoặc cùng khung hình.
+- Bộ chia cảnh chọn **nơi mới / khung mới** mỗi khi lời có gợi ý (vd "về nhà", "ra đường", "ở xưởng").
+  Chỉ dùng lại nơi cũ khi có lý do: cùng một sự việc kéo dài, hoặc nhân vật quay lại nơi đó. Lý do được ghi vào cảnh để bạn xem.
+- Video quá ngắn (dưới 6 cảnh) thì hạ yêu cầu theo số cảnh, nhưng vẫn giữ luật "không quá 2 cảnh liền nhau".
+- Đổi so với hiện nay: `action_home` hiện **gom** các cảnh về một nơi khi chủ đề có một nơi chính (để đỡ trống).
+  Luật mới vẫn giữ một nơi chính, nhưng xen nơi khác và đổi khung để đủ đa dạng.
+- Nơi chốn có sẵn hiện là các sân khấu vẽ bằng code (`video/src/acting/stages.tsx`). Nơi chi tiết hơn (xưởng, phố đêm…)
+  dùng ảnh nền AI theo mục 5b, chỉ khi bạn cho phép và trong trần chi phí.
+- **Test**: kịch bản 8 cảnh giả lập ra ≥ 5 nơi, ≥ 6 khung, không có 3 cảnh liền cùng nơi / cùng khung;
+  kịch bản 4 cảnh không lỗi.
+
+### 6.3 Thứ tự pha (cập nhật)
+A (cảm xúc + nâng nét chi tiết) → B (chuyển mượt) → C (nhiều tư thế trong một câu + luật đa dạng cảnh)
+→ D (diễn bằng cả người) → F (máy quay, thêm khung góc thấp / qua vai / chia khung) → G (dấu truyện tranh) → E (hai nhân vật tác động nhau).
+
+### 6.4 Còn chờ bạn
+- Câu 1: ảnh chụp thêm (nếu có) để so cách diễn từng đoạn.
+- Câu 3: giữ **kịch tính / cảm xúc** làm mặc định, hay muốn hài / nhẹ nhàng?
