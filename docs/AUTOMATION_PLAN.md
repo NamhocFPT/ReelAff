@@ -88,7 +88,7 @@ Không tính chuyển trang và gõ chữ. "Sau" là sau khi làm xong các pha 
 ### 2.1 Đã có
 
 - `scheduler_loop` mỗi 30 giây (`main.py:180`).
-- Lái tự động chạy 1 lần/ngày khi `giờ VN >= run_hour` (`autopilot.py:530`). Giữa các lần chỉ đồng bộ và
+- Lái tự động chạy 1 lần/ngày khi `giờ VN >= run_hour` (`autopilot.py:529`). Giữa các lần chỉ đồng bộ và
   xếp lịch video vừa duyệt.
 - Kế hoạch `days_ahead` ngày. Tạo video trước `lead_days` ngày. Ô đã quá giờ đăng thì bỏ (`autopilot.py:398`).
 - Giới hạn video chưa xong: lỗi 409 thì để lần sau (`autopilot.py:426`).
